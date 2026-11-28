@@ -11,6 +11,45 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.31.0] — 2026-11-28
+
+IRIS's own toasts: the notices at a corner of the page are drawn by IRIS instead of bootstrap-notify. They look, move
+and stay as before, and now wait while the mouse or keyboard focus is on them. **No migration** - the database head
+stays at `b3f7d1a9c5e2`. Only the app image changes; the nginx and database images and the guest-portal tunnel agent
+do not.
+
+### Changed
+- **Toasts are IRIS's own.** bootstrap-notify (a vendored copy of no published version) is replaced by
+  `js/iris/toast.js`. A toast looks as before - the 270 px card at the bottom left, green for a success and red for
+  an error - stacks and moves as before, and stays as long: 16 s for an error, 7.5 s for a success (compared toast by
+  toast with 2.30.0).
+- **A toast waits while you read it.** Its countdown stops while the mouse is over it or keyboard focus is inside it,
+  and goes on when they leave.
+- **Toasts for screen readers.** An error or a warning is announced at once, any other toast politely, each by its
+  title and message. The Close button has a name instead of being hidden from assistive technology, and the empty
+  link each toast added to the Tab order is gone.
+- No Python requirement changes.
+
+### Fixed
+- The toast the Processing pipelines dialog (on a case's Summary page, Case actions → Pipelines) shows when a pipeline
+  refuses the request inserted the server's message and details as HTML; they are shown as text.
+- A message containing `$&` or `$$` is shown as written; bootstrap-notify's template replaced them.
+- `notify_error()` given a list shows its items instead of their indexes.
+
+### Compatibility
+- For a custom page, template or module: `js/plugin/bootstrap-notify/bootstrap-notify.min.js` is gone (a 404); IRIS's
+  layouts load `js/iris/toast.js` in its place, which keeps `$.notify`, `$.notifyDefaults`, `$.notifyClose` and
+  `$.notifyCloseExcept`. `$.notify` takes bootstrap-notify's options and closes a toast when the plugin did, but
+  shows markup in a title or message as its text; `url`, `target`, an image icon (`icon_type: 'image'`), the progress
+  bar and `newest_on_top` are not supported. A toast is no longer `.alert` + `data-notify` markup: a rule of your own
+  on `.alert[data-notify]` no longer reaches it.
+- The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.31.0`, the 2.31.0 images, or chart 1.31.0. No migration.
+
+---
+
 ## [IRIS-NG-v2.30.0] — 2026-11-28
 
 IRIS's own theme: the Atlantis theme's stylesheet and script are cut to what IRIS uses, the sidebar scrolls natively,
