@@ -74,17 +74,16 @@ function send_update_case_data() {
             for (element in data.data) {
                 mdata += data.data[element]
             }
-            $.notify({
+            IrisToast.show({
+                type: 'danger',
                 icon: 'flaticon-error',
                 title: data.message,
-                message: mdata
-            }, {
-                type: 'danger',
-                placement: {
-                    from: 'top',
-                    align: 'right'
-                },
-                time: 5000,
+                message: mdata,
+                paragraph: false,
+                placement: {from: 'top', align: 'right'},
+                zIndex: 1031,
+                duration: 6000,
+                animate: {enter: 'animated fadeInDown', exit: 'animated fadeOutUp'}
             });
             swal("Oh no !", data.message, "error")
             return;

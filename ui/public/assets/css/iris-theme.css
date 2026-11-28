@@ -3641,19 +3641,6 @@ body .badge-danger {
 
 
 
-.alert[data-notify] {
-  min-width: 100px;
-  max-width: 270px;
-    border: 0px;
-    position: relative;
-    border-radius: 0.6rem;
-    color: inherit;
-    background-color: #ffffff;
-    -webkit-box-shadow: 0 1rem 3rem rgba(0,0,0,.3) !important;
-    -moz-box-shadow: 0 1rem 3rem rgba(0,0,0,.3) !important;
-    box-shadow: 0 1rem 3rem rgba(0,0,0,.3) !important;
-}
-
 .alert.alert-success {
   background: linear-gradient(45deg, rgba(55,167,115,0.9) 0%, rgba(52,144,101,0.9) 100%);
   /*background: linear-gradient(45deg, rgba(65,150,68,1) 0%, rgba(94,166,96,1) 100%);*/
@@ -3663,43 +3650,6 @@ body .badge-danger {
 .alert.alert-danger {
   background: linear-gradient(45deg, rgba(186,88,88,0.9) 0%, rgba(171,67,67,0.9) 100%);
   color: #ffffff;
-}
-
-.alert [data-notify="icon"] {
-    display: block;
-}
-
-.alert [data-notify="icon"]::before {
-    line-height: 35px;
-    font-size: 22px;
-    display: block;
-    left: 15px;
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 35px;
-    height: 35px;
-    border-radius: 30px;
-    text-align: center;
-    color: #fff;
-}
-
-.alert [data-notify="title"] {
-    display: block;
-    color: #fff;
-    font-weight: 700;
-    font-size: 13px;
-    margin-bottom: 2px;
-}
-
-.alert [data-notify="message"] {
-    font-size: 14px;
-    color: #fff;
-}
-
-.alert [data-notify="message"] > p {
-    margin-bottom: 0px;
-    bottom: 0px;
 }
 
 .alert .close {
@@ -3717,32 +3667,16 @@ body .badge-danger {
     border-left: 4px solid #1a2035;
 }
 
-.alert-default [data-notify="icon"]:before {
-    background: #1a2035;
-}
-
 .alert-primary {
     border-left: 4px solid #05316a;
-}
-
-.alert-primary [data-notify="icon"]:before {
-    background: #05316a;
 }
 
 .alert-secondary {
     border-left: 4px solid #6861CE;
 }
 
-.alert-secondary [data-notify="icon"]:before {
-    background: #6861CE;
-}
-
 .alert-info {
     border-left: 4px solid #48ABF7;
-}
-
-.alert-info [data-notify="icon"]:before {
-    background: #48ABF7;
 }
 
 /*.alert-success {
@@ -3755,10 +3689,6 @@ body .badge-danger {
 
 .alert-warning {
     border-left: 4px solid #FFAD46;
-}
-
-.alert-warning [data-notify="icon"]:before {
-    background: #FFAD46;
 }
 
 /*.alert-danger {
@@ -7361,4 +7291,108 @@ input[type="file"]:focus-visible {
         scrollbar-width: thin;
         scrollbar-color: rgba(247, 247, 247, .4) transparent;
     }
+}
+
+/* Toasts (js/iris/toast.js). bootstrap-notify's look on IRIS's own classes: a card 270 px wide at a corner of the
+   page, green for a success and red for an error, white text, the icon in a circle at its left, a Close button at its
+   top right. The other types keep the plugin's white card. Placement, stacking and z-index are set by the script. */
+.iris-toast {
+    position: fixed;
+    display: inline-block;
+    width: 100%;
+    min-width: 100px;
+    max-width: 270px;
+    margin: 0 auto;
+    padding: .75rem 1.25rem .75rem 65px;
+    border: 0;
+    border-radius: .6rem;
+    color: inherit;
+    background-color: #fff;
+    box-shadow: 0 1rem 3rem rgba(0, 0, 0, .3);
+    font-family: 'Lato', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: all .5s ease-in-out;
+}
+
+.iris-toast-success {
+    background: linear-gradient(45deg, rgba(55, 167, 115, .9) 0%, rgba(52, 144, 101, .9) 100%);
+    color: #fff;
+}
+
+.iris-toast-danger {
+    background: linear-gradient(45deg, rgba(186, 88, 88, .9) 0%, rgba(171, 67, 67, .9) 100%);
+    color: #fff;
+}
+
+.iris-toast .iris-toast-icon {
+    display: block;
+}
+
+.iris-toast .iris-toast-icon::before {
+    position: absolute;
+    top: 50%;
+    left: 15px;
+    display: block;
+    width: 35px;
+    height: 35px;
+    border-radius: 30px;
+    transform: translateY(-50%);
+    font-size: 22px;
+    line-height: 35px;
+    text-align: center;
+    color: #fff;
+}
+
+.iris-toast-default .iris-toast-icon::before { background: #1a2035; }
+.iris-toast-primary .iris-toast-icon::before { background: #05316a; }
+.iris-toast-secondary .iris-toast-icon::before { background: #6861CE; }
+.iris-toast-info .iris-toast-icon::before { background: #48ABF7; }
+.iris-toast-warning .iris-toast-icon::before { background: #FFAD46; }
+
+.iris-toast .iris-toast-title {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+}
+
+.iris-toast .iris-toast-message {
+    font-size: 14px;
+    color: #fff;
+}
+
+.iris-toast .iris-toast-message > p {
+    margin-bottom: 0;
+    bottom: 0;
+}
+
+.iris-toast .iris-toast-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    float: right;
+    width: 25px;
+    height: 25px;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    font-family: 'Lato', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 25px;
+    color: #fff;
+    text-shadow: 0 1px 0 #fff;
+    opacity: .5;
+    -webkit-appearance: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.iris-toast .iris-toast-close:not(:disabled):hover,
+.iris-toast .iris-toast-close:not(:disabled):focus {
+    color: #000;
+    text-decoration: none;
+    opacity: .75;
 }

@@ -156,35 +156,26 @@ function ajax_notify_error(jqXHR, url) {
     notify_error(message);
 }
 
+// The toasts (js/iris/toast.js). An error stays 16 s and a success 7.5 s - as long as they stayed with
+// bootstrap-notify, which counted its 5 s delay down in the 8 s / 2.5 s steps these wrappers gave it.
 function notify_error(message) {
-    let p = $('<p>')
-    p.text(message);
     let data = "";
 
-    if (typeof (message) === typeof ([])) {
-        for (element in message) {
+    if (Array.isArray(message)) {
+        data = message.join(' ');
+    } else if (typeof (message) === typeof ([])) {
+        for (let element in message) {
             data += element
         }
     } else {
         data = message;
     }
-    p.text(data)
-    $.notify({
-        icon: 'fas fa-triangle-exclamation',
-        message: p.prop('outerHTML'),
-        title: 'Error'
-    }, {
+    IrisToast.show({
         type: 'danger',
-        placement: {
-            from: 'bottom',
-            align: 'left'
-        },
-        z_index: 2000,
-        timer: 8000,
-        animate: {
-            enter: 'animated fadeIn',
-            exit: 'animated fadeOut'
-        }
+        icon: 'fas fa-triangle-exclamation',
+        title: 'Error',
+        message: data,
+        duration: 16000
     });
 }
 
@@ -210,23 +201,11 @@ function get_ioc_tag_from_data(data, classes) {
 }
 
 function notify_success(message) {
-    let p = $('<p>')
-    p.text(message);
-    $.notify({
-        icon: 'fas fa-check',
-        message: p.prop('outerHTML')
-    }, {
+    IrisToast.show({
         type: 'success',
-        placement: {
-            from: 'bottom',
-            align: 'left'
-        },
-        z_index: 2000,
-        timer: 2500,
-        animate: {
-            enter: 'animated fadeIn',
-            exit: 'animated fadeOut'
-        }
+        icon: 'fas fa-check',
+        message: message,
+        duration: 7500
     });
 }
 
