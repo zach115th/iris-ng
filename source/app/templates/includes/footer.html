@@ -2,7 +2,7 @@
  
 {% if current_user.is_authenticated %}
 
-  <div class="modal " tabindex="-1" role="dialog" id="modal_switch_context" data-backdrop="true">
+  <div class="modal " tabindex="-1" role="dialog" id="modal_switch_context" data-bs-backdrop="true">
       <div class="modal-lg modal-dialog" role="document">
           <div class="modal-content">
             <form method="post" action="" id="form_set_context">
@@ -12,7 +12,7 @@
                   <input type="hidden" id="switch_context_csrf" value="{{ switch_context_csrf_token }}">
                   <div class="modal-header">
                   <h5>Switch context</h5>
-                  <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
+                  <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span
                         aria-hidden="true">&times;</span></button>
                   </div>
                   <div class="modal-body">
@@ -26,7 +26,7 @@
                       </div>
                      <div class="row mt-4">
                          <div class="col-12 d-flex">
-                             <button type="button" class="btn btn-default mr-auto" data-dismiss="modal">Close</button>
+                             <button type="button" class="btn btn-default mr-auto" data-bs-dismiss="modal">Close</button>
                              <button type="button" class="btn btn-outline-success ml-auto" id="submit_set_context">Switch</button>
                          </div>
                      </div>
@@ -35,20 +35,20 @@
           </div><!-- /.modal-content -->
       </div><!-- /.modal-dialog -->
     </div>
-    <div class="modal" tabindex="-1" role="dialog" id="modal_add_case" data-backdrop="true">
+    <div class="modal" tabindex="-1" role="dialog" id="modal_add_case" data-bs-backdrop="true">
         <div class="modal-lg modal-dialog" role="document">
             <div class="modal-content" id="modal_add_case_content">
             </div>
         </div>
     </div>
-    <div class="modal" tabindex="-1" role="dialog" id="modal_add_tasklog" data-backdrop="true">
+    <div class="modal" tabindex="-1" role="dialog" id="modal_add_tasklog" data-bs-backdrop="true">
       <div class="modal-lg modal-dialog" role="document">
         <form method="post" action="" id="form_add_tasklog">
 
           <div class="modal-content">
             <div class="modal-header">
               <h5>Add task log {{ help_tip('activity.log') }}</h5>
-              <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
+              <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span
                   aria-hidden="true">&times;</span></button>
             </div>
 
@@ -71,12 +71,12 @@
     </div>
 
     <!-- iris-next: per-case time-tracking widget (15-min increments) -->
-    <div class="modal" tabindex="-1" role="dialog" id="iris-timelog-modal" data-backdrop="true">
+    <div class="modal" tabindex="-1" role="dialog" id="iris-timelog-modal" data-bs-backdrop="true">
       <div class="modal-lg modal-dialog" role="document">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title"><i class="fa-regular fa-clock mr-2"></i>Log time on this case {{ help_tip('time.tracking') }}</h5>
-            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
           </div>
           <div class="modal-body">
             <div id="iris-timelog-closed-banner" class="alert alert-warning" style="display:none;">
@@ -147,14 +147,14 @@
       </div><!-- /.modal-dialog -->
     </div>
 
-    <div class="modal" tabindex="-1" role="dialog" id="modal_ds_folder" data-backdrop="true">
+    <div class="modal" tabindex="-1" role="dialog" id="modal_ds_folder" data-bs-backdrop="true">
       <div class="modal-lg modal-dialog" role="document">
         <form method="post" action="" id="form_ds_directory">
 
           <div class="modal-content">
             <div class="modal-header">
               <h5>Datastore folder</h5>
-              <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
+              <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span
                   aria-hidden="true">&times;</span></button>
             </div>
 
@@ -176,7 +176,7 @@
       </div><!-- /.modal-dialog -->
     </div>
 
-    <div class="modal" tabindex="-1" role="dialog" id="modal_ds_file" data-backdrop="true">
+    <div class="modal" tabindex="-1" role="dialog" id="modal_ds_file" data-bs-backdrop="true">
       <div class="modal-lg modal-dialog" role="document">
           <div class="modal-content" id="modal_ds_file_content">
 
@@ -184,19 +184,19 @@
       </div><!-- /.modal-dialog -->
     </div>
 
-<div class="modal " tabindex="-1" role="dialog" id="modal_dim_task_detail" data-backdrop="true">
+<div class="modal " tabindex="-1" role="dialog" id="modal_dim_task_detail" data-bs-backdrop="true">
   <div class="modal-xl modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
           <h5>Task info</h5>
-          <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
+          <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span
               aria-hidden="true">&times;</span></button>
         </div>
         <div class="modal-body" id="info_dim_task_modal_body">
 
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-default" data-bs-dismiss="modal">Close</button>
         </div>
       </div><!-- /.modal-content -->
   </div><!-- /.modal-dialog -->
@@ -207,7 +207,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="saveFilterModalLabel">Save Filter</h5>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+        <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
@@ -234,7 +234,7 @@
   </div>
 </div>
 
-<div class="modal" tabindex="-1" role="dialog" id="modal_help" data-backdrop="true">
+<div class="modal" tabindex="-1" role="dialog" id="modal_help" data-bs-backdrop="true">
 </div>
 
 {% endif %}

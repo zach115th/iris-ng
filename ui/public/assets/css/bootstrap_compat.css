@@ -163,3 +163,44 @@ a.text-dark:hover, a.text-dark:focus { color: #1d2124 !important; }
 .modal-footer > * { margin: 0; }
 .modal-footer > :not(:first-child) { margin-left: .25rem; }
 .modal-footer > :not(:last-child) { margin-right: .25rem; }
+
+/* Bootstrap 5's script on this stylesheet (slice 5.2a; slice 5.2b moves the stylesheet to 5.3 and drops this section).
+ * Bootstrap 5 draws a tooltip's and a popover's arrow as .tooltip-arrow / .popover-arrow and marks the side with
+ * data-popper-placement (Popper 2) on a .bs-<tooltip|popover>-auto element, where 4.6.2's rules read .arrow, the
+ * bs-<tooltip|popover>-<side> class and x-placement (Popper 1): those rules, restated for Bootstrap 5's markup, so a
+ * tooltip and a popover keep 4.6.2's look. The gap to the anchor is js/iris/bootstrap_defaults.js's offset, as Popper
+ * 2 clears the popper's margins; 4.6.2's margins are left out here for that reason. */
+/* A right-aligned menu: Bootstrap 5.3 places it end-aligned when the menu's --bs-position is "end", which its own
+   stylesheet sets on .dropdown-menu-end (the class the menus carry beside 4.6.2's .dropdown-menu-right) */
+.dropdown-menu-end { --bs-position: end; }
+.tooltip .tooltip-arrow { position: absolute; display: block; width: 0.8rem; height: 0.4rem; }
+.tooltip .tooltip-arrow::before { position: absolute; content: ""; border-color: transparent; border-style: solid; }
+.bs-tooltip-auto[data-popper-placement^="top"] { padding: 0.4rem 0; }
+.bs-tooltip-auto[data-popper-placement^="top"] .tooltip-arrow { bottom: 0; }
+.bs-tooltip-auto[data-popper-placement^="top"] .tooltip-arrow::before { top: 0; border-width: 0.4rem 0.4rem 0; border-top-color: #000; }
+.bs-tooltip-auto[data-popper-placement^="right"] { padding: 0 0.4rem; }
+.bs-tooltip-auto[data-popper-placement^="right"] .tooltip-arrow { left: 0; width: 0.4rem; height: 0.8rem; }
+.bs-tooltip-auto[data-popper-placement^="right"] .tooltip-arrow::before { right: 0; border-width: 0.4rem 0.4rem 0.4rem 0; border-right-color: #000; }
+.bs-tooltip-auto[data-popper-placement^="bottom"] { padding: 0.4rem 0; }
+.bs-tooltip-auto[data-popper-placement^="bottom"] .tooltip-arrow { top: 0; }
+.bs-tooltip-auto[data-popper-placement^="bottom"] .tooltip-arrow::before { bottom: 0; border-width: 0 0.4rem 0.4rem; border-bottom-color: #000; }
+.bs-tooltip-auto[data-popper-placement^="left"] { padding: 0 0.4rem; }
+.bs-tooltip-auto[data-popper-placement^="left"] .tooltip-arrow { right: 0; width: 0.4rem; height: 0.8rem; }
+.bs-tooltip-auto[data-popper-placement^="left"] .tooltip-arrow::before { left: 0; border-width: 0.4rem 0 0.4rem 0.4rem; border-left-color: #000; }
+/* (4.6.2's .3rem arrow margins are left out too: Popper 1 counted them, and js/iris/bootstrap_defaults.js places the
+   arrow by its side with the .3rem already in it, which the margins would add to - measured 5px off on every popover) */
+.popover .popover-arrow { position: absolute; display: block; width: 1rem; height: 0.5rem; }
+.popover .popover-arrow::before, .popover .popover-arrow::after { position: absolute; display: block; content: ""; border-color: transparent; border-style: solid; }
+.bs-popover-auto[data-popper-placement^="top"] > .popover-arrow { bottom: calc(-0.5rem - 1px); }
+.bs-popover-auto[data-popper-placement^="top"] > .popover-arrow::before { bottom: 0; border-width: 0.5rem 0.5rem 0; border-top-color: rgba(0, 0, 0, 0.25); }
+.bs-popover-auto[data-popper-placement^="top"] > .popover-arrow::after { bottom: 1px; border-width: 0.5rem 0.5rem 0; border-top-color: #fff; }
+.bs-popover-auto[data-popper-placement^="right"] > .popover-arrow { left: calc(-0.5rem - 1px); width: 0.5rem; height: 1rem; }
+.bs-popover-auto[data-popper-placement^="right"] > .popover-arrow::before { left: 0; border-width: 0.5rem 0.5rem 0.5rem 0; border-right-color: rgba(0, 0, 0, 0.25); }
+.bs-popover-auto[data-popper-placement^="right"] > .popover-arrow::after { left: 1px; border-width: 0.5rem 0.5rem 0.5rem 0; border-right-color: #fff; }
+.bs-popover-auto[data-popper-placement^="bottom"] > .popover-arrow { top: calc(-0.5rem - 1px); }
+.bs-popover-auto[data-popper-placement^="bottom"] > .popover-arrow::before { top: 0; border-width: 0 0.5rem 0.5rem 0.5rem; border-bottom-color: rgba(0, 0, 0, 0.25); }
+.bs-popover-auto[data-popper-placement^="bottom"] > .popover-arrow::after { top: 1px; border-width: 0 0.5rem 0.5rem 0.5rem; border-bottom-color: #fff; }
+.bs-popover-auto[data-popper-placement^="bottom"] .popover-header::before { position: absolute; top: 0; left: 50%; display: block; width: 1rem; margin-left: -0.5rem; content: ""; border-bottom: 1px solid #f7f7f7; }
+.bs-popover-auto[data-popper-placement^="left"] > .popover-arrow { right: calc(-0.5rem - 1px); width: 0.5rem; height: 1rem; }
+.bs-popover-auto[data-popper-placement^="left"] > .popover-arrow::before { right: 0; border-width: 0.5rem 0 0.5rem 0.5rem; border-left-color: rgba(0, 0, 0, 0.25); }
+.bs-popover-auto[data-popper-placement^="left"] > .popover-arrow::after { right: 1px; border-width: 0.5rem 0 0.5rem 0.5rem; border-left-color: #fff; }

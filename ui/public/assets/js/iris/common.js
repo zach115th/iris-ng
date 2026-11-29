@@ -74,10 +74,10 @@ function ellipsis_field( data, cutoff, wordbreak ) {
 function ret_obj_dt_description(data) {
     let anchor = $('<span>');
     let dataContent = typeof data === 'object' ? JSON.stringify(data) : data;
-    anchor.attr('data-toggle', 'popover')
-        .attr('data-trigger', 'hover')
+    anchor.attr('data-bs-toggle', 'popover')
+        .attr('data-bs-trigger', 'hover')
         .attr('title', 'Description')
-        .attr('data-content', dataContent)
+        .attr('data-bs-content', dataContent)
         .attr('href', '#')
         .css('cursor', 'pointer')
         .text(ellipsis_field_raw(data, 64));
@@ -735,7 +735,7 @@ function dim_task_status(id) {
              ajax_notify_error(xhr, url);
              return false;
         }
-        $('#modal_dim_task_detail').modal({show:true});
+        $('#modal_dim_task_detail').modal('show');
     });
 }
 
@@ -1490,7 +1490,7 @@ function load_add_case() {
         });
         $('#classification_id').prepend(new Option('', ''));
 
-        $('#modal_add_case').modal({show:true});
+        $('#modal_add_case').modal('show');
     });
 }
 
@@ -1962,7 +1962,7 @@ $(document).ready(function(){
     });
 
     $(function () {
-        $('[data-toggle="popover"]').popover({
+        $('[data-bs-toggle="popover"]').popover({
             trigger: 'focus',
             placement: 'auto',
             container: 'body',

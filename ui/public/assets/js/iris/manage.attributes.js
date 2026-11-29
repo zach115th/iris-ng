@@ -21,7 +21,7 @@ function add_object_attribute() {
             return false;
         })
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 
 $('#attributes_table').dataTable( {
@@ -130,7 +130,7 @@ function attribute_detail(attr_id) {
                 }
             }).done((data) => {
                 $('#modal_preview_attribute_content').html(data);
-                $('#modal_preview_attribute').modal({ show: true });
+                $('#modal_preview_attribute').modal('show');
             });
         });
 
@@ -146,7 +146,7 @@ function attribute_detail(attr_id) {
 
 
     });
-    $('#modal_add_attribute').modal({ show: true });
+    $('#modal_add_attribute').modal('show');
 }
 
 function update_attribute(attr_id, editor, partial, complete){

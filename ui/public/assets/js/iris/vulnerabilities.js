@@ -165,8 +165,8 @@
                             '<td>' + V.esc(L.exploit[v.exploit_maturity] || v.exploit_maturity) + '</td>' +
                             '<td>' + V.esc(L.patch[v.patch_availability] || v.patch_availability) + '</td>' +
                             '<td class="text-nowrap">' + expo + '</td>' +
-                            '<td class="text-right"><div class="dropdown"><button type="button" class="btn btn-sm btn-link" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Actions for ' +
-                            V.esc(v.identifier) + '">⋯</button><div class="dropdown-menu dropdown-menu-right">' +
+                            '<td class="text-right"><div class="dropdown"><button type="button" class="btn btn-sm btn-link" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Actions for ' +
+                            V.esc(v.identifier) + '">⋯</button><div class="dropdown-menu dropdown-menu-right dropdown-menu-end">' +
                             '<a class="dropdown-item" href="/vulnerabilities/' + V.id(v.vulnerability_id) + '">Open</a>' +
                             '<a class="dropdown-item" href="#" data-act="edit" data-i="' + i + '">Edit</a>' +
                             (voc.can_merge ? '<a class="dropdown-item" href="#" data-act="merge" data-i="' + i + '">Merge into…</a>' +

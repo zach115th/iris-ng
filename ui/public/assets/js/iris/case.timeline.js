@@ -157,7 +157,7 @@ function edit_event(id) {
         }
 
         load_menu_mod_options_modal(id, 'event', $("#event_modal_quick_actions"));
-        $('#modal_add_event').modal({show:true});
+        $('#modal_add_event').modal('show');
   });
 }
 
@@ -256,7 +256,7 @@ function toggle_selector() {
         $("#selector-btn").addClass("btn-active");
         //$("#selector-btn").load();
         //remove data toggle attribute to disable expand feature
-        $("[id^=dropa_]").removeAttr('data-toggle');
+        $("[id^=dropa_]").removeAttr('data-bs-toggle');
 
         //create click handler for timeline events
         $(".timeline li .timeline-panel").on('click', function(){
@@ -284,7 +284,7 @@ function toggle_selector() {
         $(".btn-conditional-2").hide(250);
         $("#selector-btn").removeClass("btn-active");
         //restore the collapse feature
-        $("[id^=dropa_]").attr('data-toggle','collapse');
+        $("[id^=dropa_]").attr('data-bs-toggle','collapse');
         $(".timeline-selected").removeClass("timeline-selected");
 
         $(".timeline li .timeline-panel").off('click');
@@ -438,10 +438,10 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
         for (let ioc in evt.iocs) {
             let span_anchor = $('<span>');
             span_anchor.addClass('badge badge-warning-event float-right ml-1 mt-2');
-            span_anchor.attr('data-toggle', 'popover');
-            span_anchor.attr('data-trigger', 'hover');
+            span_anchor.attr('data-bs-toggle', 'popover');
+            span_anchor.attr('data-bs-trigger', 'hover');
             span_anchor.attr('style', 'cursor: pointer;');
-            span_anchor.attr('data-content', 'IOC - ' + evt.iocs[ioc].description);
+            span_anchor.attr('data-bs-content', 'IOC - ' + evt.iocs[ioc].description);
             span_anchor.attr('title', evt.iocs[ioc].name);
             span_anchor.text(evt.iocs[ioc].name)
             span_anchor.html('<i class="fa-solid fa-virus-covid mr-1"></i>' + span_anchor.html());
@@ -497,10 +497,10 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
             /* .attr() sets the value through the DOM and outerHTML escapes it: filtering it first only garbled the text. */
             let cpn =  evt.assets[ide]["ip"] + ' - ' + evt.assets[ide]["description"]
             let span_anchor = $('<span>');
-            span_anchor.attr('data-toggle', 'popover');
-            span_anchor.attr('data-trigger', 'hover');
+            span_anchor.attr('data-bs-toggle', 'popover');
+            span_anchor.attr('data-bs-trigger', 'hover');
             span_anchor.attr('style', 'cursor: pointer;');
-            span_anchor.attr('data-content', cpn);
+            span_anchor.attr('data-bs-content', cpn);
             span_anchor.attr('title', evt.assets[ide]["name"]);
             span_anchor.text(evt.assets[ide]["name"]);
 
@@ -605,7 +605,7 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
             formatted_content = short_content + `<div class="collapse" id="collapseContent-${evt.event_id}">
             ${long_content}
             </div>
-            <a class="btn btn-link btn-sm" data-toggle="collapse" href="#collapseContent-${evt.event_id}" role="button" aria-expanded="false" aria-controls="collapseContent" onclick="toggleSeeMore(this)">&gt; See more</a>`;
+            <a class="btn btn-link btn-sm" data-bs-toggle="collapse" href="#collapseContent-${evt.event_id}" role="button" aria-expanded="false" aria-controls="collapseContent" onclick="toggleSeeMore(this)">&gt; See more</a>`;
         } else {
             let content_parsed = converter.makeHtml(raw_content); // Convert markdown to HTML
             content_parsed = filterXSS(content_parsed);
@@ -643,7 +643,7 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
                                     <i class="fa-solid fa-comments"></i><span class="notification" id="object_comments_number_${evt.event_id}">${nb_comments}</span>
                                 </span>
                             </button>
-                            <button type="button" class="btn btn-light btn-xs dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+                            <button type="button" class="btn btn-light btn-xs dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                                 <span class="btn-label">
                                     <i class="fa fa-cog"></i>
                                 </span>
@@ -656,7 +656,7 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
                                     <a href= "#" class="dropdown-item text-danger" onclick="delete_event(${evt.event_id});"><small class="fa fa-trash mr-2"></small>Delete</a>
                             </div>
                         </div>
-                        <div class="collapsed" id="dropa_${evt.event_id}" data-toggle="collapse" data-target="#drop_${evt.event_id}" aria-expanded="false" aria-controls="drop_${evt.event_id}" role="button" style="cursor: pointer;">
+                        <div class="collapsed" id="dropa_${evt.event_id}" data-bs-toggle="collapse" data-bs-target="#drop_${evt.event_id}" aria-expanded="false" aria-controls="drop_${evt.event_id}" role="button" style="cursor: pointer;">
                             <span class="text-muted text-sm float-left mb--2"><small>${formatTime(evt.event_date, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'})}</small></span>
                             <a class="text-dark text-sm ml-3" href="${shared_link}" onclick="edit_event(${evt.event_id});return false;">${title_parsed}</a>
                         </div>
@@ -700,7 +700,7 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
                                     <i class="fa-solid fa-comments"></i><span class="notification" id="object_comments_number_${evt.event_id}">${nb_comments}</span>
                                 </span>
                             </button>
-                            <button type="button" class="btn btn-light btn-xs dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+                            <button type="button" class="btn btn-light btn-xs dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                                 <span class="btn-label">
                                     <i class="fa fa-cog"></i>
                                 </span>
@@ -875,7 +875,7 @@ function build_timeline(data) {
     }
 
     //match_replace_ioc(data.data.iocs, "timeline_list");
-    $('[data-toggle="popover"]').popover();
+    $('[data-bs-toggle="popover"]').popover();
 
     // Inject sort pill as a separate sibling next to the first date pill
     if (data.data.tim.length > 0) {
@@ -1019,10 +1019,10 @@ function iris_tl_ioc_highlighter(ioc_list) {
 function iris_tl_ioc_span(text, ioc) {
     const span = document.createElement('span');
     span.className = 'text-warning-high ml-1 link_asset';
-    span.setAttribute('data-toggle', 'popover');
+    span.setAttribute('data-bs-toggle', 'popover');
     span.setAttribute('style', 'cursor: pointer;');
-    span.setAttribute('data-trigger', 'hover');
-    span.setAttribute('data-content', ioc ? ioc.description : '');
+    span.setAttribute('data-bs-trigger', 'hover');
+    span.setAttribute('data-bs-content', ioc ? ioc.description : '');
     span.setAttribute('title', 'IOC');
     span.textContent = text;
     return span;

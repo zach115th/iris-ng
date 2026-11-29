@@ -26,7 +26,7 @@ function add_user() {
             return false;
         })
     });
-    $('#modal_access_control').modal({ show: true });
+    $('#modal_access_control').modal('show');
 }
 
 manage_users_table = $('#users_table').dataTable( {
@@ -141,7 +141,7 @@ function user_detail(user_id, goto_tab) {
         if (goto_tab !== undefined) {
             $('.nav-pills a[href="#'+ goto_tab +'"]').tab('show');
         }
-        $('#modal_access_control').modal({ show: true });
+        $('#modal_access_control').modal('show');
     });
 
 }
@@ -252,7 +252,7 @@ function manage_user_groups(user_id) {
              ajax_notify_error(xhr, url);
              return false;
         }
-        $('#modal_ac_additional').modal({ show: true });
+        $('#modal_ac_additional').modal('show');
 
         $('#save_user_groups_membership').on("click", function () {
             clear_api_error();
@@ -318,7 +318,7 @@ function manage_user_clients(user_id) {
              ajax_notify_error(xhr, url);
              return false;
         }
-        $('#modal_ac_additional').modal({ show: true });
+        $('#modal_ac_additional').modal('show');
 
         $('#save_user_customers_membership').on("click", function () {
             clear_api_error();
@@ -346,7 +346,7 @@ function manage_user_organisations(user_id) {
              ajax_notify_error(xhr, url);
              return false;
         }
-        $('#modal_ac_additional').modal({ show: true });
+        $('#modal_ac_additional').modal('show');
 
         $('#save_user_orgs_membership').on("click", function () {
             clear_api_error();
@@ -411,7 +411,7 @@ function manage_user_cac(user_id) {
 
             return false;
         });
-        $('#modal_ac_additional').modal({ show: true });
+        $('#modal_ac_additional').modal('show');
     });
 }
 

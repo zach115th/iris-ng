@@ -23,7 +23,8 @@
   },
   "dependencies": {
     "ace-builds": "^1.45.2",
-    "bootstrap": "^4.0.0",
+    "bootstrap": "^5.3.9",
+    "bootstrap4": "npm:bootstrap@4.6.2",
     "chart.js": "^4.6.2",
     "datatables.net": "^3.1.6",
     "datatables.net-bs4": "^3.1.6",
@@ -39,7 +40,6 @@
     "jquery-ui-touch-punch": "^0.2.3",
     "jquery-validation": "^1.22.1",
     "marked": "^18.2.1",
-    "popper.js": "^1.16.1",
     "select2": "^4.1.0",
     "socket.io-client": "^4.8.4",
     "spark-md5": "^3.0.2",

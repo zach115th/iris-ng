@@ -36,12 +36,12 @@
                                         <td>{{ access_audit[user_id].user_info.user_name }}</td>
                                         <td>{{ access_audit[user_id].user_info.user_uuid }}</td>
                                         <td>{% if access_audit[user_id].user_effective_access_list|length == 0 %}
-                                            <span class="badge badge-pill badge-light" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}">No access</span>
+                                            <span class="badge badge-pill badge-light" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}">No access</span>
                                         {% else %}
                                             {% for uac in access_audit[user_id].user_effective_access_list %}
-                                            <span class="badge badge-pill badge-light" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}">{{ uac }}</span>
+                                            <span class="badge badge-pill badge-light" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}">{{ uac }}</span>
                                             {% endfor %}
-                                            <i class="fa-solid fa-eye ml-2" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}"></i>
+                                            <i class="fa-solid fa-eye ml-2" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}"></i>
                                         {% endif %}
                                             <ol class="activity-feed collapse" id="collapse_cac_{{user_id}}">
                                                 {% if access_audit[user_id].user_effective_access_list|length == 0 %}

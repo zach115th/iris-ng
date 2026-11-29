@@ -18,7 +18,7 @@ function case_detail(id) {
              return false;
         }
 
-        $('#modal_case_detail').modal({ show: true });
+        $('#modal_case_detail').modal('show');
 
     });
 }
@@ -266,7 +266,7 @@ function view_case_access_via_group(case_id) {
              ajax_notify_error(xhr, url);
              return false;
         }
-        $('#modal_ac_additional').modal({ show: true });
+        $('#modal_ac_additional').modal('show');
     });
 }
 

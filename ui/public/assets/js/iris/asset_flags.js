@@ -192,12 +192,12 @@
         var $m = $('<div class="modal fade" tabindex="-1" role="dialog" aria-modal="true"><div class="modal-dialog ' +
             (o.size || '') + '" role="document"><div class="modal-content"><div class="modal-header"><div><h5 class="modal-title">' +
             o.title + '</h5>' + (o.subtitle ? '<div class="iris-fl-muted">' + o.subtitle + '</div>' : '') +
-            '</div><button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>' +
+            '</div><button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>' +
             '<div class="modal-body">' + o.body + '<div class="iris-fl-err" data-fl="err" role="alert"></div></div>' +
             (o.footer ? '<div class="modal-footer">' + o.footer + '</div>' : '') + '</div></div></div>');
         $('body').append($m);
         $m.on('hidden.bs.modal', function () { $m.remove(); });
-        $m.modal({backdrop: 'static'});
+        $m.modal({backdrop: 'static'}).modal('show');
         return $m;
     };
 
@@ -207,7 +207,7 @@
         var $m = F.modal({title: 'Flag history', subtitle: 'Asset ' + F.esc(assetName || ''), size: 'modal-lg',
             body: '<div class="iris-fl-muted mb-2">Every flag set, updated or removed, newest first (UTC) ' +
                 IrisHelp.icon('flags.history') + '</div><div data-fl="h">Loading…</div>',
-            footer: '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Close</button>'});
+            footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>'});
         F.api('/api/v2/cases/' + F.id(caseId) + '/assets/' + F.id(assetId) + '/flag-history').then(function (res) {
             var $h = $m.find('[data-fl="h"]');
             if (!res.ok || !Array.isArray(res.j)) { $h.text(F.errText(res)); return; }
@@ -401,8 +401,8 @@
             '<div class="iris-fl-muted">Status facts set on case assets. Each change is recorded in the asset\'s history and the case log.</div></div>' +
             '<div class="d-flex flex-wrap" style="gap:6px;">' +
             '<button type="button" class="btn btn-sm btn-outline-secondary" data-fs="refresh">Refresh</button>' +
-            '<div class="dropdown"><button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-fs="presetbtn">Load preset</button>' +
-            '<div class="dropdown-menu dropdown-menu-right" data-fs="presets" style="min-width:320px;"></div></div>' + IrisHelp.icon('flags.preset') +
+            '<div class="dropdown"><button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-fs="presetbtn">Load preset</button>' +
+            '<div class="dropdown-menu dropdown-menu-right dropdown-menu-end" data-fs="presets" style="min-width:320px;"></div></div>' + IrisHelp.icon('flags.preset') +
             '<button type="button" class="btn btn-sm btn-primary" data-fs="new">+ Add flag</button></div></div>' +
             '<div class="px-3 pb-2 iris-fl-muted" data-fs="msg" role="status"></div></div>' +
             '<div class="iris-fl-set-wrap"><div class="iris-fl-panel" style="flex:1 1 55%;min-width:0;">' +
@@ -548,7 +548,7 @@
                 '<label class="custom-control-label" for="fl-decision"><b>Requires a decision</b> <span class="iris-fl-muted">- setting this flag must cite an approved war-room decision (e.g. risk acceptance).</span></label>' + IrisHelp.icon('flags.requires_decision') + '</div>' +
                 '<div class="mt-2 iris-fl-muted">Preview <span data-fl-preview></span></div>';
             var $m = F.modal({title: f ? 'Edit flag' : 'Add flag', subtitle: f ? '' : 'Create a new asset flag. It is appended to the end of the list.',
-                body: body, footer: '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>' +
+                body: body, footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
                     '<button type="button" class="btn btn-primary" data-fs="save">' + (f ? 'Save' : 'Create') + '</button>'});
             function preview() {
                 $m.find('[data-fl-preview]').html(F.chip({name: $.trim($m.find('#fl-name').val()) || 'Flag', color: cur.color, icon: cur.icon}));

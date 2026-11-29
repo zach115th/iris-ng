@@ -2,12 +2,12 @@
    open_import_case_modal() shows it; submit_import_case() decrypts and POSTs a .iris-case file to
    /api/v2/cases/import. The functions touch jQuery only when called, so this can sit anywhere in the body. #}
     {# iris-next: portable case import modal — decrypts and POSTs a .iris-case file to /api/v2/cases/import. #}
-    <div class="modal" tabindex="-1" role="dialog" id="iris-import-case-modal" data-backdrop="true">
+    <div class="modal" tabindex="-1" role="dialog" id="iris-import-case-modal" data-bs-backdrop="true">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h4 class="modal-title"><i class="fa-solid fa-lock mr-1"></i> Import case{{ help_tip('dashboard.import_case') }}</h4>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
@@ -36,7 +36,7 @@
                     <div id="iris-import-case-status" class="small text-muted mt-2"></div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-dark" data-dismiss="modal" id="iris-import-case-cancel">Cancel</button>
+                    <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal" id="iris-import-case-cancel">Cancel</button>
                     <button type="button" class="btn btn-primary" id="iris-import-case-submit" onclick="submit_import_case();">
                         <i class="fa fa-upload mr-1"></i> Import
                     </button>
@@ -52,7 +52,7 @@
             $('#iris-import-case-pw').val('');
             $('#iris-import-case-status').text('').removeClass('text-danger text-success');
             $('#iris-import-case-submit').prop('disabled', false);
-            $('#iris-import-case-modal').modal({show: true});
+            $('#iris-import-case-modal').modal('show');
         }
 
         function submit_import_case() {

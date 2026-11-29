@@ -111,7 +111,7 @@ function add_ioc() {
             return false;
         });
 
-        $('#modal_add_ioc').modal({ show: true });
+        $('#modal_add_ioc').modal('show');
         $('#ioc_value').focus();
 
     });
@@ -198,7 +198,7 @@ function edit_ioc(ioc_id) {
 
         load_menu_mod_options_modal(ioc_id, 'ioc', $("#ioc_modal_quick_actions"));
         $('.dtr-modal').hide();
-        $('#modal_add_ioc').modal({ show: true });
+        $('#modal_add_ioc').modal('show');
         edit_in_ioc_desc();
     });
 
@@ -403,7 +403,7 @@ $(document).ready(function(){
                   links = "";
                   for (link in data) {
                     /* iris-ng (backlog #25 F1): an attribute value - iris_escape, never sanitizeHTML (it keeps quotes). */
-                    links += '<span data-toggle="popover" style="cursor: pointer;" data-trigger="hover" class="text-primary mr-3" href="#" title="Case info" data-content="' + iris_escape(data[link]['case_name'] +
+                    links += '<span data-bs-toggle="popover" style="cursor: pointer;" data-bs-trigger="hover" class="text-primary mr-3" href="#" title="Case info" data-bs-content="' + iris_escape(data[link]['case_name'] +
                      ' (' + data[link]['client_name'] + ')') + '">#' + iris_escape(data[link]['case_id']) + '</span>'
                   }
                   return links;

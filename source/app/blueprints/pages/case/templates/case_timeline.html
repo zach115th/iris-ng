@@ -980,7 +980,7 @@
         </div>
 
 
-        <div class="modal shadow-lg" tabindex="-1" id="modal_add_event" data-backdrop="static">
+        <div class="modal shadow-lg" tabindex="-1" id="modal_add_event" data-bs-backdrop="static">
             <div class="modal-xl modal-dialog" role="document">
                 <div class="modal-content" id="modal_add_event_content">
 
@@ -993,14 +993,14 @@
     </div>
 
     <!-- BEGIN RS_CODE -->
-    <div class="modal " tabindex="-1" role="dialog" id="modal_upload_csv_events" data-backdrop="true">
+    <div class="modal " tabindex="-1" role="dialog" id="modal_upload_csv_events" data-bs-backdrop="true">
       <div class="modal-lg modal-dialog" role="document">
         <form method="post" action="" id="form_upload_csv_events">
 
           <div class="modal-content">
             <div class="modal-header">
               <h5>Upload events list (CSV format){{ help_tip('timeline.csv') }}</h5>
-              <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
+              <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span
                   aria-hidden="true">&times;</span></button>
             </div>
 
@@ -1108,12 +1108,12 @@ event_date,event_tz,event_title,event_category,event_content,event_raw,event_sou
     <div id="iris-ai-tl-body" class="is-empty">Loading cached analysis…</div>
 </div>
 
-<div class="modal" tabindex="-1" id="iris-wt-import-modal" data-backdrop="true">
+<div class="modal" tabindex="-1" id="iris-wt-import-modal" data-bs-backdrop="true">
     <div class="modal-lg modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 id="iris-wt-import-title">Import CSV</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
             </div>
             <div class="modal-body">
                 <p id="iris-wt-import-blurb" style="font-size: 12.5px; color: #94a3b8;"></p>
@@ -1156,7 +1156,7 @@ event_date,event_tz,event_title,event_category,event_content,event_raw,event_sou
                 <div id="iris-wt-import-status" style="font-size: 12px; color: #94a3b8;"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" id="iris-wt-import-submit" onclick="irisWorkingTimeline.submitImport();">Import</button>
             </div>
         </div>

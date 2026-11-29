@@ -167,16 +167,16 @@ updates:
       # table compared before / after.
       - dependency-name: "datatables.net*"
         update-types: ["version-update:semver-major"]
-      # Bootstrap 5 is a migration, not a bump: vite.config.js copies its
-      # bootstrap.min.js into every page, and 5 reads only data-bs-* attributes
-      # (the templates carry ~119 data-toggle, ~140 data-dismiss, ~51
-      # data-backdrop), needs @popperjs/core 2 where the pages load popper.js 1,
-      # and pairs with Bootstrap 5 CSS where the pages load 4's. The build stays
-      # green and every modal close button, toggle and dropdown stops working.
-      # It moves with its own migration (the BS4-coupled plugins first, then a
-      # codemod and a theme). 4.6.x has no open advisory.
+      # A Bootstrap major is a migration, not a bump: vite.config.js copies its
+      # bootstrap.bundle.min.js into every page, js/iris/bootstrap_defaults.js
+      # sets its offsets, and the markup speaks its data attributes. 5.x since
+      # slice 5.2a (4.6.2 before it); 6 (on @floating-ui) moves with a slice of
+      # its own. "bootstrap4" is an npm alias of bootstrap 4.6.2 that carries
+      # the stylesheet the pages load until slice 5.2b moves it to 5.3: it is
+      # never updated here.
       - dependency-name: "bootstrap"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "bootstrap4"
     groups:
       npm-minor-patch:
         patterns:

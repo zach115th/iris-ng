@@ -78,13 +78,17 @@ export default defineConfig(({ mode }) => {
                 targets: [
                     // Core
                     {
-                        src: 'node_modules/bootstrap/dist/js/bootstrap.min.js',
+                        // Bootstrap 5's script since slice 5.2a, as its bundle (Popper 2 inside; Bootstrap 4.6.2's
+                        // bootstrap.min.js and popper.js 1's popper.min.js before it); js/iris/bootstrap_defaults.js,
+                        // loaded right after it, keeps what Bootstrap 4's script did
+                        src: 'node_modules/bootstrap/dist/js/bootstrap.bundle.min.js',
                         dest: 'assets/js/core',
                     },
                     {
-                        // Bootstrap's stylesheet from the same package as its script since slice 3.6b (a hand-copied
+                        // Bootstrap 4.6.2's stylesheet, from the npm alias bootstrap4 while Bootstrap 5's script runs
+                        // on it (slice 5.2a; 5.2b moves the stylesheet to 5.3); npm's since slice 3.6b (a hand-copied
                         // 4.1.3 before it); css/bootstrap_compat.css, linked right after it, keeps 4.1.3's look
-                        src: 'node_modules/bootstrap/dist/css/bootstrap.min.css',
+                        src: 'node_modules/bootstrap4/dist/css/bootstrap.min.css',
                         dest: 'assets/css',
                     },
                     {
@@ -97,10 +101,6 @@ export default defineConfig(({ mode }) => {
                         src: 'node_modules/jquery-validation/dist/jquery.validate.min.js',
                         dest: 'assets/js/core',
                         rename: 'jquery.validate.js',
-                    },
-                    {
-                        src: 'node_modules/popper.js/dist/umd/popper.min.js',
-                        dest: 'assets/js/core',
                     },
                     {
                         // the browser client from its own package (since slice 3.6; copied out of the server

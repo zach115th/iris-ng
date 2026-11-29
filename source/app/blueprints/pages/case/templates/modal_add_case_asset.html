@@ -30,7 +30,7 @@
                 <div class="row float-right">
                     {% if asset.asset_id %}
                          <div class="dropdown">
-                              <button class="btn bg-transparent pull-right" id="dropdownMenuButton" data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
+                              <button class="btn bg-transparent pull-right" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
                                   <span aria-hidden="true"><i class="fas fa-ellipsis-v"></i></span>
                               </button>
                               <div class="dropdown-menu pull-right" id="asset_modal_quick_actions" aria-labelledby="dropdownMenuButton">
@@ -46,7 +46,7 @@
                         </button>
                         {% endif %}
                     <button class="float-right btn bg-transparent" title="Minimize" data-iris-minimize="modal_add_asset" data-iris-minimize-title="{{ "Asset {}".format(asset.asset_name) if asset.asset_name else "Add asset" }}"> <i class='fa fa-minus'></i> </button>
-                    <button type="button" class="pull-right btn bg-transparent" data-dismiss="modal" aria-label="Close"><span
+                    <button type="button" class="pull-right btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
                         aria-hidden="true"><i class="fa fa-times"></i></span></button>
                 </div>
             </div>
@@ -146,7 +146,7 @@
                                     </div>
                                 </div>
                                 <div class="form-group">
-                                    <a class="btn btn-light btn-sm" data-toggle="collapse" href="#collapseAddInfo" role="button" aria-expanded="false" aria-controls="collapseAddInfo">> Additional information</a>
+                                    <a class="btn btn-light btn-sm" data-bs-toggle="collapse" href="#collapseAddInfo" role="button" aria-expanded="false" aria-controls="collapseAddInfo">> Additional information</a>
                                     <div class="collapse" id="collapseAddInfo">
                                         <div class="card card-body">
                                         <label for="asset_info" class="placeholder">Additional information</label>
@@ -334,14 +334,14 @@ function iris_toggle_asset_history() {
     var $content = $('#details').closest('.tab-content');
     if (!$content.length || !window.IrisVuln || document.getElementById('iris-asset-vulns')) { return; }
     $content.append('<div class="tab-pane" id="iris-asset-vulns" role="tabpanel" aria-labelledby="iris-asset-vulns-tab"></div>');
-    var pill = '<li class="nav-item"><a class="nav-link" id="iris-asset-vulns-tab" data-toggle="pill" href="#iris-asset-vulns"' +
+    var pill = '<li class="nav-item"><a class="nav-link" id="iris-asset-vulns-tab" data-bs-toggle="pill" href="#iris-asset-vulns"' +
         ' role="tab" aria-controls="iris-asset-vulns" aria-selected="false">Vulnerabilities</a></li>';
     var $nav = $('#pills-tab-custom-attr');
     if ($nav.length) {
         $nav.append(pill);
     } else {
         $content.closest('[role="tabpanel"]').before('<ul class="nav nav-pills nav-default ml-3 mb-2" role="tablist">' +
-            '<li class="nav-item"><a class="nav-link active show" data-toggle="pill" href="#details" role="tab"' +
+            '<li class="nav-item"><a class="nav-link active show" data-bs-toggle="pill" href="#details" role="tab"' +
             ' aria-controls="details" aria-selected="true">Info</a></li>' + pill + '</ul>');
     }
     var $buttons = $('#submit_new_asset').add($('#submit_new_asset').siblings('.btn-outline-danger'));

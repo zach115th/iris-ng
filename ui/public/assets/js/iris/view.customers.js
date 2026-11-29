@@ -36,7 +36,7 @@ function edit_contact(contact_id, customer_id) {
             return false;
         });
     });
-    $('#modal_add_contact').modal({show: true});
+    $('#modal_add_contact').modal('show');
 }
 
 function add_new_contact(customer_id) {
@@ -64,7 +64,7 @@ function add_new_contact(customer_id) {
 
 
     });
-    $('#modal_add_contact').modal({show: true});
+    $('#modal_add_contact').modal('show');
 }
 
 function load_customer_stats(customer_id) {

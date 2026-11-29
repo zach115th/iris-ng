@@ -1126,7 +1126,7 @@ function add_task() {
 
             return false;
         })
-        $('#modal_add_task').modal({ show: true });
+        $('#modal_add_task').modal('show');
         $('#task_title').focus();
 
     });
@@ -1231,7 +1231,7 @@ function edit_task(id) {
         $('#task_edition_btn').append(headers);
 
         load_menu_mod_options_modal(id, 'task', $("#task_modal_quick_actions"));
-        $('#modal_add_task').modal({show:true});
+        $('#modal_add_task').modal('show');
         edit_in_task_desc();
   });
 }
@@ -1299,7 +1299,7 @@ function get_tasks() {
 
                 Table.columns.adjust().draw();
                 load_menu_mod_options('task', Table, delete_task);
-                //$('[data-toggle="popover"]').popover();
+                //$('[data-bs-toggle="popover"]').popover();
                 Table.responsive.recalc();
 
                 $(document)

@@ -6,7 +6,7 @@
 				<a href="/home?cid={{ session['current_case'].case_id }}" class="logo ml-2" style="text-decoration: none;">
 					<span style="color: #ffffff; font-weight: 700; font-size: 22px; letter-spacing: 1px;">IRIS-NG</span>
 				</a>
-				<button class="navbar-toggler sidenav-toggler ml-auto" type="button" data-toggle="collapse" data-target="collapse" aria-expanded="false" aria-label="Toggle navigation">
+				<button class="navbar-toggler sidenav-toggler ml-auto" type="button" data-bs-toggle="collapse" data-bs-target="collapse" aria-expanded="false" aria-label="Toggle navigation">
 					<span class="navbar-toggler-icon">
 						<i class="icon-menu"></i>
 					</span>
@@ -44,7 +44,7 @@
 							</a>
 						</li>
 						<li class="nav-item hidden-caret">
-							<a class="nav-link" data-toggle="modal" title="Add task log" data-target="#modal_add_tasklog" href="#">
+							<a class="nav-link" data-bs-toggle="modal" title="Add task log" data-bs-target="#modal_add_tasklog" href="#">
 								<i class="flaticon-interface-1"></i>
 							</a>
 						</li>
@@ -54,7 +54,7 @@
 							</a>
 						</li>
 						<li class="nav-item hidden-caret">
-							<a class="nav-link" data-toggle="modal" title="Create case" onclick="load_add_case();">
+							<a class="nav-link" title="Create case" onclick="load_add_case();">
 								<i class="flaticon-add"></i>
 							</a>
 						</li>

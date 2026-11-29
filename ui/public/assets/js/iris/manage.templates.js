@@ -47,7 +47,7 @@ function add_report_template() {
             return false;
         })
     });
-    $('#modal_add_report_template').modal({ show: true });
+    $('#modal_add_report_template').modal('show');
 }
 
 $('#reports_table').dataTable( {

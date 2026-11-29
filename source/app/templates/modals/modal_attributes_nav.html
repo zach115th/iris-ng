@@ -10,13 +10,13 @@
 <div class="row text-center">
         <ul class="nav nav-pills nav-default mr-4" id="pills-tab-custom-attr" role="tablist">
         <li class="nav-item">
-            <a class="nav-link active show" id="pills-home-tab-nobd" data-toggle="pill" href="#details" role="tab" aria-controls="pills-home-nobd" aria-selected="false">Info</a>
+            <a class="nav-link active show" id="pills-home-tab-nobd" data-bs-toggle="pill" href="#details" role="tab" aria-controls="pills-home-nobd" aria-selected="false">Info</a>
         </li>
 
         {% for ca in attributes %}
             {% set pane_id = ('itab_' if is_case_page else '') ~ (ca.lower() | replace(' ', '_')) ~ '_' ~ (page_uid|default('')) ~ loop.index|string %}
             <li class="nav-item submenu">
-                <a class="nav-link"  data-toggle="pill" href="#{{ pane_id }}" role="tab" aria-controls="{{ pane_id }}" aria-selected="false">{{ca}}</a>
+                <a class="nav-link"  data-bs-toggle="pill" href="#{{ pane_id }}" role="tab" aria-controls="{{ pane_id }}" aria-selected="false">{{ca}}</a>
             </li>
         {% endfor %}
 

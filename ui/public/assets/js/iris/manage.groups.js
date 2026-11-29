@@ -98,7 +98,7 @@ function group_detail(group_id) {
 
 
     });
-    $('#modal_access_control').modal({ show: true });
+    $('#modal_access_control').modal('show');
 }
 
 function add_group() {
@@ -120,7 +120,7 @@ function add_group() {
                 }
             });
         });
-        $('#modal_access_control').modal({ show: true });
+        $('#modal_access_control').modal('show');
     });
 }
 
@@ -212,7 +212,7 @@ function add_members_to_group(group_id) {
 
             return false;
         });
-        $('#modal_ac_additional').modal({ show: true });
+        $('#modal_ac_additional').modal('show');
     });
 }
 
@@ -283,7 +283,7 @@ function manage_group_cac(group_id) {
 
             return false;
         });
-        $('#modal_ac_additional').modal({ show: true });
+        $('#modal_ac_additional').modal('show');
     });
 }
 

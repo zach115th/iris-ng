@@ -9,7 +9,7 @@
             <div class="col">
                 <div class="row float-right">
                     <button class="float-right btn bg-transparent" title="Minimize" data-iris-minimize="modal_add_asset" data-iris-minimize-title="Add asset"> <i class='fa fa-minus'></i> </button>
-                    <button type="button" class="pull-right btn bg-transparent" data-dismiss="modal" aria-label="Close"><span
+                    <button type="button" class="pull-right btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
                         aria-hidden="true"><i class="fa fa-times"></i></span></button>
                 </div>
             </div>
@@ -88,7 +88,7 @@
                                     </div>
                                 </div>
                                 <div class="form-group">
-                                    <a class="btn btn-light btn-sm" data-toggle="collapse" href="#collapseAddInfo" role="button" aria-expanded="false" aria-controls="collapseAddInfo">> Additional information</a>
+                                    <a class="btn btn-light btn-sm" data-bs-toggle="collapse" href="#collapseAddInfo" role="button" aria-expanded="false" aria-controls="collapseAddInfo">> Additional information</a>
                                     <div class="collapse" id="collapseAddInfo">
                                         <div class="card card-body">
                                         <label for="asset_info" class="placeholder">Additional information</label>
@@ -126,7 +126,7 @@
                {% include 'modals/modal_attributes_tabs.html' %}
           </div>
         <div class="mt-4 float-right">
-            <button type="button" class="btn btn-light mr-2" data-dismiss="modal">&times; Cancel</button>
+            <button type="button" class="btn btn-light mr-2" data-bs-dismiss="modal">&times; Cancel</button>
             <button type="button" class="btn btn-primary" id="submit_new_assets">&#128190; Add assets</button>
         </div>
     </div>

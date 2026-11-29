@@ -194,7 +194,7 @@
             '<div class="modal-dialog ' + (opts.size || 'modal-lg') + '" role="document"><div class="modal-content">' +
             '<div class="modal-header"><div><h5 class="modal-title" id="' + mid + '-t">' + V.esc(opts.title) + '</h5>' +
             (opts.subtitle ? '<div class="iris-vu-muted iris-vu-small mt-1">' + opts.subtitle + '</div>' : '') + '</div>' +
-            '<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>' +
+            '<button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>' +
             '<div class="modal-body" style="max-height:72vh;overflow-y:auto;"><div class="iris-vu-err mb-2" data-vu="err" role="alert"></div>' +
             (opts.body || '') + '</div>' +
             '<div class="modal-footer">' + (opts.footer || '') + '</div></div></div></div>';
@@ -211,7 +211,7 @@
             $m.remove();
             if ($('.modal.show').length) { $('body').addClass('modal-open'); }
         });
-        $m.modal({backdrop: 'static', show: true});
+        $m.modal({backdrop: 'static'}).modal('show');
         return $m;
     };
     V.setErr = function ($m, msg) { $m.find('[data-vu="err"]').text(msg || ''); };
@@ -329,7 +329,7 @@
                 subtitle: 'A public entry is named by its CVE / GHSA / advisory identifier. A private entry gets an ' +
                     '<span class="iris-vu-mono">IRIS-VULN-YYYY-NNNN</span> identifier and never leaves this instance.',
                 body: body,
-                footer: '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>' +
+                footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
                     '<button type="button" class="btn btn-primary" data-vu="save">' + (edit ? 'Save changes' : 'Create vulnerability') + '</button>'
             });
             tagWidget($m);
@@ -529,7 +529,7 @@
             title: 'Merge ' + v.identifier + ' into…', size: 'modal-dialog-centered',
             subtitle: 'Its findings move to the target entry, its identifier and aliases become aliases of the target, and it is deleted. This cannot be undone.',
             body: '<div class="mb-2 iris-vu-small iris-vu-muted">Merge into ' + IrisHelp.icon('vuln.merge') + '</div><div data-vu="chooser"></div>',
-            footer: '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>' +
+            footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
                 '<button type="button" class="btn btn-danger" data-vu="merge" disabled>Merge</button>'
         });
         var ch = V.chooser($m.find('[data-vu="chooser"]'), function (c) {
@@ -627,7 +627,7 @@
                     : (o.assetName ? 'On the case asset <b>' + V.esc(o.assetName) + '</b>.' : 'On one of this case\'s assets.'),
                 body: body,
                 footer: (edit && o.canDelete !== false ? '<button type="button" class="btn btn-outline-danger mr-auto" data-vu="del">Delete finding</button>' : '') +
-                    '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>' +
+                    '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
                     '<button type="button" class="btn btn-primary" data-vu="save">' + (edit ? 'Save' : 'Record finding') + '</button>'
             });
             var chooser = edit ? null : V.chooser($m.find('[data-vu="chooser"]'));
@@ -762,7 +762,7 @@
         V.vocab().then(function (voc) {
             var $m = V.modal({title: title || 'Finding history', size: 'modal-lg',
                 body: '<div class="iris-vu-small iris-vu-muted mb-2">Every change, oldest last ' + IrisHelp.icon('vuln.history') + '</div><div data-vu="h">Loading…</div>',
-                footer: '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Close</button>'});
+                footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>'});
             V.fetch(url).then(function (j) {
                 var rows = Array.isArray(j.value) ? j.value : null;
                 if (!V.ok(j) || !rows) { $m.find('[data-vu="h"]').text(V.errText(j)); return; }
@@ -970,7 +970,7 @@
         $el.on('click', '[data-vu="track"]', function () {
             var $m = V.modal({title: 'Track a vulnerability in this room', body: '<div class="form-group"><label>Vulnerability</label><div data-vu="chooser"></div></div>' +
                     '<div class="form-group mb-0"><label for="vu-tnote">Note</label><textarea class="form-control" id="vu-tnote" rows="2"></textarea></div>',
-                footer: '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary" data-vu="ok">Track</button>'});
+                footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary" data-vu="ok">Track</button>'});
             var ch = V.chooser($m.find('[data-vu="chooser"]'));
             $m.on('click', '[data-vu="ok"]', function () {
                 var p = ch.payload();

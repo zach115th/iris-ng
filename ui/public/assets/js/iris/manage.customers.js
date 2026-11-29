@@ -35,7 +35,7 @@ function add_customer() {
             return false;
         })
     });
-    $('#modal_add_customer').modal({show: true});
+    $('#modal_add_customer').modal('show');
 }
 
 $(document).ready(function() {
@@ -130,7 +130,7 @@ function customer_detail(customer_id) {
 
 
     });
-    $('#modal_add_customer').modal({show: true});
+    $('#modal_add_customer').modal('show');
 }
 
 function delete_customer(id) {

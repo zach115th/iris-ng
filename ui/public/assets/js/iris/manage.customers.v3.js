@@ -233,7 +233,7 @@ function iris_cust_add_contact(customer_id) {
             return false;
         });
     });
-    $('#modal_add_contact').modal({ show: true });
+    $('#modal_add_contact').modal('show');
 }
 
 function iris_cust_edit_contact(contact_id, customer_id) {
@@ -267,7 +267,7 @@ function iris_cust_edit_contact(contact_id, customer_id) {
             return false;
         });
     });
-    $('#modal_add_contact').modal({ show: true });
+    $('#modal_add_contact').modal('show');
 }
 
 $(function () {

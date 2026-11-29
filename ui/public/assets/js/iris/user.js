@@ -53,7 +53,7 @@ function update_password(user_id) {
              return false;
         }
     });
-    $('#modal_pwd_user').modal({ show: true });
+    $('#modal_pwd_user').modal('show');
 }
 
 function refresh_user_permissions() {

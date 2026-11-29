@@ -5,16 +5,16 @@
                  <h4 class="modal-title mt-1 mr-4">{% if task.id %} Task ID #{{ task.id }}{% else %} Add global task {% endif %}
                    {{ help_tip('task.global', cls='ml-1') }}
                    {% if task.id %}
-                    <i class="fas fa-info-circle ml-3" data-toggle="popover"
+                    <i class="fas fa-info-circle ml-3" data-bs-toggle="popover"
                         title="Task info"
-                        data-content="Last updated {{ task.task_last_update }} by {{ user_name }}."></i>
+                        data-bs-content="Last updated {{ task.task_last_update }} by {{ user_name }}."></i>
                     {% endif %}
                  </h4>
                  <small><i class="text-muted">{% if task.task_uuid %}#{{ task.task_uuid }}{% endif %}</i></small>
             </div>
             <div class="col ">
                 <div class="row float-right">
-                    <button type="button" class="float-right btn bg-transparent" data-dismiss="modal" aria-label="Close"><span
+                    <button type="button" class="float-right btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
                         aria-hidden="true"><i class="fa fa-times"></i></span></button>
                 </div>
             </div>
@@ -91,6 +91,6 @@
      {% else %}
         $('#task_status_id').selectpicker('val', '1');
     {% endif %}
-    $('[data-toggle="popover"]').popover();
+    $('[data-bs-toggle="popover"]').popover();
 </script>
 

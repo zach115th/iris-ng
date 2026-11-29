@@ -110,7 +110,7 @@ function add_assets() {
             return false;
         })
 
-        $('#modal_add_asset').modal({ show: true });
+        $('#modal_add_asset').modal('show');
         $('#asset_name').focus();
 
     });
@@ -146,7 +146,7 @@ function get_case_assets() {
                         window.open(`/alerts?alert_assets=${encodeURIComponent(asset)}`, '_blank');
                     }
                 }]);
-                $('[data-toggle="popover"]').popover();
+                $('[data-bs-toggle="popover"]').popover();
                 set_last_state(jsdata.state);
                 hide_loader();
                 Table.responsive.recalc();
@@ -224,7 +224,7 @@ function asset_details(asset_id) {
         load_menu_mod_options_modal(asset_id, 'asset', $("#asset_modal_quick_actions"));
         $('.dtr-modal').hide();
 
-        $('#modal_add_asset').modal({ show: true });
+        $('#modal_add_asset').modal('show');
         edit_in_asset_desc();
     });
 
@@ -394,7 +394,7 @@ $(document).ready(function(){
 
                     if (row.link.length > 0) {
                         let has_compro = false;
-                        let datacontent = 'data-content="';
+                        let datacontent = 'data-bs-content="';
 
                         row.link.forEach(link => {
                             const caseInfo = `<b><a target='_blank' rel='noopener' href='/case/assets?cid=${link.case_id}&shared=${link.asset_id}'>Observed <sup><i class='fa-solid fa-arrow-up-right-from-square ml-1 mr-1 text-muted'></i></sup></a></b>`;
@@ -409,13 +409,13 @@ $(document).ready(function(){
                             }
                         });
 
-                        compro += `<i tabindex="0" class="fas ${has_compro ? 'fa-meteor text-danger' : 'fa-info-circle text-success'} ml-2" style="cursor: pointer;" data-html="true" data-toggle="popover" data-trigger="focus" title="Observed in previous case" ${datacontent}"></i>`;
+                        compro += `<i tabindex="0" class="fas ${has_compro ? 'fa-meteor text-danger' : 'fa-info-circle text-success'} ml-2" style="cursor: pointer;" data-bs-html="true" data-bs-toggle="popover" data-bs-trigger="focus" title="Observed in previous case" ${datacontent}"></i>`;
                     }
 
                     if (row.alerts.length > 0) {
                         /* iris-ng (backlog #25 leftovers): the popover's HTML is built from escaped parts - the alert's
                            title escaped, the asset name encoded into the link - and the whole of it is escaped into a
-                           double-quoted attribute. The asset name used to sit raw inside data-content='...', where a
+                           double-quoted attribute. The asset name used to sit raw inside data-bs-content='...', where a
                            quote ended the attribute and the rest of the name became attributes of this focusable icon. */
                         let alerts_content = "";
 
@@ -426,7 +426,7 @@ $(document).ready(function(){
                         alerts_content += `<i tabindex="0" class="fas fa-external-link-square mr-2"></i><a href="/alerts?alert_assets=${encodeURIComponent(data)}" target="_blank" rel="noopener">More..</a>`;
 
 
-                        compro += `<i tabindex="0" class="fas fa-bell text-warning ml-2" style="cursor: pointer;" data-html="true" data-toggle="popover" data-trigger="focus" title="Alerts" data-content="${iris_escape(alerts_content)}"></i>`;
+                        compro += `<i tabindex="0" class="fas fa-bell text-warning ml-2" style="cursor: pointer;" data-bs-html="true" data-bs-toggle="popover" data-bs-trigger="focus" title="Alerts" data-bs-content="${iris_escape(alerts_content)}"></i>`;
                     }
 
                     let img = $('<img>')

@@ -8,7 +8,7 @@
         success: function (data) {
             jsdata = data;
             if (jsdata.status == "success") {
-                $('#modal_add_customer').modal();
+                $('#modal_add_customer').modal('show');
                 notify_success(jsdata.message);
             } else {
                 $('#modal_customer_message').text(jsdata.message);

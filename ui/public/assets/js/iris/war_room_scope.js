@@ -446,9 +446,9 @@
         m.setAttribute('aria-labelledby', 'iris-sc-dlg-title');
         m.innerHTML = '<div class="modal-dialog" role="document" style="max-width:560px;"><div class="modal-content">' +
             '<div class="modal-header" style="border-bottom:0;padding-bottom:0;"><h5 class="modal-title" id="iris-sc-dlg-title">' + esc(title) + '</h5>' +
-            '<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span>&times;</span></button></div>' +
+            '<button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span>&times;</span></button></div>' +
             '<div class="modal-body">' + bodyHtml + '<div class="iris-fl-err" data-sc="dlg-err" role="alert" style="display:none;color:#ff8095;margin-top:8px;"></div></div>' +
-            '<div class="modal-footer" style="border-top:0;"><button type="button" class="btn btn-outline-dark" data-dismiss="modal">Cancel</button>' +
+            '<div class="modal-footer" style="border-top:0;"><button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Cancel</button>' +
             '<button type="button" class="btn btn-primary" data-sc="dlg-ok">' + esc(okLabel) + '</button></div></div></div>';
         document.body.appendChild(m);
         /* onOk answers a problem to show (nothing sent), or the request it sent: OK stays disabled until it settles */

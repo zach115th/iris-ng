@@ -113,7 +113,7 @@ function handle_ed_paste(event) {
 }
 
 function report_template_selector() {
-    $('#modal_select_report').modal({ show: true });
+    $('#modal_select_report').modal('show');
 }
 
 function gen_report(safe) {
@@ -133,7 +133,7 @@ function gen_act_report(safe) {
 }
 
 function act_report_template_selector() {
-    $('#modal_select_report_act').modal({ show: true });
+    $('#modal_select_report_act').modal('show');
 }
 
 function edit_case_summary() {
@@ -265,7 +265,7 @@ function case_pipeline_popup() {
              ajax_notify_error(xhr, url);
              return false;
         }
-        $('#modal_case_detail').modal({ show: true });
+        $('#modal_case_detail').modal('show');
         $("#update_pipeline_selector").selectpicker({
             liveSearch: true,
             style: "btn-outline-white"
@@ -277,7 +277,7 @@ function case_pipeline_popup() {
           $(".control-update-pipeline-args ").hide();
           $('.control-update-pipeline-'+this.value).show();
         });
-        $('[data-toggle="popover"]').popover();
+        $('[data-bs-toggle="popover"]').popover();
     });
 }
 
@@ -299,7 +299,7 @@ function case_detail(case_id, edit_mode=false) {
              ajax_notify_error(xhr, url);
              return false;
         }
-        $('#modal_case_detail').modal({ show: true });
+        $('#modal_case_detail').modal('show');
         if (edit_mode) {
             edit_case_info();
         }

@@ -80,7 +80,7 @@ function add_module() {
             return false;
         })
     });
-    $('#modal_add_module').modal({ show: true });
+    $('#modal_add_module').modal('show');
 }
 
 $('#modules_table').dataTable( {
@@ -145,7 +145,7 @@ $('#modules_table').dataTable( {
                data = '<i class="fas fa-times text-warning"></i>';
             }
             if (row['configured'] == false) {
-                return data + ' <i class="fas fa-exclamation-triangle text-warning" data-toggle="tooltip" data-placement="top" title="Module was disabled because mandatory settings are not set. Please configure to activate."></i>'
+                return data + ' <i class="fas fa-exclamation-triangle text-warning" data-bs-toggle="tooltip" data-bs-placement="top" title="Module was disabled because mandatory settings are not set. Please configure to activate."></i>'
             } else { return data; }
             },
             "targets": [7]
@@ -157,7 +157,7 @@ $('#modules_table').dataTable( {
 function refresh_modules(silent) {
   $('#modules_table').DataTable().ajax.reload();
   $(function () {
-    $('[data-toggle="tooltip"]').tooltip()
+    $('[data-bs-toggle="tooltip"]').tooltip()
   })
   if (silent === undefined || silent !== true) {
      notify_success("Modules refreshed");
@@ -300,7 +300,7 @@ function update_param(module_id, param_name) {
             return false;
         })
     });
-    $('#modal_update_param').modal({ show: true });
+    $('#modal_update_param').modal('show');
 }
 
 /* Fetch the details of an module and allow modification */
@@ -325,7 +325,7 @@ function module_detail(module_id) {
         })
 
     });
-    $('#modal_add_module').modal({ show: true });
+    $('#modal_add_module').modal('show');
 }
 
 function remove_module(id) {

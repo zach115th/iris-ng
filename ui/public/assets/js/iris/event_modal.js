@@ -135,7 +135,7 @@ function add_event(parent_event_id = null, preset = null) {
             return false;
         })
 
-        $('#modal_add_event').modal({ show: true });
+        $('#modal_add_event').modal('show');
         $('#event_title').focus();
 
     });

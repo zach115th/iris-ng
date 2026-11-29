@@ -5,9 +5,9 @@
             <div class="col align-self-center">
                 <h4 class="modal-title mr-4">{{ data.name|unquote }}
                     {% if data.modification_history %}
-                        <i class="fa-solid fa-clock-rotate-left ml-3 mt-2" data-toggle="popover" data-html="true" id="pop_history" style="cursor: pointer;"
+                        <i class="fa-solid fa-clock-rotate-left ml-3 mt-2" data-bs-toggle="popover" data-bs-html="true" id="pop_history" style="cursor: pointer;"
                                 title="Modifications history"
-                                data-content="<small>{% for mod in data.modification_history %}<code>{{ mod|format_datetime('%Y-%m-%d %H:%M') }}</code> -  {{ data.modification_history[mod].action }} by {{ data.modification_history[mod].user }}<br/>{% endfor %}</small>">
+                                data-bs-content="<small>{% for mod in data.modification_history %}<code>{{ mod|format_datetime('%Y-%m-%d %H:%M') }}</code> -  {{ data.modification_history[mod].action }} by {{ data.modification_history[mod].user }}<br/>{% endfor %}</small>">
                         </i>
                     {% endif %}
                 </h4>
@@ -16,19 +16,19 @@
             <div class="row text-center">
                     <ul class="nav nav-pills nav-default mr-4" id="pills-tab-custom-attr" role="tablist">
                     <li class="nav-item">
-                        <a class="nav-link active show" id="pills-home-tab-nobd" data-toggle="pill" href="#details" role="tab" aria-controls="pills-home-nobd" aria-selected="false">Info</a>
+                        <a class="nav-link active show" id="pills-home-tab-nobd" data-bs-toggle="pill" href="#details" role="tab" aria-controls="pills-home-nobd" aria-selected="false">Info</a>
                     </li>
                     <li class="nav-item submenu">
-                        <a class="nav-link"  data-toggle="pill" href="#case-info-access" role="tab" aria-controls="case-info-access" aria-selected="false">Access</a>
+                        <a class="nav-link"  data-bs-toggle="pill" href="#case-info-access" role="tab" aria-controls="case-info-access" aria-selected="false">Access</a>
                     </li>
                     {# iris-next: Time tab — per-case time tracking broken down by user + task #}
                     <li class="nav-item submenu">
-                        <a class="nav-link" data-toggle="pill" href="#case-info-time" role="tab" aria-controls="case-info-time" aria-selected="false">Time</a>
+                        <a class="nav-link" data-bs-toggle="pill" href="#case-info-time" role="tab" aria-controls="case-info-time" aria-selected="false">Time</a>
                     </li>
                     {% if attributes and attributes|length > 0 %}
                         {% for ca in attributes %}
                             <li class="nav-item submenu">
-                                <a class="nav-link"  data-toggle="pill" href="#{{  ca.lower() | replace(' ', '_' ) }}_{{page_uid}}{{ loop.index }}" role="tab" aria-controls="{{  ca.lower() | replace(' ', '_' ) }}_{{page_uid}}{{ loop.index }}" aria-selected="false">{{ca}}</a>
+                                <a class="nav-link"  data-bs-toggle="pill" href="#{{  ca.lower() | replace(' ', '_' ) }}_{{page_uid}}{{ loop.index }}" role="tab" aria-controls="{{  ca.lower() | replace(' ', '_' ) }}_{{page_uid}}{{ loop.index }}" aria-selected="false">{{ca}}</a>
                             </li>
                         {% endfor %}
                     {% endif %}
@@ -36,7 +36,7 @@
             </div>
             <div class="col ">
                 <div class="row float-right">
-                    <button type="button" class="float-right btn bg-transparent" data-dismiss="modal" aria-label="Close"><span
+                    <button type="button" class="float-right btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
                         aria-hidden="true"><i class="fa fa-times"></i></span></button>
                 </div>
             </div>
@@ -564,7 +564,7 @@
 </div>
 
 <script>
-    $('[data-toggle="popover"]').popover();
+    $('[data-bs-toggle="popover"]').popover();
     $('#case_quick_classification').selectpicker({
         liveSearch: true,
         title: "Classification",
@@ -820,7 +820,7 @@
             $('#iris-export-pw').val('');
             $('#iris-export-pw-confirm').val('');
             $('#iris-export-pw-err').text('').hide();
-            $('#iris-export-case-modal').modal({show: true});
+            $('#iris-export-case-modal').modal('show');
         };
 
         $('#iris-export-case-submit').on('click', function () {
@@ -875,12 +875,12 @@
 </script>
 
 {# iris-next: export password modal (injected inline — this fragment is server-rendered per-case) #}
-<div class="modal fade" id="iris-export-case-modal" tabindex="-1" role="dialog" data-backdrop="true">
+<div class="modal fade" id="iris-export-case-modal" tabindex="-1" role="dialog" data-bs-backdrop="true">
     <div class="modal-dialog modal-sm" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title"><i class="fa-solid fa-lock mr-1"></i> Encrypt export</h5>
-                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <button type="button" class="close" data-bs-dismiss="modal"><span>&times;</span></button>
             </div>
             <div class="modal-body">
                 <p class="text-muted small mb-3">
@@ -899,7 +899,7 @@
                 <div id="iris-export-pw-err" class="small mt-2" style="display:none;"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-dark btn-sm" data-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary btn-sm" id="iris-export-case-submit">
                     <i class="fa-solid fa-file-export mr-1"></i> Export
                 </button>

@@ -25,28 +25,28 @@
                     {# Tab nav #}
                     <ul class="nav nav-tabs" id="srvSettingsTabs" role="tablist" style="border-bottom: 1px solid rgba(139,92,246,0.25); margin-bottom: 1.5rem;">
                         <li class="nav-item">
-                            <a class="nav-link active" id="tab-general-tab" data-toggle="tab" href="#tab-general" role="tab">General</a>
+                            <a class="nav-link active" id="tab-general-tab" data-bs-toggle="tab" href="#tab-general" role="tab">General</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" id="tab-security-tab" data-toggle="tab" href="#tab-security" role="tab">Security</a>
+                            <a class="nav-link" id="tab-security-tab" data-bs-toggle="tab" href="#tab-security" role="tab">Security</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" id="tab-ai-tab" data-toggle="tab" href="#tab-ai" role="tab">AI</a>
+                            <a class="nav-link" id="tab-ai-tab" data-bs-toggle="tab" href="#tab-ai" role="tab">AI</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" id="tab-analyst-tab" data-toggle="tab" href="#tab-analyst" role="tab">Analyst</a>
+                            <a class="nav-link" id="tab-analyst-tab" data-bs-toggle="tab" href="#tab-analyst" role="tab">Analyst</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" id="tab-mail-tab" data-toggle="tab" href="#tab-mail" role="tab">Mail</a>
+                            <a class="nav-link" id="tab-mail-tab" data-bs-toggle="tab" href="#tab-mail" role="tab">Mail</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" id="tab-storage-tab" data-toggle="tab" href="#tab-storage" role="tab">Storage</a>
+                            <a class="nav-link" id="tab-storage-tab" data-bs-toggle="tab" href="#tab-storage" role="tab">Storage</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" id="tab-system-tab" data-toggle="tab" href="#tab-system" role="tab">System</a>
+                            <a class="nav-link" id="tab-system-tab" data-bs-toggle="tab" href="#tab-system" role="tab">System</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" id="tab-sponsor-tab" data-toggle="tab" href="#tab-sponsor" role="tab">Sponsor</a>
+                            <a class="nav-link" id="tab-sponsor-tab" data-bs-toggle="tab" href="#tab-sponsor" role="tab">Sponsor</a>
                         </li>
                     </ul>
 
@@ -355,7 +355,7 @@
                                 ] %}
                                 <div class="mt-1 mb-4">
                                     <button class="btn btn-sm btn-outline-secondary" type="button"
-                                            data-toggle="collapse" data-target="#ai-feature-overrides-panel"
+                                            data-bs-toggle="collapse" data-bs-target="#ai-feature-overrides-panel"
                                             aria-expanded="false" style="font-size:0.8rem;">
                                         Per-feature backend overrides
                                     </button>
@@ -766,12 +766,12 @@
 </div>{# /iris-msr-wrap #}
 </div>
 
-<div class="modal" tabindex="-1" role="dialog" id="modal_updates" data-backdrop="true">
+<div class="modal" tabindex="-1" role="dialog" id="modal_updates" data-bs-backdrop="true">
     <div class="modal-xl modal-dialog" role="document">
         <div class="modal-content" id="modal_updates_content">
             <div class="modal-header">
                 <h4 class="modal-title mt-2 mr-4">Server Updates</h4>
-                <button type="button" class="pull-right btn btn-white" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="pull-right btn btn-white" data-bs-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true"><i class="fa fa-times"></i></span>
                 </button>
             </div>
@@ -799,7 +799,9 @@
     var saved = localStorage.getItem(TAB_KEY);
     if (saved) {
         var el = document.querySelector('#srvSettingsTabs a[href="' + saved + '"]');
-        if (el) $(el).tab('show');
+        // Bootstrap 5's own API: its jQuery plugins exist only from DOMContentLoaded, and this runs while the page
+        // parses (slice 5.2a; $(el).tab('show') threw "tab is not a function" and stopped the rest of this script)
+        if (el) { bootstrap.Tab.getOrCreateInstance(el).show(); }
     }
     $('#srvSettingsTabs a').on('shown.bs.tab', function (e) {
         localStorage.setItem(TAB_KEY, e.target.getAttribute('href'));

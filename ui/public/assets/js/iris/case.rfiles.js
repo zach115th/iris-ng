@@ -91,7 +91,7 @@ function add_modal_rfile() {
 
         load_evidence_type();
         
-        $('#modal_add_rfiles').modal({ show: true });
+        $('#modal_add_rfiles').modal('show');
         $('#filename').focus();
     });
 }
@@ -260,7 +260,7 @@ function edit_rfiles(rfiles_id) {
 
         load_evidence_type();
         
-        $('#modal_add_rfiles').modal({ show: true });
+        $('#modal_add_rfiles').modal('show');
 
         edit_in_evidence_desc();
     });

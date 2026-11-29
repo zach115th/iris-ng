@@ -334,7 +334,7 @@ function add_gtask() {
             post_request_api('/global/tasks/add', iris_home_gtask_form(), true).done(iris_home_gtask_saved);
             return false;
         });
-        $('#modal_add_gtask').modal({show: true});
+        $('#modal_add_gtask').modal('show');
     });
 }
 
@@ -345,7 +345,7 @@ function edit_gtask(id) {
             ajax_notify_error(xhr, url);
             return false;
         }
-        $('#modal_add_gtask').modal({show: true});
+        $('#modal_add_gtask').modal('show');
     });
 }
 

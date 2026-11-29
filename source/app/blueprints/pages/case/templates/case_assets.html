@@ -55,7 +55,7 @@
                         </li>
                         <li class="nav-item">
                             <div class="dropdown">
-                              <button class="btn btn-sm btn-border btn-black" id="dropdownMenuButton" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                              <button class="btn btn-sm btn-border btn-black" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                   <span class="menu-title"><i class="fas fa-ellipsis-v"></i></span>
                               </button>
                                 <div class="dropdown-menu" aria-labelledby="dropdownMenuButton">
@@ -301,7 +301,7 @@
         {# add-event modal container — same markup as the timeline page's;
            filled by the shared event_modal.js when + Add event is clicked
            on the detail Timeline tab #}
-        <div class="modal shadow-lg" tabindex="-1" id="modal_add_event" data-backdrop="static">
+        <div class="modal shadow-lg" tabindex="-1" id="modal_add_event" data-bs-backdrop="static">
             <div class="modal-xl modal-dialog" role="document">
                 <div class="modal-content" id="modal_add_event_content">
 
@@ -309,7 +309,7 @@
             </div>
         </div>
 
-        <div class="modal modal-case-focus" tabindex="-1" role="dialog" id="modal_add_asset" data-backdrop="static">
+        <div class="modal modal-case-focus" tabindex="-1" role="dialog" id="modal_add_asset" data-bs-backdrop="static">
             <div class="modal-xl modal-dialog" role="document">
                 <div class="modal-content" id="modal_add_asset_content">
 
@@ -320,14 +320,14 @@
         </div>
         {% endif %}
     </div>
-    <div class="modal " tabindex="-1" role="dialog" id="modal_upload_assets" data-backdrop="true">
+    <div class="modal " tabindex="-1" role="dialog" id="modal_upload_assets" data-bs-backdrop="true">
       <div class="modal-lg modal-dialog" role="document">
         <form method="post" action="" id="form_upload_assets">
 
           <div class="modal-content">
             <div class="modal-header">
               <h5>Upload assets list (CSV format){{ help_tip('asset.csv_import') }}</h5>
-              <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
+              <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span
                   aria-hidden="true">&times;</span></button>
             </div>
 

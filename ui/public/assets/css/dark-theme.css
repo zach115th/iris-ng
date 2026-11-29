@@ -532,14 +532,14 @@ body .modal-header .justify-right button {
 .sidebar.sidebar-style-2 .nav .nav-item a:hover i,
 .sidebar.sidebar-style-2 .nav .nav-item a:focus p,
 .sidebar.sidebar-style-2 .nav .nav-item a:focus i,
-.sidebar.sidebar-style-2 .nav .nav-item a[data-toggle=collapse][aria-expanded=true] p,
-.sidebar.sidebar-style-2 .nav .nav-item a[data-toggle=collapse][aria-expanded=true] i,
+.sidebar.sidebar-style-2 .nav .nav-item a[data-bs-toggle=collapse][aria-expanded=true] p,
+.sidebar.sidebar-style-2 .nav .nav-item a[data-bs-toggle=collapse][aria-expanded=true] i,
 .sidebar.sidebar-style-2 .nav .nav-item a:hover p,
 .sidebar.sidebar-style-2 .nav .nav-item a:hover i,
 .sidebar.sidebar-style-2 .nav .nav-item a:focus p,
 .sidebar.sidebar-style-2 .nav .nav-item a:focus i,
-.sidebar.sidebar-style-2 .nav .nav-item a[data-toggle=collapse][aria-expanded=true] p,
-.sidebar.sidebar-style-2 .nav .nav-item a[data-toggle=collapse][aria-expanded=true] i {
+.sidebar.sidebar-style-2 .nav .nav-item a[data-bs-toggle=collapse][aria-expanded=true] p,
+.sidebar.sidebar-style-2 .nav .nav-item a[data-bs-toggle=collapse][aria-expanded=true] i {
     color: #b9babf !important;
 }
 
@@ -559,14 +559,14 @@ body .modal-header .justify-right button {
     color: #ffffff;
 }
 
-.sidebar.sidebar-style-2 .nav .nav-item.active a[data-toggle=collapse][aria-expanded=true] p,
-.sidebar.sidebar-style-2 .nav .nav-item.active a[data-toggle=collapse][aria-expanded=true] i,
-.sidebar.sidebar-style-2 .nav .nav-item.active a[data-toggle=collapse][aria-expanded=true] .caret,
-.sidebar.sidebar-style-2 .nav .nav-item.active a[data-toggle=collapse][aria-expanded=true] span,
-.sidebar.sidebar-style-2 .nav .nav-item.active a[data-toggle=collapse][aria-expanded=true] p,
-.sidebar.sidebar-style-2 .nav .nav-item.active a[data-toggle=collapse][aria-expanded=true] i,
-.sidebar.sidebar-style-2 .nav .nav-item.active a[data-toggle=collapse][aria-expanded=true] .caret,
-.sidebar.sidebar-style-2 .nav .nav-item.active a[data-toggle=collapse][aria-expanded=true] span {
+.sidebar.sidebar-style-2 .nav .nav-item.active a[data-bs-toggle=collapse][aria-expanded=true] p,
+.sidebar.sidebar-style-2 .nav .nav-item.active a[data-bs-toggle=collapse][aria-expanded=true] i,
+.sidebar.sidebar-style-2 .nav .nav-item.active a[data-bs-toggle=collapse][aria-expanded=true] .caret,
+.sidebar.sidebar-style-2 .nav .nav-item.active a[data-bs-toggle=collapse][aria-expanded=true] span,
+.sidebar.sidebar-style-2 .nav .nav-item.active a[data-bs-toggle=collapse][aria-expanded=true] p,
+.sidebar.sidebar-style-2 .nav .nav-item.active a[data-bs-toggle=collapse][aria-expanded=true] i,
+.sidebar.sidebar-style-2 .nav .nav-item.active a[data-bs-toggle=collapse][aria-expanded=true] .caret,
+.sidebar.sidebar-style-2 .nav .nav-item.active a[data-bs-toggle=collapse][aria-expanded=true] span {
     color: #ffffff;
 }
 
@@ -613,14 +613,14 @@ body .modal-header .justify-right button {
 
 .sidebar .nav>.nav-item a:hover p,
 .sidebar .nav>.nav-item a:focus p,
-.sidebar .nav>.nav-item a[data-toggle=collapse][aria-expanded=true] p {
+.sidebar .nav>.nav-item a[data-bs-toggle=collapse][aria-expanded=true] p {
     color: #b9babf !important;
 }
 
 .sidebar.sidebar-style-2 .nav .nav-item.active>a,
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:hover,
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:focus,
-.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-toggle=collapse][aria-expanded=true] {
+.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-bs-toggle=collapse][aria-expanded=true] {
     background: #fff !important;
     color: #1a2035 !important;
 }
@@ -634,9 +634,9 @@ body .modal-header .justify-right button {
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:focus p,
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:focus i,
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:focus .caret,
-.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-toggle=collapse][aria-expanded=true] p,
-.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-toggle=collapse][aria-expanded=true] i,
-.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-toggle=collapse][aria-expanded=true] .caret {
+.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-bs-toggle=collapse][aria-expanded=true] p,
+.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-bs-toggle=collapse][aria-expanded=true] i,
+.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-bs-toggle=collapse][aria-expanded=true] .caret {
     color: #1a2035 !important;
 }
 
@@ -669,14 +669,14 @@ body label,
 .sidebar .nav>.nav-item a:hover p,
 .sidebar .nav>.nav-item a:focus p,
 .sidebar .nav > .nav-item a p,
-.sidebar .nav>.nav-item a[data-toggle=collapse][aria-expanded=true] p {
+.sidebar .nav>.nav-item a[data-bs-toggle=collapse][aria-expanded=true] p {
     color: #d3d2d2 !important;
 }
 
 .sidebar.sidebar-style-2 .nav .nav-item.active>a,
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:hover,
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:focus,
-.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-toggle=collapse][aria-expanded=true] {
+.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-bs-toggle=collapse][aria-expanded=true] {
     background: rgba(185, 185, 185, 0.18) !important;
     color: #1f283e !important;
 }
@@ -690,9 +690,9 @@ body label,
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:focus p,
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:focus i,
 .sidebar.sidebar-style-2 .nav .nav-item.active>a:focus .caret,
-.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-toggle=collapse][aria-expanded=true] p,
-.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-toggle=collapse][aria-expanded=true] i,
-.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-toggle=collapse][aria-expanded=true] .caret {
+.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-bs-toggle=collapse][aria-expanded=true] p,
+.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-bs-toggle=collapse][aria-expanded=true] i,
+.sidebar.sidebar-style-2 .nav .nav-item.active>a[data-bs-toggle=collapse][aria-expanded=true] .caret {
     color: #1f283e !important;
 }
 

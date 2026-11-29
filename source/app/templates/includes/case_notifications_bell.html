@@ -4,11 +4,11 @@
 {% if session['current_case'] %}
 <li class="nav-item dropdown hidden-caret" id="iris-notif-item">
 	<a class="nav-link position-relative" href="#" id="iris-notif-bell" role="button"
-	   title="Case updates" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+	   title="Case updates" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
 		<i class="fa-regular fa-bell"></i>
 		<span id="iris-notif-badge" class="iris-notif-badge" style="display:none;">0</span>
 	</a>
-	<div class="dropdown-menu dropdown-menu-right iris-notif-panel animated shadow-xl" aria-labelledby="iris-notif-bell">
+	<div class="dropdown-menu dropdown-menu-right dropdown-menu-end iris-notif-panel animated shadow-xl" aria-labelledby="iris-notif-bell">
 		<div class="iris-notif-head">
 			<div>
 				<div class="iris-notif-title">Case updates {{ help_tip('case.notifications') }}</div>

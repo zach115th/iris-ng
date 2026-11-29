@@ -84,7 +84,7 @@ function add_case_template() {
             return false;
         })
     });
-    $('#modal_case_template').modal({ show: true });
+    $('#modal_case_template').modal('show');
 }
 
 $('#case_templates_table').dataTable( {
@@ -221,7 +221,7 @@ function case_template_detail(ctempl_id) {
             delete_case_template(ctempl_id);
         });
     });
-    $('#modal_case_template').modal({ show: true });
+    $('#modal_case_template').modal('show');
 }
 
 function update_case_template(ctempl_id, editor, partial, complete){
@@ -274,7 +274,7 @@ function fire_upload_case_template() {
              return false;
         }
     });
-    $('#modal_upload_case_template').modal({ show: true });
+    $('#modal_upload_case_template').modal('show');
 }
 
 function upload_case_template() {

@@ -233,12 +233,12 @@
         var $m = $('<div class="modal fade" tabindex="-1" role="dialog" aria-modal="true"><div class="modal-dialog ' + (o.size || 'modal-lg') +
             '" role="document"><div class="modal-content"><div class="modal-header"><div><h5 class="modal-title">' + o.title + '</h5>' +
             (o.subtitle ? '<div class="iris-rb-muted">' + o.subtitle + '</div>' : '') +
-            '</div><button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>' +
+            '</div><button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>' +
             '<div class="modal-body">' + o.body + '<div class="text-danger small mt-2" data-rb="err" role="alert"></div></div>' +
             '<div class="modal-footer">' + o.footer + '</div></div></div></div>');
         $('body').append($m);
         $m.on('hidden.bs.modal', function () { $m.remove(); });
-        $m.modal({backdrop: 'static'});
+        $m.modal({backdrop: 'static'}).modal('show');
         return $m;
     }
 
@@ -450,7 +450,7 @@
                         '<div class="iris-rb-muted">' + esc(m.author) + ' &middot; ' + esc(utc(m.created_at)) + '</div></div>' +
                         '<button type="button" class="btn btn-sm btn-outline-primary" data-i="' + i + '">Register</button></li>';
                 }).join('') + '</ul>' : '<div class="iris-rb-muted">' + (res.ok ? 'No unregistered decision in the stream.' : esc(errText(res))) + '</div>',
-                footer: '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Close</button>', size: ''});
+                footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>', size: ''});
             $m.on('click', '[data-i]', function () {
                 var m = rows[Number($(this).attr('data-i'))];
                 $m.modal('hide');
@@ -509,7 +509,7 @@
             var $m = modal({title: edit ? 'Edit ' + esc(d.ref) : (o.supersedes ? 'Supersede ' + esc(o.supersedes.ref) : o.chat ? 'Register a /decision message' : 'Propose a decision'),
                 subtitle: edit ? 'Changes are recorded on the decision and visible to the whole war room.'
                     : 'Gets the next D-number and appears on the Board until it is decided and implemented.',
-                body: body, footer: '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>' +
+                body: body, footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
                     '<button type="button" class="btn btn-primary" data-rb="save">' + (edit ? 'Save' : 'Propose') + '</button>'});
             function drawAssets() {
                 $m.find('[data-rb="assets"]').html(cur.assets.length ? cur.assets.map(function (a, i) {
@@ -1045,7 +1045,7 @@
         var add = '';
         if (mode === 'edit') {
             var offer = types().filter(function (t) { return z[0] === 'tile' ? t.zone === 'tile' : t.zone === 'panel'; });
-            add = '<div class="dropdown"><button type="button" class="iris-rb-add" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"' +
+            add = '<div class="dropdown"><button type="button" class="iris-rb-add" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"' +
                 (full ? ' disabled title="At most 40 widgets"' : '') + '>' + ic('plus', '', 14) + ' Add ' + (z[0] === 'tile' ? 'an indicator' : 'a widget') + '</button>' +
                 '<div class="dropdown-menu">' + offer.map(function (t) {
                     return '<a href="#" class="dropdown-item" data-wb="add" data-type="' + esc(t.type) + '" data-zone="' + z[0] + '"><b>' + esc(t.label) + '</b><div class="iris-rb-meta">' + esc(t.description) + '</div></a>';
@@ -1093,7 +1093,7 @@
                 }).join('') + '</div><div class="iris-rb-muted">The tasks of these teams &mdash; every task when none is picked.</div>' : '<div class="iris-rb-muted">The war room has no team.</div>') + '</div>' : '') +
             (w.type === 'note' ? '<div class="form-group"><label for="wb-note">Text (Markdown)</label><textarea class="form-control form-control-sm" id="wb-note" rows="8" maxlength="10000">' + esc(o.text || '') + '</textarea></div>' : '');
         var $m = modal({title: 'Set up ' + esc(w.title || labelOf(w)), subtitle: esc(t ? t.description : ''), size: '', body: body,
-                        footer: '<button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary" data-wb-apply>Apply</button>'});
+                        footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary" data-wb-apply>Apply</button>'});
         /* Bootstrap 4 ignores a hide while the dialog is still opening (lesson 285): a quick Apply waits for it */
         var shown = false;
         $m.one('shown.bs.modal', function () { shown = true; });

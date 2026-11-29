@@ -33,7 +33,7 @@ function add_asset_type() {
 
             return false;
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 })};
 
 $('#assets_table').dataTable( {
@@ -128,7 +128,7 @@ function assettype_detail(asset_id) {
 
             return false;
         });
-        $('#modal_add_type').modal({ show: true });
+        $('#modal_add_type').modal('show');
     });
 }
 
@@ -182,7 +182,7 @@ function add_ioc_type() {
 
             return false;
         })
-        $('#modal_add_type').modal({ show: true });
+        $('#modal_add_type').modal('show');
     });
 
 }
@@ -264,7 +264,7 @@ function ioc_type_detail(ioc_id) {
 
 
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 function delete_ioc_type(id) {
 
@@ -313,7 +313,7 @@ function add_classification() {
             return false;
         })
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 
 $('#classification_table').dataTable({
@@ -385,7 +385,7 @@ function classification_detail(ioc_id) {
 
 
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 function delete_case_classification(id) {
 
@@ -435,7 +435,7 @@ function add_state() {
             return false;
         })
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 
 $('#state_table').dataTable({
@@ -506,7 +506,7 @@ function state_detail(ioc_id) {
 
 
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 function delete_case_state(id) {
 
@@ -557,7 +557,7 @@ function add_evidence_type() {
             return false;
         })
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 
 $('#evidence_table').dataTable({
@@ -621,7 +621,7 @@ function evidence_detail(evidence_id) {
 
 
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 function delete_evidence_type(id) {
 
@@ -681,7 +681,7 @@ function add_sector() {
             return false;
         })
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 
 $('#sector_table').dataTable({
@@ -757,7 +757,7 @@ function sector_detail(sector_id) {
             return false;
         })
     });
-    $('#modal_add_type').modal({ show: true });
+    $('#modal_add_type').modal('show');
 }
 
 function delete_sector(id) {
