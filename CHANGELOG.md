@@ -11,6 +11,45 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.32.0] — 2026-11-29
+
+The select pickers are drawn by Tom Select instead of bootstrap-select, ajax-bootstrap-select and bootstrap-multiselect.
+They look and behave as before. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app image
+changes; the nginx and database images and the guest-portal tunnel agent do not.
+
+### Changed
+- **The pickers are drawn by Tom Select.** bootstrap-select 1.13.18, ajax-bootstrap-select 1.4.5 and
+  bootstrap-multiselect 1.1.1 (a vendored copy) are replaced by Tom Select 2.7.0 behind `js/iris/picker_compat.js`,
+  which keeps the three plugins' calls and markup. A picker looks and behaves as before - its menu, search box,
+  keys, size and place - compared picker by picker with 2.31.0, the case searches of *Switch case* and *Merge into
+  existing case* included.
+- No Python requirement changes. npm: `tom-select` 2.7.0 added (Apache-2.0; its dependency `@orchidjs/sifter` held
+  at 1.1.0), `bootstrap-select` and `ajax-bootstrap-select` removed.
+
+### Fixed
+- After a search in *Switch case* or in an alert's *Merge into existing case* list, a case name containing `<` or
+  `>` showed them as `&lt;` and `&gt;`; it shows as written.
+
+### Compatibility
+- For a custom page, template or module: `js/plugin/select/bootstrap-select.min.js`,
+  `js/plugin/select/ajax-bootstrap-picker.js`, `css/bootstrap-select.min.css`,
+  `js/plugin/select/bootstrap-multiselect.min.js` and `css/bootstrap-multiselect.min.css` are gone (a 404). IRIS's
+  layouts load `js/plugin/tom-select/tom-select.complete.min.js`, `js/iris/picker_compat.js` and
+  `css/picker_compat.css` (bootstrap-select's stylesheet, then a few rules of IRIS's for the control) in their place;
+  `css/multiselect_compat.css` is bootstrap-multiselect's stylesheet. `$.fn.selectpicker`, `$.fn.ajaxSelectPicker`
+  and `$.fn.multiselect` keep their calls, but only the options and methods IRIS uses were compared, and a picker
+  without a search box was not.
+- A picker's control is a `<div>` where the plugins drew a `<button>`: a rule or script of your own on
+  `.bootstrap-select button.dropdown-toggle` or `button.multiselect` no longer reaches it
+  (`.bootstrap-select > .dropdown-toggle` and `.multiselect.dropdown-toggle` do).
+  `$.fn.selectpicker.Constructor.VERSION` reads `1.13.18-iris`.
+- The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.32.0`, the 2.32.0 images, or chart 1.32.0. No migration.
+
+---
+
 ## [IRIS-NG-v2.31.0] — 2026-11-28
 
 IRIS's own toasts: the notices at a corner of the page are drawn by IRIS instead of bootstrap-notify. They look, move
