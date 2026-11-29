@@ -183,9 +183,8 @@ export default defineConfig(({ mode }) => {
                         src: 'node_modules/html2canvas-pro/dist/html2canvas-pro.min.js',
                         dest: 'assets/js/plugin/html2canvas-pro/',
                     },
-                    // The select widgets, from npm since slice 3.6 (hand-vendored before it: select2 4.1.0-beta.1,
-                    // bootstrap-select 1.13.9, ajax-bootstrap-select 1.4.5), under the names the templates load.
-                    // select2's full build, as before (the case pages' select2 calls).
+                    // select2, from npm since slice 3.6 (hand-vendored 4.1.0-beta.1 before it), under the names the
+                    // templates load: its full build, as before (the case pages' select2 calls).
                     {
                         src: 'node_modules/select2/dist/js/select2.full.min.js',
                         dest: 'assets/js/plugin/select/',
@@ -197,18 +196,13 @@ export default defineConfig(({ mode }) => {
                         rename: 'select2.css',
                     },
                     {
-                        src: 'node_modules/bootstrap-select/dist/js/bootstrap-select.min.js',
-                        dest: 'assets/js/plugin/select/',
-                    },
-                    {
-                        src: 'node_modules/bootstrap-select/dist/css/bootstrap-select.min.css',
-                        dest: 'assets/css/',
-                    },
-                    {
-                        // the case switcher (#user_context) and the alerts page's merge-into-case picker
-                        src: 'node_modules/ajax-bootstrap-select/dist/js/ajax-bootstrap-select.min.js',
-                        dest: 'assets/js/plugin/select/',
-                        rename: 'ajax-bootstrap-picker.js',
+                        // the pickers (since slice 5.1b; bootstrap-select 1.13.18, ajax-bootstrap-select 1.4.5 and a
+                        // vendored bootstrap-multiselect 1.1.1 before it): Tom Select's complete build (its plugins and
+                        // its own copy of sifter inside), drawn by iris/picker_compat.js with the old plugins' APIs and
+                        // markup and css/picker_compat.css / css/multiselect_compat.css; Tom Select's stylesheet is
+                        // not used
+                        src: 'node_modules/tom-select/dist/js/tom-select.complete.min.js',
+                        dest: 'assets/js/plugin/tom-select/',
                     },
                     {
                         src: 'node_modules/jquery-ui-touch-punch/jquery.ui.touch-punch.min.js',

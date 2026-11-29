@@ -1614,8 +1614,9 @@ function load_context_switcher() {
 // The options a case picker's ajax search draws: its preprocessData returns them and the picker replaces the select's
 // options with them itself. No DOM change here (since slice 3.6): context_data_parser() rebuilt #user_context and
 // called selectpicker('refresh' / 'val') in the middle of the picker's own update, which bootstrap-select 1.13.18
-// rejects (setSelected() on an option it had just lost), and re-showed the switch-case modal from the alerts page's
-// merge dialog.
+// rejected (setSelected() on an option it had just lost), and re-showed the switch-case modal from the alerts page's
+// merge dialog. The picker sets each option's text as text, so the names go in as they are (since slice 5.1b:
+// escaped, they showed their entities - `&quot;` - after a search).
 function context_options(data) {
     if (api_request_failed(data)) {
         return;
@@ -1625,7 +1626,7 @@ function context_options(data) {
         var c = data.data[i];
         out.push({
             'value': c.case_id,
-            'text': `${sanitizeHTML(c.name)} (${sanitizeHTML(c.customer_name)}) ${c.access}`
+            'text': `${c.name} (${c.customer_name}) ${c.access}`
         });
     }
     return out;

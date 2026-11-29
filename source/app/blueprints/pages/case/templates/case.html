@@ -2,8 +2,8 @@
 {% block stylesheets %}
 {% include 'includes/header_case.html' %}
 <link rel="stylesheet" href="/static/assets/css/select2.css">
-<link rel="stylesheet" href="/static/assets/css/bootstrap-multiselect.min.css">
-<link rel="stylesheet" href="/static/assets/css/bootstrap-select.min.css">
+<link rel="stylesheet" href="/static/assets/css/multiselect_compat.css">
+<link rel="stylesheet" href="/static/assets/css/picker_compat.css">
 {% endblock stylesheets %}
 {% block content %}
 {% if current_user.is_authenticated %}
@@ -451,7 +451,6 @@
 <script src="/static/assets/js/iris/case.common.js"></script>
 <script src="/static/assets/js/iris/case.summary.js"></script>
 <script src="/static/assets/js/iris/case.time.js"></script>
-<script src="/static/assets/js/plugin/select/bootstrap-multiselect.min.js"></script>
 
 <script>
     $('#modal_select_report').selectpicker();
