@@ -11,6 +11,44 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.33.0] — 2026-11-29
+
+Bootstrap's script is Bootstrap 5.3 instead of Bootstrap 4.6; its stylesheet stays 4.6.2 for now. Pages look and
+behave as before, apart from three of Bootstrap 5.3's own behaviours (below). **No migration** - the database head
+stays at `b3f7d1a9c5e2`. Only the app image changes; the nginx and database images and the guest-portal tunnel agent
+do not.
+
+### Changed
+- **Bootstrap's script is 5.3.9.** Every page loads Bootstrap 5.3.9's bundle (Popper 2 inside) instead of Bootstrap
+  4.6.2's script and popper.js 1.16.1, then `js/iris/bootstrap_defaults.js`, which places tooltips, popovers and
+  dropdown menus where Bootstrap 4 placed them and keeps the focus in a dialog as Bootstrap 4 did. IRIS's dialogs,
+  menus, tabs, collapsible panels, tooltips and popovers were compared with 2.32.0 page by page and step by step,
+  with screenshots of each.
+- With Bootstrap 5.3: the arrow keys move between the tabs of a tab list, which carries the ARIA tab roles; Escape in
+  an open menu inside a dialog closes the menu only (before, it closed the dialog too); closing a dialog opened over
+  another no longer lets the page behind them scroll while the lower one is still open.
+- No Python requirement changes. npm: `bootstrap` 5.3.9 (with `@popperjs/core` 2.11.8); Bootstrap 4.6.2's stylesheet
+  now comes from the npm alias `bootstrap4`; `popper.js` is no longer copied into the build.
+
+### Compatibility
+- For a custom page, template or module: `js/core/bootstrap.min.js` and `js/core/popper.min.js` are gone (a 404) and
+  `window.Popper` is no longer defined; IRIS's layouts load `js/core/bootstrap.bundle.min.js` and
+  `js/iris/bootstrap_defaults.js` in their place.
+- Bootstrap 5 reads `data-bs-*` attributes only: a `data-toggle`, `data-target`, `data-dismiss`, `data-backdrop`,
+  `data-content`, `data-placement`, `data-trigger`, `data-html` or `data-keyboard` of your own does nothing until it
+  is renamed (`data-bs-toggle`, ...).
+- `.modal({show: true})` and `.modal()` no longer open a dialog: call `.modal('show')`. An options object passed to a
+  Bootstrap plugin configures it only when it creates the instance.
+- Bootstrap's jQuery plugins (`$.fn.modal`, `$.fn.tab`, `$.fn.tooltip`, ...) are defined at DOMContentLoaded: a call
+  made while the page is still parsing throws `... is not a function`. Bootstrap's own API (`bootstrap.Modal`,
+  `bootstrap.Tab`, ...) is there as soon as the bundle has run. `$.fn.tooltip.Constructor.VERSION` reads `5.3.9`.
+- The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.33.0`, the 2.33.0 images, or chart 1.33.0. No migration.
+
+---
+
 ## [IRIS-NG-v2.32.0] — 2026-11-29
 
 The select pickers are drawn by Tom Select instead of bootstrap-select, ajax-bootstrap-select and bootstrap-multiselect.
