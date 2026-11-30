@@ -11,6 +11,28 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.34.1] — 2026-11-30
+
+A dependency release. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app image changes; the
+nginx and database images and the guest-portal tunnel agent do not.
+
+### Changed
+- **pyotp 2.12.1 → 2.12.2**, the library behind MFA's one-time codes. It accepts the account name of
+  `provisioning_uri()` as a positional argument again, makes the counter of `HOTP.verify()` keyword-only, and lets
+  `parse_uri()` be given the factories it builds its objects with. MFA setup and verification behave as before: the
+  address in the setup page's QR code, the codes accepted and the stored secrets refused are the same.
+
+### Compatibility
+- For a custom module using pyotp: `HOTP.verify(otp, counter=...)` takes the counter by name only;
+  `provisioning_uri()` takes the name positionally again.
+- The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.34.1`, the 2.34.1 images, or chart 1.34.1. No migration. An install on 2.33.x or
+  earlier also takes 2.34.0's changes (its entry below).
+
+---
+
 ## [IRIS-NG-v2.34.0] — 2026-11-30
 
 Bootstrap's stylesheet is Bootstrap 5.3 instead of Bootstrap 4.6, and IRIS's pages use Bootstrap 5's class names.
