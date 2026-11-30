@@ -14,7 +14,7 @@ marshmallow==4.4.0
 marshmallow-sqlalchemy==1.6.0
 gunicorn==27.0.1
 psycopg[binary]==3.3.9
-packaging==26.3
+packaging==26.4
 requests==2.34.2
 # Pinned here so it is tracked (requests and email-validator depend on it)
 idna==3.20
@@ -36,7 +36,7 @@ python-dateutil==2.9.0.post0
 pyzipper==0.4.0
 pycryptodomex==3.24.2
 # ICS form export: fills the bundled FEMA PDFs (business/war_room_ics_pdf.py)
-pypdf==7.1.1
+pypdf==7.2.0
 # Vulnerability catalogue: CVSS 2.0 / 3.x / 4.0 base scores from a vector (business/vulnerabilities.py)
 cvss==3.6
 PyJWT==2.15.1
