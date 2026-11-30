@@ -11,6 +11,54 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.34.0] — 2026-11-30
+
+Bootstrap's stylesheet is Bootstrap 5.3 instead of Bootstrap 4.6, and IRIS's pages use Bootstrap 5's class names.
+Pages look and behave as before. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app image
+changes; the nginx and database images and the guest-portal tunnel agent do not.
+
+### Changed
+- **Bootstrap's stylesheet is 5.3.9**, the version of Bootstrap's script since 2.33.0. `css/bootstrap.min.css` keeps
+  its name; `css/bootstrap_compat.css`, linked right after it, is rewritten for 5.3 and keeps Bootstrap 4.1.3's look:
+  5.3's variables set to 4.x's values, then the rules no variable reaches (the 30 px grid gutter, tables, fields,
+  checkboxes, buttons, menus, tooltips, and the dialog, popover and tooltip layers). IRIS's pages, dialogs, menus,
+  tooltips and popovers were compared with 2.33.1 element by element, with screenshots of each.
+- Templates, scripts and IRIS's stylesheets use Bootstrap 5's class names (`ms-2` for `ml-2`, `float-end`,
+  `text-bg-danger` for `badge-danger`, `form-select`, ...); an input group holds its buttons and texts directly (no
+  `.input-group-prepend` / `-append`).
+- DataTables' Bootstrap integration is its Bootstrap 5 one; tables, their pager and their export buttons look as
+  before.
+- No Python requirement changes. npm: the stylesheet comes from `bootstrap` 5.3.9 (the `bootstrap4` alias and its
+  `popper.js` are gone); `datatables.net-bs5` 3.1.6 and `datatables.net-buttons-bs5` 4.1.4 replace their `-bs4`
+  packages.
+
+### Compatibility
+- For a custom page, template or module: Bootstrap 4's class names that Bootstrap 5 dropped no longer exist, and no
+  aliases bring them back - `ml-*` / `mr-*` / `pl-*` / `pr-*` (now `ms-*` / `me-*` / `ps-*` / `pe-*`), `float-left` /
+  `-right` and `text-left` / `-right` (`-start` / `-end`), `badge-<colour>` (`text-bg-<colour>`), `badge-pill`
+  (`rounded-pill`), `custom-select` (`form-select`), `custom-control` / `-checkbox` / `-switch` (IRIS's look: a
+  `.iris-check` around a `form-check-input` and its `form-check-label`, with `form-switch` for a switch),
+  `font-weight-*` (`fw-*`), `text-monospace` (`font-monospace`), `sr-only` (`visually-hidden`), `btn-block`
+  (`d-block w-100`), `form-row` (`row gx-2`), `form-inline`, `form-control-file`, `dropdown-menu-right`
+  (`dropdown-menu-end`), and the `input-group-prepend` / `-append` wrappers (put the button or text in the
+  `.input-group` itself).
+- `.fw-bold` is Bootstrap's 700 (IRIS's theme drew it at 600; IRIS's own uses are now `fw-semibold`).
+- Kept as IRIS's classes: `.close` (Bootstrap 5's `.btn-close` exists beside it), `.form-group`, and `.placeholder`
+  (Bootstrap 5's loading placeholder of that name is undone). A `.form-check-input` keeps the browser's own checkbox;
+  Bootstrap 5's gutter classes have no effect (rows keep the 30 px gutter; `gx-2` is IRIS's 10 px form row). Other
+  Bootstrap 5 classes IRIS does not use draw as Bootstrap 5.3 draws them.
+- A `.nav-link` takes the nav colours, a `<button class="nav-link">` too, even inside a block a page colours with its
+  own link rule (Bootstrap 5 colours `.nav-link` itself; Bootstrap 4 left it to the link rules).
+- `js/plugin/datatables/dataTables.bootstrap4.min.js` and `css/buttons.bootstrap4.min.css` are gone (a 404): IRIS's
+  layouts load `dataTables.bootstrap5.min.js` and `buttons.bootstrap5.min.css`, and DataTables' container class is
+  `dt-bootstrap5`.
+- The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.34.0`, the 2.34.0 images, or chart 1.34.0. No migration.
+
+---
+
 ## [IRIS-NG-v2.33.1] — 2026-11-30
 
 A dependency and code scanning release. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app
