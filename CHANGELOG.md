@@ -14,7 +14,7 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 ## [IRIS-NG-v2.33.1] — 2026-11-30
 
 A dependency and code scanning release. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app
-image changes (two Python packages and six browser files); the nginx and database images and the guest-portal
+image changes (three Python packages and six browser files); the nginx and database images and the guest-portal
 tunnel agent do not.
 
 ### Security
@@ -48,6 +48,9 @@ tunnel agent do not.
 - **html2canvas-pro 2.6.4 → 2.6.5** (the quick sidebar's Take screenshot of content): a fix for a copied page with an
   empty body, which IRIS's pages do not produce; screenshots come out as before.
 - **packaging 26.3 → 26.4**: the update check and the modules' interface check compare versions as before.
+- No other requirement changes; the release build also picked up lxml 6.2.1 (from 6.2.0), published hours before it,
+  which the `.docx` report libraries require - case reports render the same with either version. 6.2.1 also covers
+  more cases of GHSA-59qx-3jjv-x996 (`iterparse()` and `XMLPullParser`, which neither IRIS nor those libraries call).
 - The build tools Vite 8.4.0 (rolldown 1.3.4) and `@sveltejs/vite-plugin-svelte` 7.3.2 build the same files;
   `case.summary.js` writes two numbers differently, with the same values.
 
