@@ -11,6 +11,58 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.33.1] — 2026-11-30
+
+A dependency and code scanning release. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app
+image changes (two Python packages and six browser files); the nginx and database images and the guest-portal
+tunnel agent do not.
+
+### Security
+- **The pickers' tooltip and search text no longer look like an HTML filter** (code scanning alerts #57 and #58,
+  "Incomplete multi-character sanitization"). `js/iris/picker_compat.js` builds a picker's tooltip, and the text a
+  search is matched against, the way bootstrap-select did - with tags removed - and did so with patterns that remove
+  each `<...>` once, which is not enough to make HTML safe. Neither text reached the page as markup: the tooltip is the
+  control's title and the search text is only compared, so nothing could be injected. Both are now built directly,
+  with the same result for every value; pickers show, search and title their options as before.
+- **pypdf 7.1.1 → 7.2.0** fixes GHSA-q8xc-gmv4-62h9, GHSA-8228-3pmm-p2wh and GHSA-vxwm-8m4v-3m2w (memory use while
+  reading crafted PDFs: indexed colour lookup tables, embedded files, cmaps). IRIS uses pypdf only to fill its own
+  bundled FEMA ICS forms, so none of them was reachable; every form exports exactly as before.
+- **Svelte 5.59.1 → 5.59.2** fixes GHSA-p965-6jxv-r66x and GHSA-6mgr-mcq2-29qx (spread attributes, and array
+  destructuring of array-like values). The sign-in and demo pages use neither, and their scripts are unchanged.
+
+### Fixed
+- **Some notes rendered slowly** (Markdown renderer marked 18.2.1 → 18.3.0). Three shapes were parsed in quadratic
+  time - many links written next to each other, a long run of characters before an `@`, and lines alternating between
+  indented code and quoted indented code: 40 000 adjacent links took about 3 seconds to render, a 50 000-character run
+  before an `@` about 4. Each now takes milliseconds.
+- **A code block whose closing fence was followed by a tab took the rest of the note with it** (marked 18.3.0): the
+  fence now ends the block.
+
+### Changed
+- **Markdown rendering** (marked 18.3.0): notes render as before except where a fix applies - HTML entities in an
+  image's alt text stay as written, an indented code block after a list item's paragraph stays a code block, and a
+  quote line whose text starts with a tab (`>`, a space, then a tab) is a quoted paragraph instead of quoted code.
+- **select2 4.1.0 → 4.2.0**, the pickers that link IOCs, evidence and assets in the case dialogs (Add asset /
+  Asset #n, Add assets, Add event / Event ID #n) and Add Evidence's Created by: closing a picker no longer scrolls the
+  page back to it, and its search fields carry ids. The pickers otherwise behave and look as before.
+- **html2canvas-pro 2.6.4 → 2.6.5** (the quick sidebar's Take screenshot of content): a fix for a copied page with an
+  empty body, which IRIS's pages do not produce; screenshots come out as before.
+- **packaging 26.3 → 26.4**: the update check and the modules' interface check compare versions as before.
+- The build tools Vite 8.4.0 (rolldown 1.3.4) and `@sveltejs/vite-plugin-svelte` 7.3.2 build the same files;
+  `case.summary.js` writes two numbers differently, with the same values.
+
+### Compatibility
+- For a custom page using select2: its search fields now have ids, a `templateSelection` may return DOM nodes, and an
+  Ajax transport's failure reports its reason. For a custom module using pypdf: 7.2.0 deprecates the `encryption_key`
+  argument of `ContentStream.write_to_stream` and `parse_filename_page_ranges`.
+- The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.33.1`, the 2.33.1 images, or chart 1.33.1. No migration. An install on 2.32.x or
+  earlier also takes 2.33.0's changes (its entry below).
+
+---
+
 ## [IRIS-NG-v2.33.0] — 2026-11-29
 
 Bootstrap's script is Bootstrap 5.3 instead of Bootstrap 4.6; its stylesheet stays 4.6.2 for now. Pages look and
