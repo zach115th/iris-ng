@@ -397,8 +397,8 @@ $(document).ready(function(){
                         let datacontent = 'data-bs-content="';
 
                         row.link.forEach(link => {
-                            const caseInfo = `<b><a target='_blank' rel='noopener' href='/case/assets?cid=${link.case_id}&shared=${link.asset_id}'>Observed <sup><i class='fa-solid fa-arrow-up-right-from-square ml-1 mr-1 text-muted'></i></sup></a></b>`;
-                            const caseLink = `<b><a href='/case?cid=${link.case_id}'>case #${link.case_id} <sup><i class='fa-solid fa-arrow-up-right-from-square ml-1 mr-1 text-muted'></i></sup></a></b>`;
+                            const caseInfo = `<b><a target='_blank' rel='noopener' href='/case/assets?cid=${link.case_id}&shared=${link.asset_id}'>Observed <sup><i class='fa-solid fa-arrow-up-right-from-square ms-1 me-1 text-muted'></i></sup></a></b>`;
+                            const caseLink = `<b><a href='/case?cid=${link.case_id}'>case #${link.case_id} <sup><i class='fa-solid fa-arrow-up-right-from-square ms-1 me-1 text-muted'></i></sup></a></b>`;
                             const date = link.case_open_date.replace('00:00:00 GMT', '');
 
                             if (link.asset_compromise_status_id === 1) {
@@ -409,7 +409,7 @@ $(document).ready(function(){
                             }
                         });
 
-                        compro += `<i tabindex="0" class="fas ${has_compro ? 'fa-meteor text-danger' : 'fa-info-circle text-success'} ml-2" style="cursor: pointer;" data-bs-html="true" data-bs-toggle="popover" data-bs-trigger="focus" title="Observed in previous case" ${datacontent}"></i>`;
+                        compro += `<i tabindex="0" class="fas ${has_compro ? 'fa-meteor text-danger' : 'fa-info-circle text-success'} ms-2" style="cursor: pointer;" data-bs-html="true" data-bs-toggle="popover" data-bs-trigger="focus" title="Observed in previous case" ${datacontent}"></i>`;
                     }
 
                     if (row.alerts.length > 0) {
@@ -421,16 +421,16 @@ $(document).ready(function(){
 
                         row.alerts.forEach(alert => {
                             const alert_id = parseInt(alert.alert_id, 10);
-                            alerts_content += `<i tabindex="0" class="fas fa-bell text-warning mr-2"></i><a href="/alerts?alert_ids=${alert_id}&page=1&per_page=1&sort=desc" target="_blank" rel="noopener">#${alert_id} - ${iris_escape(alert.alert_title)}</a><br/>`;
+                            alerts_content += `<i tabindex="0" class="fas fa-bell text-warning me-2"></i><a href="/alerts?alert_ids=${alert_id}&page=1&per_page=1&sort=desc" target="_blank" rel="noopener">#${alert_id} - ${iris_escape(alert.alert_title)}</a><br/>`;
                         }  );
-                        alerts_content += `<i tabindex="0" class="fas fa-external-link-square mr-2"></i><a href="/alerts?alert_assets=${encodeURIComponent(data)}" target="_blank" rel="noopener">More..</a>`;
+                        alerts_content += `<i tabindex="0" class="fas fa-external-link-square me-2"></i><a href="/alerts?alert_assets=${encodeURIComponent(data)}" target="_blank" rel="noopener">More..</a>`;
 
 
-                        compro += `<i tabindex="0" class="fas fa-bell text-warning ml-2" style="cursor: pointer;" data-bs-html="true" data-bs-toggle="popover" data-bs-trigger="focus" title="Alerts" data-bs-content="${iris_escape(alerts_content)}"></i>`;
+                        compro += `<i tabindex="0" class="fas fa-bell text-warning ms-2" style="cursor: pointer;" data-bs-html="true" data-bs-toggle="popover" data-bs-trigger="focus" title="Alerts" data-bs-content="${iris_escape(alerts_content)}"></i>`;
                     }
 
                     let img = $('<img>')
-                        .addClass('mr-2')
+                        .addClass('me-2')
                         .css({width: '1.5em', height: '1.5em'})
                         .attr('src', '/static/assets/img/graph/' + (row['asset_compromise_status_id'] == 1 ? row['asset_type']['asset_icon_compromised'] : row['asset_type']['asset_icon_not_compromised']))
                         .attr('title', row['asset_type']['asset_name']);
@@ -475,9 +475,9 @@ $(document).ready(function(){
           { "data": "asset_compromise_status_id",
            "render": function(data, type, row) {
                 if (data == 0) { ret = '<span class="badge badge-muted">TBD</span>';}
-                else if (data == 1) { ret = '<span class="badge badge-danger">Yes</span>';}
-                else if (data == 2) { ret = '<span class="badge badge-success">No</span>';}
-                else { ret = '<span class="badge badge-warning">Unknown</span>';}
+                else if (data == 1) { ret = '<span class="badge text-bg-danger">Yes</span>';}
+                else if (data == 2) { ret = '<span class="badge text-bg-success">No</span>';}
+                else { ret = '<span class="badge text-bg-warning">Unknown</span>';}
                 return ret;
             }
           },
@@ -487,7 +487,7 @@ $(document).ready(function(){
                 if ((type === 'filter' || type === 'display') && data != null) {
                     let datas = "";
                     for (ds in data) {
-                        datas += get_ioc_tag_from_data(data[ds]['ioc_value'], 'badge badge-light ml-2');
+                        datas += get_ioc_tag_from_data(data[ds]['ioc_value'], 'badge text-bg-light ms-2');
                     }
                     return datas;
                 } else if (type === 'export' && data != null) {
@@ -503,7 +503,7 @@ $(document).ready(function(){
                   let tags = "";
                   let de = data.split(',');
                   for (let tag in de) {
-                      tags += get_tag_from_data(de[tag], 'badge badge-light ml-2');
+                      tags += get_tag_from_data(de[tag], 'badge text-bg-light ms-2');
                   }
                   return tags;
               }
@@ -524,7 +524,7 @@ $(document).ready(function(){
                 } else {
                     flag = 'muted';
                 }
-                  data = '<span class="badge ml-2 badge-'+ flag +'">' + statusName + '</span>';
+                  data = '<span class="badge ms-2 text-bg-'+ flag +'">' + statusName + '</span>';
                   return data;
               }
               // filter/sort: analysis_status is an object — same defect

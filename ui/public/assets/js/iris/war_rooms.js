@@ -199,7 +199,7 @@ function iris_wr_rename_cat_start(catEl) {
     var id = iris_wr_int(catEl.getAttribute('data-cat'));
     var c = id !== null ? iris_wr_cat_by_id(id) : null;
     if (!c) return;
-    catEl.innerHTML = '<label class="sr-only" for="iris-wr-cat-rename-input">Category name</label>' +
+    catEl.innerHTML = '<label class="visually-hidden" for="iris-wr-cat-rename-input">Category name</label>' +
         '<input type="text" class="form-control" id="iris-wr-cat-rename-input" maxlength="64">';
     var input = catEl.querySelector('input');
     input.value = c.name;

@@ -139,7 +139,7 @@
                     '<th data-sort="severity" tabindex="0" role="button">Severity' + sortMark('severity') + '</th>' +
                     '<th data-sort="cvss_score" tabindex="0" role="button">CVSS' + sortMark('cvss_score') + '</th>' +
                     '<th data-sort="epss_score" tabindex="0" role="button">EPSS' + sortMark('epss_score') + '</th>' +
-                    '<th>KEV</th><th>Exploit</th><th>Patch</th><th>Exposure</th><th><span class="sr-only">Actions</span></th></tr>';
+                    '<th>KEV</th><th>Exploit</th><th>Patch</th><th>Exposure</th><th><span class="visually-hidden">Actions</span></th></tr>';
                 $tbl.find('thead').html(head);
                 if (!rows.length) {
                     $tbl.find('tbody').html('<tr><td colspan="12" class="iris-vu-muted">' +
@@ -165,8 +165,8 @@
                             '<td>' + V.esc(L.exploit[v.exploit_maturity] || v.exploit_maturity) + '</td>' +
                             '<td>' + V.esc(L.patch[v.patch_availability] || v.patch_availability) + '</td>' +
                             '<td class="text-nowrap">' + expo + '</td>' +
-                            '<td class="text-right"><div class="dropdown"><button type="button" class="btn btn-sm btn-link" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Actions for ' +
-                            V.esc(v.identifier) + '">⋯</button><div class="dropdown-menu dropdown-menu-right dropdown-menu-end">' +
+                            '<td class="text-end"><div class="dropdown"><button type="button" class="btn btn-sm btn-link" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Actions for ' +
+                            V.esc(v.identifier) + '">⋯</button><div class="dropdown-menu dropdown-menu-end">' +
                             '<a class="dropdown-item" href="/vulnerabilities/' + V.id(v.vulnerability_id) + '">Open</a>' +
                             '<a class="dropdown-item" href="#" data-act="edit" data-i="' + i + '">Edit</a>' +
                             (voc.can_merge ? '<a class="dropdown-item" href="#" data-act="merge" data-i="' + i + '">Merge into…</a>' +
@@ -286,7 +286,7 @@
             V.fetch(API + '/' + vid + '/exposure').then(function (j) {
                 var $e = $('#iris-vu-exposure');
                 if (!V.ok(j) || !Array.isArray(j.cases)) { $e.html('<div class="iris-vu-err">' + V.esc(V.errText(j)) + '</div>'); return; }
-                var L = voc.L, h = '<div class="iris-vu-small font-weight-bold mb-1">Cases</div>';
+                var L = voc.L, h = '<div class="iris-vu-small fw-bold mb-1">Cases</div>';
                 if (!j.cases.length) { h += '<div class="iris-vu-muted iris-vu-small mb-3">Not recorded in any case you can open.</div>'; }
                 else {
                     h += '<div class="table-responsive mb-3"><table class="table iris-vu-table mb-0"><thead><tr><th>Case</th><th>Asset</th><th>Remediation</th><th>Exploitation</th><th>Due</th></tr></thead><tbody>';
@@ -306,7 +306,7 @@
                     });
                     h += '</tbody></table></div>';
                 }
-                h += '<div class="iris-vu-small font-weight-bold mb-1">Registry entries</div>';
+                h += '<div class="iris-vu-small fw-bold mb-1">Registry entries</div>';
                 if (!j.registry.length) { h += '<div class="iris-vu-muted iris-vu-small mb-3">Not recorded on any registry entry you can see.</div>'; }
                 else {
                     h += '<div class="table-responsive mb-3"><table class="table iris-vu-table mb-0"><thead><tr><th>Asset</th><th>Customer</th><th>Criticality</th><th>Remediation</th><th>Exploitation</th><th>Due</th></tr></thead><tbody>';
@@ -318,7 +318,7 @@
                     });
                     h += '</tbody></table></div>';
                 }
-                h += '<div class="iris-vu-small font-weight-bold mb-1">Named as an IOC</div>';
+                h += '<div class="iris-vu-small fw-bold mb-1">Named as an IOC</div>';
                 if (!j.ioc_mentions.length) { h += '<div class="iris-vu-muted iris-vu-small">No case you can open holds this identifier (or an alias) as a vulnerability IOC.</div>'; }
                 else {
                     h += '<div class="iris-vu-small">' + j.ioc_mentions.map(function (m) {

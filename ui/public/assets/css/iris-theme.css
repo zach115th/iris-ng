@@ -140,6 +140,23 @@ a:focus {
     color: #005fdb;
 }
 
+/* a focused link-styled or outline button link keeps the focus colour above (Bootstrap 5 recolours a focused button
+   at a higher weight, slice 5.2b) */
+a.btn[class*="btn-outline-"]:focus-visible:not(:hover),
+a.btn-link:focus-visible:not(:hover) {
+    color: #005fdb;
+}
+
+/* Bootstrap 5 colours .nav-link itself (slice 5.2b; Bootstrap 4 left it to the link rules above): the same colours */
+.nav-link {
+    color: #05316a;
+}
+
+.nav-link:hover,
+.nav-link:focus {
+    color: #005fdb;
+}
+
 .btn.btn-dark:hover,
 .btn.btn-dark:focus {
     color: #ffffff;
@@ -214,6 +231,11 @@ h6 a,
 
 small,
 .small {
+    font-size: 13px;
+}
+
+/* a small help text too (Bootstrap 5's .form-text sets a size of its own, slice 5.2b) */
+small.form-text {
     font-size: 13px;
 }
 
@@ -312,11 +334,7 @@ label {
 }
 
 
-/*   Font-weight    */
-
-.fw-bold {
-    font-weight: 600 !important;
-}
+/*   Font-weight: Atlantis's 600 .fw-bold is Bootstrap 5's .fw-semibold since slice 5.2b    */
 
 
 /* 		Opacity  	*/
@@ -2425,20 +2443,16 @@ label {
 
 .form-control-lg,
 .input-group-lg>.form-control,
-.input-group-lg>.input-group-append>.btn,
-.input-group-lg>.input-group-append>.input-group-text,
-.input-group-lg>.input-group-prepend>.btn,
-.input-group-lg>.input-group-prepend>.input-group-text {
+.input-group-lg>.btn,
+.input-group-lg>.input-group-text {
     padding: .5rem 1rem !important;
     font-size: 1.25rem !important;
 }
 
 .form-control-sm,
 .input-group-sm>.form-control,
-.input-group-sm>.input-group-append>.btn,
-.input-group-sm>.input-group-append>.input-group-text,
-.input-group-sm>.input-group-prepend>.btn,
-.input-group-sm>.input-group-prepend>.input-group-text {
+.input-group-sm>.btn,
+.input-group-sm>.input-group-text {
     padding: .25rem .5rem !important;
     font-size: .875rem !important;
     line-height: 1.5;
@@ -2689,14 +2703,16 @@ label {
 }
 
 
-/*      Custom Checkbox      */
+/*      Custom Checkbox (IRIS's .iris-check: Bootstrap 5's drawn .form-check-input, slice 5.2b)      */
 
-.custom-checkbox .custom-control-input:checked~.custom-control-label::before {
-    background-color: #05316a;
+/* !important: bootstrap_compat.css draws the box with !important backgrounds (dark-theme.css's input rule would wipe
+   them); at the same weight, later, this colour still wins as it did over 4.x's label box */
+.iris-check:not(.form-switch) .form-check-input:checked {
+    background-color: #05316a !important;
 }
 
-.custom-checkbox.checkbox-danger .custom-control-input:checked~.custom-control-label::before {
-    background-color: #F25961;
+.iris-check.checkbox-danger:not(.form-switch) .form-check-input:checked {
+    background-color: #F25961 !important;
 }
 
 
@@ -2833,10 +2849,6 @@ label {
     padding: .375rem 0 .75rem;
 }
 
-.form-inline label {
-    margin-bottom: 0 !important;
-}
-
 .input-fixed {
     width: 200px;
 }
@@ -2866,12 +2878,11 @@ label {
     order: 100;
 }
 
-.custom-control {
+.iris-check {
     position: relative;
 }
 
-.custom-control.custom-radio,
-.custom-control.custom-checkbox {
+.iris-check:not(.form-switch) {
     margin-bottom: 0;
     padding-left: 2em;
     cursor: pointer;
@@ -2880,10 +2891,8 @@ label {
     display: inline-block;
 }
 
-.custom-control.custom-radio label.error,
-.custom-control.custom-radio label.success,
-.custom-control.custom-checkbox label.error,
-.custom-control.custom-checkbox label.success {
+.iris-check:not(.form-switch) label.error,
+.iris-check:not(.form-switch) label.success {
     position: absolute;
     width: 100vh;
     top: 23px;
@@ -2934,8 +2943,7 @@ label {
 /*      Input File      */
 
 .input-file input[type="file"],
-.input-file .form-control,
-.input-file .form-control-file {
+.input-file .form-control {
     width: 0.1px;
     height: 0.1px;
     opacity: 0;
@@ -2951,7 +2959,6 @@ label {
 
 .input-file input[type="file"]+label:not(.error),
 .input-file .form-control+label:not(.error),
-.input-file .form-control-file+label:not(.error),
 .input-file .label-input-file {
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -3369,7 +3376,14 @@ label.error {
     border: 1px solid #ddd;
 }
 
-[class*="badge-"]:not(.badge-count) {
+/* a pill badge keeps the theme's radius over Bootstrap 5's !important .rounded-pill (slice 5.2b; Bootstrap 4's
+   .badge-pill had none to beat) */
+.badge.rounded-pill {
+    border-radius: 50px !important;
+}
+
+[class*="badge-"]:not(.badge-count),
+[class*="text-bg-"] {
     border: 0px !important;
 }
 
@@ -3378,29 +3392,30 @@ label.error {
     color: #ffffff !important;
 }
 
-.badge-primary {
-    background: #05316a;
+.text-bg-primary {
+    background: #05316a !important;
 }
 
-.badge-secondary {
-    background: #6861CE;
+.text-bg-secondary {
+    background: #6861CE !important;
 }
 
-.badge-info {
-    background: #48ABF7;
+.text-bg-info {
+    background: #48ABF7 !important;
+    color: #fff !important;
 }
 
-.badge-success {
-    background-color: #31CE36;
+.text-bg-success {
+    background-color: #31CE36 !important;
 }
 
 
-body .badge-success {
-    background-color: #056F08DB
+body .text-bg-success {
+    background-color: #056F08DB !important;
 }
 
-.badge-warning {
-    background: #FFAD46;
+.text-bg-warning {
+    background: #FFAD46 !important;
     color: #000 !important;
 }
 
@@ -3410,17 +3425,17 @@ body .badge-success {
 }
 
 
-body .badge-warning {
-    background: #DF7D03A3;
+body .text-bg-warning {
+    background: #DF7D03A3 !important;
     color: #000 !important;
 }
 
-.badge-danger {
-    background-color: #F25961;
+.text-bg-danger {
+    background-color: #F25961 !important;
 }
 
-body .badge-danger {
-    background-color: #9D2F35;
+body .text-bg-danger {
+    background-color: #9D2F35 !important;
 }
 
 /*     Dropdown    */
@@ -4214,6 +4229,11 @@ body .badge-danger {
     margin: 0 2px;
     color: #777777;
     border-color: #ddd;
+}
+
+/* Bootstrap 5 gives every pager link but the first a -1px left margin at a higher weight (slice 5.2b) */
+.pagination>li:not(:first-child)>a.page-link {
+    margin-left: 2px;
 }
 
 .pagination.pg-danger>li.active>a,
@@ -5828,7 +5848,7 @@ div.table-responsive>div.dataTables_wrapper>div.row>div[class^="col-"]:last-chil
     padding-right: 0;
 }
 
-.dataTables_wrapper.container-fluid.dt-bootstrap4 {
+.dataTables_wrapper.container-fluid.dt-bootstrap5 {
     padding-left: 0px;
     padding-right: 0px;
 }
@@ -6588,7 +6608,8 @@ table.dataTable.stripe tbody > tr.selected {
    box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.73) !important;
 }
 
-.sizable-textarea {
+.sizable-textarea,
+textarea.sizable-textarea {
     min-height: 8rem;
   }
 
@@ -6755,9 +6776,9 @@ table.dataTable.stripe tbody > tr.selected {
 }
 
 
-.badge-light {
-    color: #212529;
-    background-color: #d7d7d7;
+.text-bg-light {
+    color: #212529 !important;
+    background-color: #d7d7d7 !important;
 }
 
 

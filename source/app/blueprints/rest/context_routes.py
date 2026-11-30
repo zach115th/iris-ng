@@ -202,7 +202,7 @@ def _help_viewer():
 
 
 def _help_tip(key, target=None, cls=None):
-    """{{ help_tip('common.tlp') }} / {{ help_tip('common.ioc_type', target='#ioc_type_id', cls='mr-4') }}:
+    """{{ help_tip('common.tlp') }} / {{ help_tip('common.ioc_type', target='#ioc_type_id', cls='me-4') }}:
     the (i) button, or nothing for a viewer who is not shown it."""
     return icon_markup(key, _help_viewer(), target, cls)
 

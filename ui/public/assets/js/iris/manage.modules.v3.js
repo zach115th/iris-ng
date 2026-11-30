@@ -95,7 +95,7 @@ function iris_mod_render() {
             + '<td>' + iris_mod_esc(iris_mod_date(m.date_added)) + '</td>'
             + '<td>' + iris_mod_esc(m.name) + '</td>'
             + '<td>' + iris_mod_status(m) + '</td>'
-            + '<td class="text-right"><span class="iris-mod-more" data-id="' + iris_mod_esc(m.id)
+            + '<td class="text-end"><span class="iris-mod-more" data-id="' + iris_mod_esc(m.id)
             + '" data-active="' + (m.is_active ? '1' : '0') + '">&#8943;</span></td>'
             + '</tr>';
     });

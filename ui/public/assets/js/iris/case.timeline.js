@@ -426,10 +426,10 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
 
     if(evt.category_name && evt.category_name != 'Unspecified') {
          if (!compact) {
-             tags += `<span class="badge badge-light float-right ml-1 mt-2">${sanitizeHTML(evt.category_name)}</span>`;
+             tags += `<span class="badge text-bg-light float-end ms-1 mt-2">${sanitizeHTML(evt.category_name)}</span>`;
          } else {
              if (evt.category_name != 'Unspecified') {
-                 cats += `<span class="badge badge-light float-right ml-1 mt-1 mr-2 mb-1">${sanitizeHTML(evt.category_name)}</span>`;
+                 cats += `<span class="badge text-bg-light float-end ms-1 mt-1 me-2 mb-1">${sanitizeHTML(evt.category_name)}</span>`;
              }
          }
     }
@@ -437,14 +437,14 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
     if (evt.iocs != null && evt.iocs.length > 0) {
         for (let ioc in evt.iocs) {
             let span_anchor = $('<span>');
-            span_anchor.addClass('badge badge-warning-event float-right ml-1 mt-2');
+            span_anchor.addClass('badge badge-warning-event float-end ms-1 mt-2');
             span_anchor.attr('data-bs-toggle', 'popover');
             span_anchor.attr('data-bs-trigger', 'hover');
             span_anchor.attr('style', 'cursor: pointer;');
             span_anchor.attr('data-bs-content', 'IOC - ' + evt.iocs[ioc].description);
             span_anchor.attr('title', evt.iocs[ioc].name);
             span_anchor.text(evt.iocs[ioc].name)
-            span_anchor.html('<i class="fa-solid fa-virus-covid mr-1"></i>' + span_anchor.html());
+            span_anchor.html('<i class="fa-solid fa-virus-covid me-1"></i>' + span_anchor.html());
             tags += span_anchor[0].outerHTML;
         }
     }
@@ -452,7 +452,7 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
     if (evt.event_tags != null && evt.event_tags.length > 0) {
         sp_tag = evt.event_tags.split(',');
         for (tag_i in sp_tag) {
-                tags += get_tag_from_data(sp_tag[tag_i], 'badge badge-light ml-1 float-right mt-2');
+                tags += get_tag_from_data(sp_tag[tag_i], 'badge text-bg-light ms-1 float-end mt-2');
             }
     }
 
@@ -505,26 +505,26 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
             span_anchor.text(evt.assets[ide]["name"]);
 
             if (evt.assets[ide]["compromised"]) {
-                span_anchor.addClass('badge badge-warning-event float-right ml-1 mt-2');
+                span_anchor.addClass('badge badge-warning-event float-end ms-1 mt-2');
             } else {
-                span_anchor.addClass('badge badge-light float-right ml-1 mt-2');
+                span_anchor.addClass('badge text-bg-light float-end ms-1 mt-2');
             }
 
             asset += span_anchor[0].outerHTML;
         }
     }
 
-    let ori_date = '<span class="ml-3"></span>';
+    let ori_date = '<span class="ms-3"></span>';
     if (evt.event_date_wtz != evt.event_date) {
-        ori_date += `<i class="fas fa-info-circle mr-1" title="Locale date time ${iris_escape(String(evt.event_date_wtz) + evt.event_tz)}"></i>`
+        ori_date += `<i class="fas fa-info-circle me-1" title="Locale date time ${iris_escape(String(evt.event_date_wtz) + evt.event_tz)}"></i>`
     }
 
     if(evt.event_in_summary) {
-        ori_date += `<i class="fas fa-newspaper mr-1" title="Showed in summary"></i>`
+        ori_date += `<i class="fas fa-newspaper me-1" title="Showed in summary"></i>`
     }
 
     if(evt.event_in_graph) {
-        ori_date += `<i class="fas fa-share-alt mr-1" title="Showed in graph"></i>`
+        ori_date += `<i class="fas fa-share-alt me-1" title="Showed in graph"></i>`
     }
 
     /* "added by" convenience line. The creator is already on the wire from
@@ -532,7 +532,7 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
        - the same fact the event-history panel shows as "Created ... by X",
        surfaced here so it can be read without opening the modal.
 
-       ml-auto, not float-right, because the parent .col is d-flex. It must
+       ms-auto, not float-end, because the parent .col is d-flex. It must
        live in COLUMN 1: the timeline page's own stylesheet hides
        .bottom-hour > .row > .col:nth-child(2) with !important, so anything
        placed in column 2 renders invisible rather than misplaced. */
@@ -541,9 +541,9 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
     let creator = evt.creator_name || evt.user;
     if (creator) {
         let added_on = evt.event_added ? ` on ${String(evt.event_added).replace('T', ' ').slice(0, 16)} UTC` : '';
-        let inner = `<small class="bottom-hour-i" title="${iris_escape('Added by ' + creator + added_on)}"><i class="fas fa-user mr-1"></i>${sanitizeHTML(creator)}</small>`;
-        added_by = `<span class="text-muted text-sm align-self-end ml-auto mb--2">${inner}</span>`;
-        /* Compact view's bottom-hour has no .row/.col, so ml-auto has nothing
+        let inner = `<small class="bottom-hour-i" title="${iris_escape('Added by ' + creator + added_on)}"><i class="fas fa-user me-1"></i>${sanitizeHTML(creator)}</small>`;
+        added_by = `<span class="text-muted text-sm align-self-end ms-auto mb--2">${inner}</span>`;
+        /* Compact view's bottom-hour has no .row/.col, so ms-auto has nothing
            to push against - it gets a plain floated span instead. */
         added_by_plain = `<span class="text-muted text-sm">${inner}</span>`;
     }
@@ -564,7 +564,7 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
 
     if (!tmb.includes(day) && evt.parent_event_id == null) {
         tmb.push(day);
-        tmb_d = `<li class="time-badge${timeline_style} badge badge-dark" id="time_${idx}"><small class="">${day}</small><br/></li>`;
+        tmb_d = `<li class="time-badge${timeline_style} badge text-bg-dark" id="time_${idx}"><small class="">${day}</small><br/></li>`;
 
         idx += 1;
         mtop_day = 'mt-4';
@@ -626,7 +626,7 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
         entry = `<li class="${inverted} ${mtop_day}" title="Event ID #${evt.event_id}" data-datetime="${evt.event_date}" >
                 <div class="timeline-panel${timeline_style} ${style}" ${style_s}  id="event_${evt.event_id}">
                     <div class="timeline-heading">
-                        <div class="btn-group dropdown float-right">
+                        <div class="btn-group dropdown float-end">
                             ${cats}
                             <button type="button" class="btn btn-light btn-xs" onclick="edit_event(${evt.event_id})" title="Edit">
                                 <span class="btn-label">
@@ -649,16 +649,16 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
                                 </span>
                             </button>
                             <div class="dropdown-menu" role="menu" x-placement="bottom-start" style="position: absolute; transform: translate3d(0px, 32px, 0px); top: 0px; left: 0px; will-change: transform;">
-                                    <a href= "#" class="dropdown-item" onclick="copy_object_link(${evt.event_id});return false;"><small class="fa fa-share mr-2"></small>Share</a>
-                                    <a href= "#" class="dropdown-item" onclick="copy_object_link_md('event', ${evt.event_id});return false;"><small class="fa-brands fa-markdown mr-2"></small>Markdown Link</a>
-                                    <a href= "#" class="dropdown-item" onclick="duplicate_event(${evt.event_id});return false;"><small class="fa fa-clone mr-2"></small>Duplicate</a>
+                                    <a href= "#" class="dropdown-item" onclick="copy_object_link(${evt.event_id});return false;"><small class="fa fa-share me-2"></small>Share</a>
+                                    <a href= "#" class="dropdown-item" onclick="copy_object_link_md('event', ${evt.event_id});return false;"><small class="fa-brands fa-markdown me-2"></small>Markdown Link</a>
+                                    <a href= "#" class="dropdown-item" onclick="duplicate_event(${evt.event_id});return false;"><small class="fa fa-clone me-2"></small>Duplicate</a>
                                     <div class="dropdown-divider"></div>
-                                    <a href= "#" class="dropdown-item text-danger" onclick="delete_event(${evt.event_id});"><small class="fa fa-trash mr-2"></small>Delete</a>
+                                    <a href= "#" class="dropdown-item text-danger" onclick="delete_event(${evt.event_id});"><small class="fa fa-trash me-2"></small>Delete</a>
                             </div>
                         </div>
                         <div class="collapsed" id="dropa_${evt.event_id}" data-bs-toggle="collapse" data-bs-target="#drop_${evt.event_id}" aria-expanded="false" aria-controls="drop_${evt.event_id}" role="button" style="cursor: pointer;">
-                            <span class="text-muted text-sm float-left mb--2"><small>${formatTime(evt.event_date, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'})}</small></span>
-                            <a class="text-dark text-sm ml-3" href="${shared_link}" onclick="edit_event(${evt.event_id});return false;">${title_parsed}</a>
+                            <span class="text-muted text-sm float-start mb--2"><small>${formatTime(evt.event_date, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'})}</small></span>
+                            <a class="text-dark text-sm ms-3" href="${shared_link}" onclick="edit_event(${evt.event_id});return false;">${title_parsed}</a>
                         </div>
                     </div>
                     <div class="timeline-body text-faded" >
@@ -667,8 +667,8 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
                             ${formatted_content}
                             </div>
                             <div class="bottom-hour mt-2">
-                                <span class="float-left">${added_by_plain}</span>
-                                <span class="float-right">${tags}${asset} </span>
+                                <span class="float-start">${added_by_plain}</span>
+                                <span class="float-end">${tags}${asset} </span>
                             </div>
                         </div>
                     </div>
@@ -678,7 +678,7 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
         entry = `<li class=${inverted} title="Event ID #${evt.event_id}" >
                 <div class="timeline-panel${timeline_style} ${style}" ${style_s} id="event_${evt.event_id}">
                     <div class="timeline-heading">
-                        <div class="btn-group dropdown float-right">
+                        <div class="btn-group dropdown float-end">
 
                             <button type="button" class="btn btn-light btn-xs" onclick="edit_event(${evt.event_id})" title="Edit">
                                 <span class="btn-label">
@@ -706,11 +706,11 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
                                 </span>
                             </button>
                             <div class="dropdown-menu" role="menu" x-placement="bottom-start" style="position: absolute; transform: translate3d(0px, 32px, 0px); top: 0px; left: 0px; will-change: transform;">
-                                    <a href= "#" class="dropdown-item" onclick="copy_object_link(${evt.event_id});return false;"><small class="fa fa-share mr-2"></small>Share</a>
-                                    <a href= "#" class="dropdown-item" onclick="copy_object_link_md('event', ${evt.event_id});return false;"><small class="fa-brands fa-markdown mr-2"></small>Markdown Link</a>
-                                    <a href= "#" class="dropdown-item" onclick="duplicate_event(${evt.event_id});return false;"><small class="fa fa-clone mr-2"></small>Duplicate</a>
+                                    <a href= "#" class="dropdown-item" onclick="copy_object_link(${evt.event_id});return false;"><small class="fa fa-share me-2"></small>Share</a>
+                                    <a href= "#" class="dropdown-item" onclick="copy_object_link_md('event', ${evt.event_id});return false;"><small class="fa-brands fa-markdown me-2"></small>Markdown Link</a>
+                                    <a href= "#" class="dropdown-item" onclick="duplicate_event(${evt.event_id});return false;"><small class="fa fa-clone me-2"></small>Duplicate</a>
                                     <div class="dropdown-divider"></div>
-                                    <a href= "#" class="dropdown-item text-danger" onclick="delete_event(${evt.event_id});"><small class="fa fa-trash mr-2"></small>Delete</a>
+                                    <a href= "#" class="dropdown-item text-danger" onclick="delete_event(${evt.event_id});"><small class="fa fa-trash me-2"></small>Delete</a>
                             </div>
                         </div>
                         <div class="row mb-2">
@@ -723,12 +723,12 @@ function buildEvent(event_data, compact, comments_map, tree, tesk, tmb, idx, rea
                         <div class="bottom-hour mt-2">
                             <div class="row">
                                 <div class="col d-flex">
-                                    <span class="text-muted text-sm align-self-end float-left mb--2"><small class="bottom-hour-i"><i class="flaticon-stopwatch mr-2"></i>${formatTime(evt.event_date, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'})}${ori_date}</small></span>
+                                    <span class="text-muted text-sm align-self-end float-start mb--2"><small class="bottom-hour-i"><i class="flaticon-stopwatch me-2"></i>${formatTime(evt.event_date, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'})}${ori_date}</small></span>
                                     ${added_by}
                                 </div>
 
                                 <div class="col">
-                                    <span class="float-right">${tags}${asset} </span>
+                                    <span class="float-end">${tags}${asset} </span>
                                 </div>
                             </div>
                         </div>
@@ -866,7 +866,7 @@ function build_timeline(data) {
             parent_date = Date.parse(parent_date);
 
             if (child_date < parent_date) {
-                child.find('.bottom-hour-i').append('<span class="ml-2"><i class="fas fa-exclamation-triangle text-warning" title="Child event datetime is earlier than parent event"></i></span>')
+                child.find('.bottom-hour-i').append('<span class="ms-2"><i class="fas fa-exclamation-triangle text-warning" title="Child event datetime is earlier than parent event"></i></span>')
             }
 
             child.insertAfter(parent_event.parent());
@@ -1018,7 +1018,7 @@ function iris_tl_ioc_highlighter(ioc_list) {
 
 function iris_tl_ioc_span(text, ioc) {
     const span = document.createElement('span');
-    span.className = 'text-warning-high ml-1 link_asset';
+    span.className = 'text-warning-high ms-1 link_asset';
     span.setAttribute('data-bs-toggle', 'popover');
     span.setAttribute('style', 'cursor: pointer;');
     span.setAttribute('data-bs-trigger', 'hover');

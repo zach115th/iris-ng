@@ -61,7 +61,7 @@ Table_1 = $("#file_search_table_1").DataTable({
         "render": function(data, type, row, meta) {
             if (type === 'display') {
                 data = sanitizeHTML(data);
-                data = '<span class="badge badge-'+ iris_escape(row['tlp_bscolor']) +' ml-2">tlp:' + data + '</span>';
+                data = '<span class="badge text-bg-'+ iris_escape(row['tlp_bscolor']) +' ms-2">tlp:' + data + '</span>';
             }
             return data;
         }
@@ -73,8 +73,8 @@ Table_1 = $("#file_search_table_1").DataTable({
     processing: true,
     retrieve: true,
     buttons: [
-    { "extend": 'csvHtml5', "text":'Export',"className": 'btn btn-primary btn-border btn-round btn-sm float-left mr-4 mt-2' },
-    { "extend": 'copyHtml5', "text":'Copy',"className": 'btn btn-primary btn-border btn-round btn-sm float-left mr-4 mt-2' },
+    { "extend": 'csvHtml5', "text":'Export',"className": 'btn btn-primary btn-border btn-round btn-sm float-start me-4 mt-2' },
+    { "extend": 'copyHtml5', "text":'Copy',"className": 'btn btn-primary btn-border btn-round btn-sm float-start me-4 mt-2' },
     ]
 });
 $("#file_search_table_1").css("font-size", 12);
@@ -119,16 +119,16 @@ Table_comments = $("#comments_search_table").DataTable({
     processing: true,
     retrieve: true,
     buttons: [
-    { "extend": 'csvHtml5', "text":'Export',"className": 'btn btn-primary btn-border btn-round btn-sm float-left mr-4 mt-2' },
-    { "extend": 'copyHtml5', "text":'Copy',"className": 'btn btn-primary btn-border btn-round btn-sm float-left mr-4 mt-2' },
+    { "extend": 'csvHtml5', "text":'Export',"className": 'btn btn-primary btn-border btn-round btn-sm float-start me-4 mt-2' },
+    { "extend": 'copyHtml5', "text":'Copy',"className": 'btn btn-primary btn-border btn-round btn-sm float-start me-4 mt-2' },
     ]
 });
 $("#comments_search_table").css("font-size", 12);
 
 
 const stdButtons = [
-    { "extend": 'csvHtml5', "text":'Export',"className": 'btn btn-primary btn-border btn-round btn-sm float-left mr-4 mt-2' },
-    { "extend": 'copyHtml5', "text":'Copy',"className": 'btn btn-primary btn-border btn-round btn-sm float-left mr-4 mt-2' },
+    { "extend": 'csvHtml5', "text":'Export',"className": 'btn btn-primary btn-border btn-round btn-sm float-start me-4 mt-2' },
+    { "extend": 'copyHtml5', "text":'Copy',"className": 'btn btn-primary btn-border btn-round btn-sm float-start me-4 mt-2' },
 ];
 
 function safeDisplay(data) {
@@ -222,7 +222,7 @@ Table_tasks = $("#tasks_search_table").DataTable({
         "render": function (data, type, row) {
             if (type === 'display') {
                 let color = row['status_bscolor'] || 'secondary';
-                return '<span class="badge badge-' + iris_escape(color) + '">' + safeDisplay(data) + '</span>';
+                return '<span class="badge text-bg-' + iris_escape(color) + '">' + safeDisplay(data) + '</span>';
             }
             return data;
         }

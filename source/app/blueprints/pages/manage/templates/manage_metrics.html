@@ -21,13 +21,13 @@
             <button type="button" class="btn btn-dark iris-mtx-range-btn" data-range="30">30d</button>
             <button type="button" class="btn btn-outline-dark iris-mtx-range-btn" data-range="90">90d</button>
             <button type="button" class="btn btn-outline-dark iris-mtx-range-btn" data-range="ytd">YTD</button>
-          </div>{{ help_tip('metrics.date_range', cls='ml-0') }}
+          </div>{{ help_tip('metrics.date_range', cls='ms-0') }}
           <span class="text-muted small">or</span>
           <input type="date" id="iris-mtx-start" class="form-control form-control-sm" style="max-width: 160px;">
           <span class="text-muted small">to</span>
           <input type="date" id="iris-mtx-end" class="form-control form-control-sm" style="max-width: 160px;">
           <button type="button" class="btn btn-sm btn-primary" onclick="_irisMtxClearYearOverrides(); iris_dashboard_metrics_reload();">Apply</button>
-          <span id="iris-mtx-range-label" class="text-muted small ml-auto"></span>
+          <span id="iris-mtx-range-label" class="text-muted small ms-auto"></span>
         </div>
       </div>
 
@@ -189,7 +189,7 @@
           <div class="iris-flip-card-inner">
             <div class="iris-flip-face iris-flip-face-front card">
               <div class="card-header d-flex align-items-center" style="gap: 12px; flex-wrap: wrap;">
-                <div class="card-title mr-2">Case tagging{{ help_tip('metrics.case_tagging') }}</div>
+                <div class="card-title me-2">Case tagging{{ help_tip('metrics.case_tagging') }}</div>
                 <div class="d-flex align-items-center" style="gap: 6px;"
                      onclick="event.stopPropagation();">
                   <span class="text-muted small">Year:</span>
@@ -199,8 +199,8 @@
                           onchange="event.stopPropagation(); _irisMtxTagYearOverride = parseInt(this.value, 10); iris_dashboard_metrics_reload();">
                   </select>
                 </div>
-                <div class="text-muted small ml-auto">Full calendar year &mdash; non-sector case-level tags only.</div>
-                <span class="iris-flip-hint ml-2" title="Click card to flip"><i class="fa-solid fa-rotate"></i> Flip</span>
+                <div class="text-muted small ms-auto">Full calendar year &mdash; non-sector case-level tags only.</div>
+                <span class="iris-flip-hint ms-2" title="Click card to flip"><i class="fa-solid fa-rotate"></i> Flip</span>
               </div>
               <div class="card-body">
                 <div class="row">
@@ -230,7 +230,7 @@
             </div>
             <div class="iris-flip-face iris-flip-face-back card" style="display: flex; flex-direction: column;">
               <div class="card-header d-flex align-items-center" style="gap: 12px; flex-wrap: wrap; flex-shrink: 0;">
-                <div class="card-title mr-2" id="iris-mtx-tag-back-title">Case tagging &mdash; donut</div>
+                <div class="card-title me-2" id="iris-mtx-tag-back-title">Case tagging &mdash; donut</div>
                 <div class="d-flex align-items-center" style="gap: 6px;"
                      onclick="event.stopPropagation();">
                   <span class="text-muted small">Year:</span>
@@ -239,8 +239,8 @@
                           onclick="event.stopPropagation();"
                           onchange="event.stopPropagation(); $('#iris-mtx-tag-year-select').val(this.value); _irisMtxTagYearOverride = parseInt(this.value, 10); iris_dashboard_metrics_reload();"></select>
                 </div>
-                <div class="text-muted small ml-auto" id="iris-mtx-tag-back-hint">Click for bar view &mdash; click again to go back to table.</div>
-                <span class="iris-flip-hint ml-2"><i class="fa-solid fa-rotate"></i> Next</span>
+                <div class="text-muted small ms-auto" id="iris-mtx-tag-back-hint">Click for bar view &mdash; click again to go back to table.</div>
+                <span class="iris-flip-hint ms-2"><i class="fa-solid fa-rotate"></i> Next</span>
               </div>
               <div class="card-body" style="display:flex; flex-direction:column; flex: 1 1 auto; overflow: hidden; padding-bottom: 8px; min-height: 380px;">
                 <div class="iris-chart-slot" id="iris-mtx-tag-slot-donut" style="position: relative; flex:1 1 auto; min-height:0;">
@@ -267,7 +267,7 @@
           <div class="iris-flip-card-inner">
             <div class="iris-flip-face iris-flip-face-front card">
               <div class="card-header d-flex align-items-center" style="gap: 12px; flex-wrap: wrap;">
-                <div class="card-title mr-2">Sectors{{ help_tip('metrics.sectors') }}</div>
+                <div class="card-title me-2">Sectors{{ help_tip('metrics.sectors') }}</div>
                 {# Year selector — stopPropagation so its clicks don't flip the card. #}
                 <div class="d-flex align-items-center" style="gap: 6px;"
                      onclick="event.stopPropagation();">
@@ -278,8 +278,8 @@
                           onchange="event.stopPropagation(); _irisMtxCiYearOverride = parseInt(this.value, 10); iris_dashboard_metrics_reload();">
                   </select>
                 </div>
-                <div class="text-muted small ml-auto">Full calendar year &mdash; not the date-range filter.</div>
-                <span class="iris-flip-hint ml-2" title="Click card to flip"><i class="fa-solid fa-rotate"></i> Flip</span>
+                <div class="text-muted small ms-auto">Full calendar year &mdash; not the date-range filter.</div>
+                <span class="iris-flip-hint ms-2" title="Click card to flip"><i class="fa-solid fa-rotate"></i> Flip</span>
               </div>
               <div class="card-body">
                 <div class="row">
@@ -309,7 +309,7 @@
             </div>
             <div class="iris-flip-face iris-flip-face-back card" style="display: flex; flex-direction: column;">
               <div class="card-header d-flex align-items-center" style="gap: 12px; flex-wrap: wrap; flex-shrink: 0;">
-                <div class="card-title mr-2" id="iris-mtx-ci-back-title">Sectors &mdash; donut</div>
+                <div class="card-title me-2" id="iris-mtx-ci-back-title">Sectors &mdash; donut</div>
                 <div class="d-flex align-items-center" style="gap: 6px;"
                      onclick="event.stopPropagation();">
                   <span class="text-muted small">Year:</span>
@@ -318,8 +318,8 @@
                           onclick="event.stopPropagation();"
                           onchange="event.stopPropagation(); $('#iris-mtx-ci-year-select').val(this.value); _irisMtxCiYearOverride = parseInt(this.value, 10); iris_dashboard_metrics_reload();"></select>
                 </div>
-                <div class="text-muted small ml-auto" id="iris-mtx-ci-back-hint">Click for bar view &mdash; click again to go back to table.</div>
-                <span class="iris-flip-hint ml-2"><i class="fa-solid fa-rotate"></i> Next</span>
+                <div class="text-muted small ms-auto" id="iris-mtx-ci-back-hint">Click for bar view &mdash; click again to go back to table.</div>
+                <span class="iris-flip-hint ms-2"><i class="fa-solid fa-rotate"></i> Next</span>
               </div>
               <div class="card-body" style="display:flex; flex-direction:column; flex: 1 1 auto; overflow: hidden; padding-bottom: 8px; min-height: 380px;">
                 <div class="iris-chart-slot" id="iris-mtx-ci-slot-donut" style="position: relative; flex:1 1 auto; min-height:0;">
@@ -352,7 +352,7 @@
                 <p class="card-category mb-1">Red-flag open cases (top 25)</p>
                 <div class="table-responsive">
                   <table class="table table-sm" id="iris-mtx-redflags-table">
-                    <thead><tr><th>Case</th><th>Opened</th><th>Missing</th><th class="text-right">Notes</th><th class="text-right">IOCs</th><th class="text-right">Assets</th><th class="text-right">Events</th></tr></thead>
+                    <thead><tr><th>Case</th><th>Opened</th><th>Missing</th><th class="text-end">Notes</th><th class="text-end">IOCs</th><th class="text-end">Assets</th><th class="text-end">Events</th></tr></thead>
                     <tbody></tbody>
                   </table>
                 </div>
@@ -373,10 +373,10 @@
            analysts never enter them. Honors the page date range. #}
         <section class="card mt-3 mb-4" id="iris-mtx-time-card">
           <div class="card-header d-flex align-items-center" style="gap: 12px; flex-wrap: wrap;">
-            <div class="card-title mr-2">Time tracking{{ help_tip('metrics.time_tracking') }}</div>
+            <div class="card-title me-2">Time tracking{{ help_tip('metrics.time_tracking') }}</div>
             <div class="text-muted small">15-minute increments &mdash; logged hours within the selected date range.</div>
-            <button class="btn btn-sm btn-link ml-auto" onclick="iris_time_export_csv();" title="Download all breakdowns as CSV">
-              <i class="fas fa-cloud-download-alt mr-1"></i>CSV
+            <button class="btn btn-sm btn-link ms-auto" onclick="iris_time_export_csv();" title="Download all breakdowns as CSV">
+              <i class="fas fa-cloud-download-alt me-1"></i>CSV
             </button>
           </div>
           <div class="card-body">
@@ -389,21 +389,21 @@
             <div class="row mt-3">
               <div class="col-md-6">
                 <p class="card-category">By customer</p>
-                <table class="table table-sm" id="iris-mtx-time-by-customer"><thead><tr><th>Customer</th><th class="text-right">Avg time</th></tr></thead><tbody></tbody></table>
+                <table class="table table-sm" id="iris-mtx-time-by-customer"><thead><tr><th>Customer</th><th class="text-end">Avg time</th></tr></thead><tbody></tbody></table>
               </div>
               <div class="col-md-6">
                 <p class="card-category">By person</p>
-                <table class="table table-sm" id="iris-mtx-time-by-person"><thead><tr><th>Analyst</th><th class="text-right">Avg time</th></tr></thead><tbody></tbody></table>
+                <table class="table table-sm" id="iris-mtx-time-by-person"><thead><tr><th>Analyst</th><th class="text-end">Avg time</th></tr></thead><tbody></tbody></table>
               </div>
             </div>
             <div class="row mt-2">
               <div class="col-md-6">
                 <p class="card-category">By sector</p>
-                <table class="table table-sm" id="iris-mtx-time-by-sector"><thead><tr><th>Sector</th><th class="text-right">Avg time</th></tr></thead><tbody></tbody></table>
+                <table class="table table-sm" id="iris-mtx-time-by-sector"><thead><tr><th>Sector</th><th class="text-end">Avg time</th></tr></thead><tbody></tbody></table>
               </div>
               <div class="col-md-6">
                 <p class="card-category">By incident type</p>
-                <table class="table table-sm" id="iris-mtx-time-by-type"><thead><tr><th>Incident type</th><th class="text-right">Avg time</th></tr></thead><tbody></tbody></table>
+                <table class="table table-sm" id="iris-mtx-time-by-type"><thead><tr><th>Incident type</th><th class="text-end">Avg time</th></tr></thead><tbody></tbody></table>
               </div>
             </div>
           </div>
@@ -801,7 +801,7 @@
                             (r.case_count || 0) + ' case' + ((r.case_count === 1) ? '' : 's') + '"';
                 }
                 $body.append('<tr' + title + '><td>' + _irisMtxEsc(r.label) +
-                             '</td><td class="text-right">' + _irisFmtMins(r[valueKey] || 0) + '</td></tr>');
+                             '</td><td class="text-end">' + _irisFmtMins(r[valueKey] || 0) + '</td></tr>');
             });
         }
 
@@ -872,7 +872,7 @@
             }
             rows.forEach(r => {
                 $body.append('<tr><td>' + _irisMtxEsc(r[labelKey]) +
-                             '</td><td class="text-right">' + r[countKey] + '</td></tr>');
+                             '</td><td class="text-end">' + r[countKey] + '</td></tr>');
             });
         }
 
@@ -884,17 +884,17 @@
             }
             rows.forEach(r => {
                 const missing = (r.missing || []).map(m =>
-                    '<span class="badge badge-pill" style="background:#f5a623;color:#000;">' + _irisMtxEsc(m) + '</span>'
+                    '<span class="badge rounded-pill" style="background:#f5a623;color:#000;">' + _irisMtxEsc(m) + '</span>'
                 ).join(' ');
                 $body.append(
                     '<tr>' +
                     '<td><a href="/case?cid=' + r.case_id + '">' + _irisMtxEsc(r.case_name) + '</a></td>' +
                     '<td class="small">' + _irisMtxEsc(r.open_date ? r.open_date.slice(0,10) : '') + '</td>' +
                     '<td>' + missing + '</td>' +
-                    '<td class="text-right">' + r.notes + '</td>' +
-                    '<td class="text-right">' + r.iocs + '</td>' +
-                    '<td class="text-right">' + r.assets + '</td>' +
-                    '<td class="text-right">' + r.events + '</td>' +
+                    '<td class="text-end">' + r.notes + '</td>' +
+                    '<td class="text-end">' + r.iocs + '</td>' +
+                    '<td class="text-end">' + r.assets + '</td>' +
+                    '<td class="text-end">' + r.events + '</td>' +
                     '</tr>'
                 );
             });
@@ -942,7 +942,9 @@
                 const label = q.top_tag || '—';
                 const total = q.total_cases || 0;
                 const count = q.top_tag_count || 0;
-                const cardClass = total > 0 ? 'card card-stats card-round mb-0' : 'card card-stats card-round mb-0 opacity-50';
+                // (an empty quarter's card was meant to be dimmed by opacity-50, a class Bootstrap 4 never had; Bootstrap
+                // 5 has it - left out so the card looks as it always has, slice 5.2b)
+                const cardClass = 'card card-stats card-round mb-0';
                 $top.append(
                     '<div class="' + cardClass + '" style="min-width: 200px; flex: 1 1 200px; max-width: 260px;">' +
                       '<div class="card-body py-3">' +
@@ -962,15 +964,15 @@
             const $head = $('#iris-mtx-tag-matrix thead tr');
             $head.empty();
             $head.append('<th>Tag</th>');
-            quarters.forEach(q => $head.append('<th class="text-right">' + _irisMtxEsc(q) + '</th>'));
-            $head.append('<th class="text-right">Total</th>');
+            quarters.forEach(q => $head.append('<th class="text-end">' + _irisMtxEsc(q) + '</th>'));
+            $head.append('<th class="text-end">Total</th>');
             const $body = $('#iris-mtx-tag-matrix tbody').empty();
             (tg.matrix || []).forEach(row => {
-                let tds = '<td><code class="text-monospace">' + _irisMtxEsc(row.tag) + '</code></td>';
+                let tds = '<td><code class="font-monospace">' + _irisMtxEsc(row.tag) + '</code></td>';
                 (row.counts || []).forEach(c => {
-                    tds += '<td class="text-right">' + (c || '—') + '</td>';
+                    tds += '<td class="text-end">' + (c || '—') + '</td>';
                 });
-                tds += '<td class="text-right"><strong>' + (row.total || 0) + '</strong></td>';
+                tds += '<td class="text-end"><strong>' + (row.total || 0) + '</strong></td>';
                 $body.append('<tr>' + tds + '</tr>');
             });
             if (!(tg.matrix || []).length) {
@@ -1057,7 +1059,9 @@
                 const label = q.top_sector_label || '—';
                 const total = q.total_cases || 0;
                 const count = q.top_sector_count || 0;
-                const cardClass = total > 0 ? 'card card-stats card-round mb-0' : 'card card-stats card-round mb-0 opacity-50';
+                // (an empty quarter's card was meant to be dimmed by opacity-50, a class Bootstrap 4 never had; Bootstrap
+                // 5 has it - left out so the card looks as it always has, slice 5.2b)
+                const cardClass = 'card card-stats card-round mb-0';
                 $top.append(
                     '<div class="' + cardClass + '" style="min-width: 200px; flex: 1 1 200px; max-width: 260px;">' +
                       '<div class="card-body py-3">' +
@@ -1077,15 +1081,15 @@
             const $head = $('#iris-mtx-ci-matrix thead tr');
             $head.empty();
             $head.append('<th>Sector</th>');
-            quarters.forEach(q => $head.append('<th class="text-right">' + _irisMtxEsc(q) + '</th>'));
-            $head.append('<th class="text-right">Total</th>');
+            quarters.forEach(q => $head.append('<th class="text-end">' + _irisMtxEsc(q) + '</th>'));
+            $head.append('<th class="text-end">Total</th>');
             const $body = $('#iris-mtx-ci-matrix tbody').empty();
             (ci.matrix || []).forEach(row => {
                 let tds = '<td>' + _irisMtxEsc(row.label) + '</td>';
                 (row.counts || []).forEach(c => {
-                    tds += '<td class="text-right">' + (c || '—') + '</td>';
+                    tds += '<td class="text-end">' + (c || '—') + '</td>';
                 });
-                tds += '<td class="text-right"><strong>' + (row.total || 0) + '</strong></td>';
+                tds += '<td class="text-end"><strong>' + (row.total || 0) + '</strong></td>';
                 $body.append('<tr>' + tds + '</tr>');
             });
             if (!(ci.matrix || []).length) {

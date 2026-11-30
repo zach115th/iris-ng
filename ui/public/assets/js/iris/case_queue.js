@@ -459,7 +459,7 @@
             '<section class="cq-d-section"><h3 class="cq-d-section-title">Summary</h3><div class="cq-dim">No executive summary or description yet.</div></section>';
         var closing = d.closing_note_html ?
             '<section class="cq-d-section"><h3 class="cq-d-section-title">Closing note</h3><div class="cq-md">' + d.closing_note_html + '</div></section>' : '';
-        var help = window.IrisHelp ? window.IrisHelp.icon('overview.stage_track', {cls: 'ml-1'}) : '';
+        var help = window.IrisHelp ? window.IrisHelp.icon('overview.stage_track', {cls: 'ms-1'}) : '';
         box.innerHTML = back +
             '<div class="cq-d-head">' +
             '<div class="cq-d-top">' + sevPill(d.severity) +

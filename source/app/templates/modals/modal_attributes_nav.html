@@ -8,7 +8,7 @@
    prefix when `is_case_page` is set. #}
 {% if attributes and attributes|length > 0 %}
 <div class="row text-center">
-        <ul class="nav nav-pills nav-default mr-4" id="pills-tab-custom-attr" role="tablist">
+        <ul class="nav nav-pills nav-default me-4" id="pills-tab-custom-attr" role="tablist">
         <li class="nav-item">
             <a class="nav-link active show" id="pills-home-tab-nobd" data-bs-toggle="pill" href="#details" role="tab" aria-controls="pills-home-nobd" aria-selected="false">Info</a>
         </li>
@@ -20,6 +20,6 @@
             </li>
         {% endfor %}
 
-    </ul>{{ help_tip('attr.custom_attributes', cls='align-self-center mr-3') }}
+    </ul>{{ help_tip('attr.custom_attributes', cls='align-self-center me-3') }}
 </div>
 {% endif %}

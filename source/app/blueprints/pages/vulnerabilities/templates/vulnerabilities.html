@@ -30,20 +30,20 @@
             </div>
             <div>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="iris-vu-refresh">Refresh</button>
-                <button type="button" class="btn btn-sm btn-primary ml-1" id="iris-vu-new">+ New vulnerability</button>
+                <button type="button" class="btn btn-sm btn-primary ms-1" id="iris-vu-new">+ New vulnerability</button>
             </div>
         </div>
 
         <div class="card mb-3">
             <div class="card-body py-3">
                 <div class="d-flex align-items-center mb-2">
-                    <input type="text" id="iris-vu-search" class="form-control form-control-sm mr-2" style="flex: 1 1 auto;"
+                    <input type="text" id="iris-vu-search" class="form-control form-control-sm me-2" style="flex: 1 1 auto;"
                            aria-label="Search the catalogue"
                            placeholder="Search by identifier, alias, title, tag, vendor or product…">
                     <button type="button" class="btn btn-sm btn-primary" id="iris-vu-search-btn" style="flex-shrink: 0;">Search</button>
                 </div>
                 <div class="d-flex align-items-center flex-wrap">
-                    <label class="iris-vu-flabel ml-0" for="iris-vu-f-severity">Severity</label>
+                    <label class="iris-vu-flabel ms-0" for="iris-vu-f-severity">Severity</label>
                     <select id="iris-vu-f-severity" class="form-control form-control-sm mt-1" style="width: 130px;"><option value="">Any</option></select>
                     <label class="iris-vu-flabel" for="iris-vu-f-kind">Kind</label>
                     <select id="iris-vu-f-kind" class="form-control form-control-sm mt-1" style="width: 160px;"><option value="">Any</option></select>
@@ -65,16 +65,16 @@
                         <button type="button" class="btn btn-outline-secondary" data-v="true">Yes</button>
                         <button type="button" class="btn btn-outline-secondary" data-v="false">No</button>
                     </div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary ml-3 mt-1" id="iris-vu-f-affected"
+                    <button type="button" class="btn btn-sm btn-outline-secondary ms-3 mt-1" id="iris-vu-f-affected"
                             title="Only entries with an open finding you can see">Affected only</button>
                 </div>
             </div>
         </div>
 
         <div class="d-flex align-items-baseline mb-2">
-            <h2 class="iris-vu-cat-title mb-0 mr-2">Catalogue</h2>
+            <h2 class="iris-vu-cat-title mb-0 me-2">Catalogue</h2>
             <span class="iris-vu-subtitle" id="iris-vu-count"></span>
-            <span class="ml-2">{{ help_tip('vuln.exposure') }}</span>
+            <span class="ms-2">{{ help_tip('vuln.exposure') }}</span>
         </div>
         <div class="card">
             <div class="card-body p-0">

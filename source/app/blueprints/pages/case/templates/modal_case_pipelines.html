@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/static/assets/css/dropzone.css">
 <div class="modal-header">
-    <h4 class="modal-title mt-2 mr-4">Processing pipelines</h4>
+    <h4 class="modal-title mt-2 me-4">Processing pipelines</h4>
     <button type="button" class="pull-right btn btn-white" data-bs-dismiss="modal" aria-label="Close"><span
         aria-hidden="true"><i class="fa fa-times"></i></span></button>
 </div>
@@ -13,7 +13,7 @@
 
                     <div class="form-group">
                         <div class="form-group">
-                         <label for="update_pipeline_selector" class="placeholder">Processing pipeline</label>{{ help_tip('case.pipelines', cls='mr-2') }}
+                         <label for="update_pipeline_selector" class="placeholder">Processing pipeline</label>{{ help_tip('case.pipelines', cls='me-2') }}
 
                         {{ form.pipeline(class="selectpicker pl--6 btn-outline-white", id="update_pipeline_selector") }}
                         </div>
@@ -21,9 +21,7 @@
                         {% for itm in pipeline_args %}
                             {% for tm in itm[2] %}
                             <div class="input-group mb-4 control-update-pipeline-args control-update-pipeline-{{itm[0]}}">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text">{{tm[0]}} ({{tm[1]}})</span>
-                                </div>
+                                <span class="input-group-text">{{tm[0]}} ({{tm[1]}})</span>
                                 <input class="form-control update-{{itm[0]}}" id="{{tm[0]}}" name="{{tm[0]}}" type="text" value="" {{tm[1]}}>
                             </div>
                             {% endfor %}
@@ -35,16 +33,16 @@
                             </div>
                         </div>
                     </div>
-                <span id="msg_submit" class="ml-4"></span>
+                <span id="msg_submit" class="ms-4"></span>
             </div>
         </div>
     </div>
 </div>
 
 <div class="modal-footer">
-    <button type="button" class="btn btn-default float-left" data-bs-dismiss="modal">Dismiss</button>
+    <button type="button" class="btn btn-default float-start" data-bs-dismiss="modal">Dismiss</button>
 
-    <button type="button" class="btn btn-outline-success float-right"
+    <button type="button" class="btn btn-outline-success float-end"
         id="submit_update_case" onclick="submit_update_casefn();">Process</button>
 </div>
 <script src="/static/assets/js/plugin/dropzone/dropzone.js"></script>

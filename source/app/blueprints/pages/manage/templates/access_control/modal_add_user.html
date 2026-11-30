@@ -2,7 +2,7 @@
     <div class="modal-content" id="modal_access_control_content">
         <div class="modal-header">
             <div class="row w-100 d-flex justify-content-center">
-                <h4 class="modal-title ml-4 mt-3">{% if not user.user_id %}Add User{% else %} Edit user {% endif %}</h4>
+                <h4 class="modal-title ms-4 mt-3">{% if not user.user_id %}Add User{% else %} Edit user {% endif %}</h4>
 
                 <div class="col">
                     {% if user.user_id %}
@@ -52,13 +52,13 @@
                                 <div class="col-md-12 col-lg-12 col-sm-12">
                                     {{ form.hidden_tag() }}
                                     {% if not user.user_id %}
-                                        <p class="ml-3"><i class="fa-solid fa-circle-info mr-2"></i>Permissions and groups memberships can be set once the user is created.</p>
+                                        <p class="ms-3"><i class="fa-solid fa-circle-info me-2"></i>Permissions and groups memberships can be set once the user is created.</p>
                                     {% endif %}
                                     {% if user.user_is_service_account %}
-                                        <p class="ml-3 text-warning-high"><i class="fa-solid fa-circle-info mr-2"></i>This is a service account. It cannot login interactively nor have a password.</p>
+                                        <p class="ms-3 text-warning-high"><i class="fa-solid fa-circle-info me-2"></i>This is a service account. It cannot login interactively nor have a password.</p>
                                     {% endif %}
                                     <div class="form-group">
-                                        <label for="user_name" class="mr-4">Full name
+                                        <label for="user_name" class="me-4">Full name
                                         </label>
                                         {{ form.user_name(class='form-control',  autocomplete="off") }}
                                     </div>
@@ -91,11 +91,9 @@
 
                                         <div class="input-group mb-3">
                                             {{ form.user_password(class='form-control', autocomplete="off") }}
-                                            <div class="input-group-append">
-                                                <span class="input-group-text">
-                                                    <div class="user_show_password" id="toggle_user_password"><i class="fa-solid fa-eye"></i></div>
-                                                </span>
-                                            </div>
+                                            <span class="input-group-text">
+                                                <div class="user_show_password" id="toggle_user_password"><i class="fa-solid fa-eye"></i></div>
+                                            </span>
                                         </div>
 
                                     </div>
@@ -124,9 +122,7 @@
                                             <label for="userApiKey" class="placeholder">User API Key</label>{{ help_tip('user.api_key') }}
                                             <div class="input-group">
                                                 <input autocomplete="off" class="form-control" type="text" value="{{ user.user_api_key }}" id="userApiKey" disabled>
-                                                <div class="input-group-append">
-                                                    <button class="btn btn-sm btn-dark" type="button" onclick="renew_api_for_user({{ user.user_id }})">Renew</button>
-                                                </div>
+                                                <button class="btn btn-sm btn-dark" type="button" onclick="renew_api_for_user({{ user.user_id }})">Renew</button>
                                             </div>
                                         </div>
                                     {% endif %}
@@ -142,18 +138,18 @@
                                     onclick="activate_user('{{ user.user_id }}');">Activate</button>
                                     {% endif %}{{ help_tip('user.active') }}
 
-                                    <button type="button" class="btn btn-outline-success ml-1 mt-5 float-right"
+                                    <button type="button" class="btn btn-outline-success ms-1 mt-5 float-end"
                                     id="submit_new_user">Update</button>
 
-                                    {# iris-ng (i) icons beside floated buttons: a float-right
+                                    {# iris-ng (i) icons beside floated buttons: a float-end
                                        placed BEFORE its button in the markup renders to the
                                        button's right, i.e. right after its label. #}
-                                    <span class="float-right mt-5 pt-2">{{ help_tip('user.refresh_access', cls='mr-2') }}</span>
-                                    <button type="button" class="btn btn-dark mt-5 float-right"
+                                    <span class="float-end mt-5 pt-2">{{ help_tip('user.refresh_access', cls='me-2') }}</span>
+                                    <button type="button" class="btn btn-dark mt-5 float-end"
                                     onclick="refresh_user_ac('{{ user.user_id }}');" id="users_refresh_ac_btn">Refresh access</button>
 
                                     {% if server_settings.enforce_mfa %}
-                                    <span class="float-right mt-5 pt-2">{{ help_tip('user.reset_mfa', cls='mr-2') }}</span>
+                                    <span class="float-end mt-5 pt-2">{{ help_tip('user.reset_mfa', cls='me-2') }}</span>
                                         {# iris-ng: disabled rather than hidden for exempt
                                            accounts (the built-in administrator and service
                                            accounts) -- they are never prompted for a second
@@ -161,20 +157,20 @@
                                            rides in the tooltip; an absent button would just
                                            read as broken. #}
                                         {% if mfa_exempt %}
-                                    <span class="d-inline-block float-right"
+                                    <span class="d-inline-block float-end"
                                           title="{% if user.user_is_service_account %}Service accounts authenticate by API key and cannot log in interactively, so MFA never applies.{% else %}The built-in administrator is exempt from MFA and is never prompted for a second factor.{% endif %}">
-                                        <button type="button" class="btn btn-dark mt-5 mr-2" disabled
+                                        <button type="button" class="btn btn-dark mt-5 me-2" disabled
                                         id="users_reset_mfa_btn">Reset MFA</button>
                                     </span>
                                         {% else %}
-                                    <button type="button" class="btn btn-dark mt-5 mr-2 float-right"
+                                    <button type="button" class="btn btn-dark mt-5 me-2 float-end"
                                     onclick="reset_user_mfa('{{ user.user_id }}');" id="users_reset_mfa_btn">Reset MFA</button>
                                         {% endif %}
                                     {% endif %}
 
                                 {% else %}
 
-                                    <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                                    <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                                     id="submit_new_user">Save</button>
 
                                 {% endif %}
@@ -183,7 +179,7 @@
                     </div>
                     <div class="tab-pane" id="user_permissions_tab">
                         <div class="container col-md-12">
-                            <p class="mb-4"><i class="fa-solid fa-circle-info mr-2"></i>Permissions are inherited from the groups the user belongs to. The table shows the effective permissions the user has on the platform.</p>
+                            <p class="mb-4"><i class="fa-solid fa-circle-info me-2"></i>Permissions are inherited from the groups the user belongs to. The table shows the effective permissions the user has on the platform.</p>
                             <table class="table table-striped" id="user_permissions_table">
                                 <thead>
                                     <tr>
@@ -197,7 +193,7 @@
                                     <tr>
                                         <td>{{ user.user_permissions[perm].name }}</td>
                                         <td>0x{{ perm | int(perm,16) }}</td>
-                                        <td>{% for group in user.user_permissions[perm].inherited_from %}<span class="badge ml-2 badge-light">{{ group }}</span>{% endfor %}</td>
+                                        <td>{% for group in user.user_permissions[perm].inherited_from %}<span class="badge ms-2 text-bg-light">{{ group }}</span>{% endfor %}</td>
                                     </tr>
                                 {% endfor %}
                                 </tbody>
@@ -207,8 +203,8 @@
                     <div class="tab-pane" id="user_groups_tab">
                         <div class="row">
                             <div class="container col-md-12">
-                                <span class="ml-2 mt-3">Groups the user is member of.</span>{{ help_tip('group.group') }}
-                                <button class="btn btn-dark btn-sm pull-right mr-2" onclick="manage_user_groups({{ user.user_id }});">
+                                <span class="ms-2 mt-3">Groups the user is member of.</span>{{ help_tip('group.group') }}
+                                <button class="btn btn-dark btn-sm pull-right me-2" onclick="manage_user_groups({{ user.user_id }});">
                                     <span class="menu-title">Manage</span>
                                 </button>
                             </div>
@@ -239,8 +235,8 @@
                     <div class="tab-pane" id="user_clients_tab">
                         <div class="row">
                             <div class="container col-md-12">
-                                <span class="ml-2 mt-3">Customers the user belongs to.</span>{{ help_tip('user.customers') }}
-                                <button class="btn btn-dark btn-sm pull-right mr-2" onclick="manage_user_clients({{ user.user_id }});">
+                                <span class="ms-2 mt-3">Customers the user belongs to.</span>{{ help_tip('user.customers') }}
+                                <button class="btn btn-dark btn-sm pull-right me-2" onclick="manage_user_clients({{ user.user_id }});">
                                     <span class="menu-title">Manage</span>
                                 </button>
                             </div>
@@ -276,7 +272,7 @@
                                     <button class="btn btn-dark btn-sm pull-right" onclick="refresh_user_cac({{ user.user_id }});">
                                         <span class="menu-title">Refresh</span>
                                     </button>
-                                    <button class="btn btn-dark btn-sm pull-right mr-2" onclick="manage_user_cac({{ user.user_id  }});">
+                                    <button class="btn btn-dark btn-sm pull-right me-2" onclick="manage_user_cac({{ user.user_id  }});">
                                         <span class="menu-title" id="manage_user_cac_button">Set case access</span>
                                     </button>
                                 </div>
@@ -306,23 +302,19 @@
                        Time tab; unpriced users count as 0 there but are flagged. #}
                     <div class="tab-pane" id="user_billing_tab">
                         <div class="container col-md-12">
-                            <p class="mb-4"><i class="fa-solid fa-circle-info mr-2"></i>Set this analyst's hourly billing rate. It is multiplied by the time they log against a case to produce the case's estimated cost (shown on a case's <b>Time</b> tab). Leave blank to mark the analyst as unpriced.</p>
+                            <p class="mb-4"><i class="fa-solid fa-circle-info me-2"></i>Set this analyst's hourly billing rate. It is multiplied by the time they log against a case to produce the case's estimated cost (shown on a case's <b>Time</b> tab). Leave blank to mark the analyst as unpriced.</p>
                             <div class="form-group" style="max-width: 360px;">
                                 <label for="user_hourly_rate" class="placeholder">Hourly rate ($/hr)</label>{{ help_tip('user.hourly_rate') }}
                                 <div class="input-group">
-                                    <div class="input-group-prepend">
-                                        <span class="input-group-text">$</span>
-                                    </div>
+                                    <span class="input-group-text">$</span>
                                     <input autocomplete="off" class="form-control" type="number" min="0" step="0.01"
                                            id="user_hourly_rate" placeholder="e.g. 150.00"
                                            value="{% if user and user.user_hourly_rate is not none %}{{ '%.2f'|format(user.user_hourly_rate) }}{% endif %}">
-                                    <div class="input-group-append">
-                                        <span class="input-group-text">/hr</span>
-                                    </div>
+                                    <span class="input-group-text">/hr</span>
                                 </div>
                             </div>
                             <button type="button" class="btn btn-outline-success mt-3" onclick="save_user_hourly_rate('{{ user.user_id }}');">Save rate</button>
-                            <span id="user_hourly_rate_status" class="ml-3"></span>
+                            <span id="user_hourly_rate_status" class="ms-3"></span>
                         </div>
                     </div>
                     {# iris-ng: cyber-security skills the analyst holds. Enable/disable
@@ -331,8 +323,8 @@
                     <div class="tab-pane" id="user_skills_tab">
                         <div class="container col-md-12">
                             <div class="d-flex align-items-center mb-3">
-                                <p class="mb-0"><i class="fa-solid fa-circle-info mr-2"></i>Enable the cyber-security skills this analyst holds. Used to build teams and match the right people to cases.{{ help_tip('skill.skills') }}</p>
-                                <button type="button" class="btn btn-outline-success btn-sm ml-auto" onclick="save_user_skills('{{ user.user_id }}');">Save skills</button>
+                                <p class="mb-0"><i class="fa-solid fa-circle-info me-2"></i>Enable the cyber-security skills this analyst holds. Used to build teams and match the right people to cases.{{ help_tip('skill.skills') }}</p>
+                                <button type="button" class="btn btn-outline-success btn-sm ms-auto" onclick="save_user_skills('{{ user.user_id }}');">Save skills</button>
                             </div>
                             <span id="user_skills_status" class="d-block mb-2"></span>
                             {% if skills_catalog %}
@@ -425,7 +417,7 @@
                     "title": "Group name",
                     "render": function ( data, type, row, meta ) {
                         if (type === 'display' ) {
-                            return `<i class="fa-solid fa-trash-can mr-2 text-danger" style="cursor:pointer;" title="Remove from group" href="javascript:void(0)" onclick="remove_member_from_group_wrap('${row[1]}','{{ user.user_id }}')"></i>${sanitizeHTML(data)}`;
+                            return `<i class="fa-solid fa-trash-can me-2 text-danger" style="cursor:pointer;" title="Remove from group" href="javascript:void(0)" onclick="remove_member_from_group_wrap('${row[1]}','{{ user.user_id }}')"></i>${sanitizeHTML(data)}`;
                         }
                         return data;
                     }},
@@ -441,7 +433,7 @@
                   {
                     "data": "case_id",
                     "render": function ( data, type, row ) {
-                        return `<i class="fa-solid fa-trash-can mr-2 text-danger" style="cursor:pointer;" title="Remove access to case" href="javascript:void(0)" onclick="remove_case_access_from_user('{{ user.user_id }}',${data})"></i>${data}`;
+                        return `<i class="fa-solid fa-trash-can me-2 text-danger" style="cursor:pointer;" title="Remove access to case" href="javascript:void(0)" onclick="remove_case_access_from_user('{{ user.user_id }}',${data})"></i>${data}`;
                     },
                     "className": "dt-center"
                 },
@@ -457,7 +449,7 @@
                     "render": function ( data, type, row ) {
                         ret_data = "";
                         for (acc in data) {
-                            ret_data += `<span class="badge ml-2 badge-light">${data[acc].name}</span>`
+                            ret_data += `<span class="badge ms-2 text-bg-light">${data[acc].name}</span>`
                         }
                         return ret_data;
                     },

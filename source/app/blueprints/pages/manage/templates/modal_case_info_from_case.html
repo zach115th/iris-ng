@@ -3,9 +3,9 @@
     <div class="col md-12">
         <div class="row">
             <div class="col align-self-center">
-                <h4 class="modal-title mr-4">{{ data.name|unquote }}
+                <h4 class="modal-title me-4">{{ data.name|unquote }}
                     {% if data.modification_history %}
-                        <i class="fa-solid fa-clock-rotate-left ml-3 mt-2" data-bs-toggle="popover" data-bs-html="true" id="pop_history" style="cursor: pointer;"
+                        <i class="fa-solid fa-clock-rotate-left ms-3 mt-2" data-bs-toggle="popover" data-bs-html="true" id="pop_history" style="cursor: pointer;"
                                 title="Modifications history"
                                 data-bs-content="<small>{% for mod in data.modification_history %}<code>{{ mod|format_datetime('%Y-%m-%d %H:%M') }}</code> -  {{ data.modification_history[mod].action }} by {{ data.modification_history[mod].user }}<br/>{% endfor %}</small>">
                         </i>
@@ -14,7 +14,7 @@
             </div>
 
             <div class="row text-center">
-                    <ul class="nav nav-pills nav-default mr-4" id="pills-tab-custom-attr" role="tablist">
+                    <ul class="nav nav-pills nav-default me-4" id="pills-tab-custom-attr" role="tablist">
                     <li class="nav-item">
                         <a class="nav-link active show" id="pills-home-tab-nobd" data-bs-toggle="pill" href="#details" role="tab" aria-controls="pills-home-nobd" aria-selected="false">Info</a>
                     </li>
@@ -35,8 +35,8 @@
                 </ul>
             </div>
             <div class="col ">
-                <div class="row float-right">
-                    <button type="button" class="float-right btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
+                <div class="row float-end">
+                    <button type="button" class="float-end btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
                         aria-hidden="true"><i class="fa fa-times"></i></span></button>
                 </div>
             </div>
@@ -49,7 +49,7 @@
           <div class="tab-content">
               <div class="tab-pane active" id="details">
                 <div id="case_gen_info_content">
-                    <h4>General info <button class="ml-2 btn btn-sm float-right" onclick="edit_case_info();">Edit</button></h4>
+                    <h4>General info <button class="ms-2 btn btn-sm float-end" onclick="edit_case_info();">Edit</button></h4>
                     <div class="row">
                         <div class="col-6 col-xs-12 col-md-6">
                             <div class="form-group">
@@ -67,7 +67,7 @@
                             <div class="form-group mt--3">
                                 <label>Case tags :</label>
                                 <span type="text" class="text-faded">{% if data.tags %} {% for tag in data.tags %}
-                                    <span class="badge badge-pill badge-light ml-1"><i class="fa fa-tag mr-1"></i>{{ tag.tag_title }}</span> {% endfor %}{% endif %}</span>
+                                    <span class="badge rounded-pill text-bg-light ms-1"><i class="fa fa-tag me-1"></i>{{ tag.tag_title }}</span> {% endfor %}{% endif %}</span>
                             </div>
                             <div class="form-group mt--3">
                                 <label>SOC ID :</label>{{ help_tip('case.soc_id') }}
@@ -115,14 +115,14 @@
                             <div class="form-group mt--3">
                                 <label>Total time :</label>{{ help_tip('time.tracking') }}
                                 <span type="text" class="">{{ time_summary.total_fmt if time_summary else '0:00' }}
-                                    <small class="text-muted ml-1">({{ time_summary.total_minutes if time_summary else 0 }} min)</small>
+                                    <small class="text-muted ms-1">({{ time_summary.total_minutes if time_summary else 0 }} min)</small>
                                 </span>
                             </div>
                             {# iris-next: estimated case cost from logged time × per-analyst rate (see Time tab) #}
                             <div class="form-group mt--3">
                                 <label>Estimated cost :</label>{{ help_tip('time.estimated_cost') }}
                                 <span type="text" class="">${{ time_summary.total_cost_fmt if time_summary else '0.00' }}
-                                    {% if time_summary and time_summary.has_unpriced_time %}<small class="text-warning ml-1" title="Some analysts have no hourly rate set; their time counts as $0."><i class="fa-solid fa-triangle-exclamation"></i> partial</small>{% endif %}
+                                    {% if time_summary and time_summary.has_unpriced_time %}<small class="text-warning ms-1" title="Some analysts have no hourly rate set; their time counts as $0."><i class="fa-solid fa-triangle-exclamation"></i> partial</small>{% endif %}
                                 </span>
                             </div>
                             {# iris-next: case team — analyst chips, populated by JS on load #}
@@ -169,17 +169,13 @@
                                 <div class="row">
                                     <div class="col-xs-12 col-6">
                                         <div class="input-group mb-4">
-                                            <div class="input-group-prepend">
-                                                <span class="input-group-text">Case name  <i class="ml-2">{{"#{} - ".format(data.case_id)}}</i></span>
-                                            </div>
+                                            <span class="input-group-text">Case name  <i class="ms-2">{{"#{} - ".format(data.case_id)}}</i></span>
                                              <input type="text" class="form-control" name="case_name" value="{{ data.name.replace('#{} - '.format(data.case_id), '')}}">
                                         </div>
                                     </div>
                                     <div class="col-xs-12 col-6">
                                         <div class="input-group mb-4">
-                                            <div class="input-group-prepend">
-                                                <span class="input-group-text">SOC ticket ID {{ help_tip('case.soc_id') }}</span>
-                                            </div>
+                                            <span class="input-group-text">SOC ticket ID {{ help_tip('case.soc_id') }}</span>
                                             <input type="text" class="form-control" name="case_soc_id" value="{{ data.soc_id }}">
                                         </div>
                                     </div>
@@ -187,9 +183,7 @@
                                 <div class="row">
                                     <div class="col-xs-12 col-6">
                                         <div class="input-group mb-4">
-                                            <div class="input-group-prepend fix-label-item">
-                                                <span class="input-group-text">Classification {{ help_tip('common.case_classification', target='#case_quick_classification') }}</span>
-                                            </div>
+                                            <span class="input-group-text fix-label-item">Classification {{ help_tip('common.case_classification', target='#case_quick_classification') }}</span>
                                             <select class="selectpicker form-control"
                                                   id="case_quick_classification" name="classification_id">
                                                 {% for clc in case_classifications %}
@@ -200,9 +194,7 @@
                                     </div>
                                     <div class="col-xs-12 col-6">
                                         <div class="input-group mb-4">
-                                            <div class="input-group-prepend fix-label-item">
-                                                <span class="input-group-text">Owner {{ help_tip('case.owner') }}</span>
-                                            </div>
+                                            <span class="input-group-text fix-label-item">Owner {{ help_tip('case.owner') }}</span>
                                             <select class="selectpicker form-control"
                                                   id="case_quick_owner" name="owner_id">
                                            </select>
@@ -212,9 +204,7 @@
                                  <div class="row">
                                      <div class="col-xs-12 col-6">
                                         <div class="input-group mb-4">
-                                            <div class="input-group-prepend fix-label-item">
-                                                <span class="input-group-text">State {{ help_tip('common.case_state', target='#case_state') }}</span>
-                                            </div>
+                                            <span class="input-group-text fix-label-item">State {{ help_tip('common.case_state', target='#case_state') }}</span>
                                             {# iris-ng (#84): data-state-name lets the client recognise the
                                                Closed state without hardcoding an id (state ids vary per
                                                deployment). data-initial-state-id mirrors the server's
@@ -232,9 +222,7 @@
                                     </div>
                                     <div class="col-xs-12 col-6">
                                         <div class="input-group mb-4">
-                                            <div class="input-group-prepend fix-label-item">
-                                                <span class="input-group-text">Outcome {{ help_tip('case.outcome') }}</span>
-                                            </div>
+                                            <span class="input-group-text fix-label-item">Outcome {{ help_tip('case.outcome') }}</span>
                                             <select class="form-control selectpicker"
                                                   id="case_quick_status" name="status_id">
                                                 {{ data }}
@@ -251,9 +239,7 @@
                                  <div class="row">
                                     <div class="col-xs-12 col-6">
                                         <div class="input-group mb-2">
-                                            <div class="input-group-prepend fix-label-item">
-                                                <span class="input-group-text">Customer {{ help_tip('common.customer') }}</span>
-                                            </div>
+                                            <span class="input-group-text fix-label-item">Customer {{ help_tip('common.customer') }}</span>
                                             <select class="selectpicker form-control"
                                                   id="case_quick_customer" name="case_customer">
                                                 {% for cst in customers %}
@@ -264,9 +250,7 @@
                                     </div>
                                     <div class="col-xs-12 col-6">
                                         <div class="input-group mb-4">
-                                            <div class="input-group-prepend fix-label-item">
-                                                <span class="input-group-text">Reviewer {{ help_tip('review.reviewer') }}</span>
-                                            </div>
+                                            <span class="input-group-text fix-label-item">Reviewer {{ help_tip('review.reviewer') }}</span>
                                             <select class="selectpicker form-control"
                                                   id="case_quick_reviewer" name="reviewer_id">
                                            </select>
@@ -276,9 +260,7 @@
                                 <div class="row">
                                     <div class="col-xs-12 col-6">
                                         <div class="input-group mb-2">
-                                            <div class="input-group-prepend fix-label-item">
-                                                <span class="input-group-text">Severity {{ help_tip('common.severity', target='#case_quick_severity') }}</span>
-                                            </div>
+                                            <span class="input-group-text fix-label-item">Severity {{ help_tip('common.severity', target='#case_quick_severity') }}</span>
                                             <select class="selectpicker form-control"
                                                   id="case_quick_severity" name="severity_id">
                                                 {% for cst in severities %}
@@ -300,13 +282,13 @@
                                     <div class="d-flex align-items-center mb-2" style="gap:8px;">
                                         <i class="fa-solid fa-users-gear" style="color:#a78bfa;"></i>
                                         <label for="iris-team-analysts" class="mb-0">Team</label>
-                                        {{ help_tip('case.team', cls='ml-0') }}
-                                        <button type="button" class="btn btn-xs ml-1"
+                                        {{ help_tip('case.team', cls='ms-0') }}
+                                        <button type="button" class="btn btn-xs ms-1"
                                                 id="iris-team-suggest-btn"
                                                 onclick="irisTeamSuggest({{ data.case_id }});"
                                                 title="Suggest analysts based on case classification and tags"
                                                 style="background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.4);color:#d4c4ff;font-size:11px;padding:2px 8px;border-radius:10px;">
-                                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Suggest
+                                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Suggest
                                         </button>
                                     </div>
                                     <select class="selectpicker form-control form-control-sm mt-1"
@@ -323,7 +305,7 @@
                                 <div class="form-group px-0">
                                     <div class="d-flex align-items-center mb-2" style="gap: 8px; flex-wrap: wrap;">
                                         <label for="case_tags" class="mb-0">Case tags</label>
-                                        {{ help_tip('common.tags', cls='ml-0') }}
+                                        {{ help_tip('common.tags', cls='ms-0') }}
                                         {# iris-next: AI tag suggester pill — inline beside the label (outside it:
                                            a button inside a <label> is invalid HTML). #}
                                         {% set tagsuggest_object_type = "case" %}
@@ -348,26 +330,20 @@
                                             <div class="col-6">
                                                     <h6># {{loop.index}}</h6>
                                                     <div class="input-group mb-3">
-                                                        <div class="input-group-prepend">
-                                                            <span class="input-group-text" id="ingrole_{{loop.index}}">Role</span>
-                                                        </div>
+                                                        <span class="input-group-text" id="ingrole_{{loop.index}}">Role</span>
                                                         <input type="text" aria-describedby="ingrole_{{loop.index}}" list="roles-list"  class="form-control" name="protagonist_role_{{loop.index}}" value="{{ iprota.role }}" placeholder="Role">
                                                     </div>
 
                                                     <div class="input-group mb-3">
-                                                        <div class="input-group-prepend">
-                                                            <span class="input-group-text" id="ingname_{{loop.index}}">Name</span>
-                                                        </div>
+                                                        <span class="input-group-text" id="ingname_{{loop.index}}">Name</span>
                                                         <input type="text" aria-describedby="ingname_{{loop.index}}" class="form-control" name="protagonist_name_{{loop.index}}" placeholder="Name" list="username-list" value="{{ iprota.name }}">
                                                     </div>
 
                                                     <div class="input-group mb-3">
-                                                        <div class="input-group-prepend">
-                                                            <span class="input-group-text" id="ingp_{{loop.index}}">Contact</span>
-                                                        </div>
+                                                        <span class="input-group-text" id="ingp_{{loop.index}}">Contact</span>
                                                         <input type="text" aria-describedby="ingp_{{loop.index}}" class="form-control" name="protagonist_contact_{{loop.index}}" value="{{ iprota.contact }}" placeholder="Contact" list="emails-list">
                                                     </div>
-                                                    <button type="button" class="btn btn-sm  btn-outline-dark mr-2 mt-1" onclick="remove_protagonist('{{loop.index}}');">
+                                                    <button type="button" class="btn btn-sm  btn-outline-dark me-2 mt-1" onclick="remove_protagonist('{{loop.index}}');">
                                                         Remove
                                                     </button>
                                                     <hr/>
@@ -377,7 +353,7 @@
                                     {% endif %}
                                     <div id="protagonist_list_edit">
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-outline-dark mt-2 mr-2" id="add_protagonist_btn"  onclick="add_protagonist();">Add protagonist</button>{{ help_tip('case.protagonists', cls='ml-0') }}
+                                    <button type="button" class="btn btn-sm btn-outline-dark mt-2 me-2" id="add_protagonist_btn"  onclick="add_protagonist();">Add protagonist</button>{{ help_tip('case.protagonists', cls='ms-0') }}
                                 </div>
                             </div>
                         </form>
@@ -390,8 +366,8 @@
                             <div class="card-title">Case access {{ help_tip('common.case_access') }}</div>
                         </div>
                         <div class="col">
-                            <button class="btn btn-dark btn-sm ml-3 float-right" onclick="access_case_info_reload('{{ data.case_id }}');">Refresh</button>
-                            <button class="btn btn-dark btn-sm ml-2 float-right" onclick="view_case_access_via_group('{{ data.case_id }}');">Set access via group</button>
+                            <button class="btn btn-dark btn-sm ms-3 float-end" onclick="access_case_info_reload('{{ data.case_id }}');">Refresh</button>
+                            <button class="btn btn-dark btn-sm ms-2 float-end" onclick="view_case_access_via_group('{{ data.case_id }}');">Set access via group</button>
                         </div>
                     </div>
                       <div class="row mt-4">
@@ -425,14 +401,14 @@
                           <p class="text-muted small mb-0">Logged in 15-minute increments via the clock icon in the case header.</p>
                       </div>
                       <div class="col-auto">
-                          <span class="badge badge-primary" style="font-size: 14px;">Total: {{ time_summary.total_fmt if time_summary else '0:00' }}</span>
-                          <span class="badge badge-success ml-1" style="font-size: 14px;" title="Estimated cost = logged hours × each analyst's hourly rate">Est. cost: ${{ time_summary.total_cost_fmt if time_summary else '0.00' }}</span>{{ help_tip('time.estimated_cost') }}
+                          <span class="badge text-bg-primary" style="font-size: 14px;">Total: {{ time_summary.total_fmt if time_summary else '0:00' }}</span>
+                          <span class="badge text-bg-success ms-1" style="font-size: 14px;" title="Estimated cost = logged hours × each analyst's hourly rate">Est. cost: ${{ time_summary.total_cost_fmt if time_summary else '0.00' }}</span>{{ help_tip('time.estimated_cost') }}
                       </div>
                   </div>
                   {% if time_summary and time_summary.has_unpriced_time %}
                   <div class="row mt-2">
                       <div class="col">
-                          <span class="text-warning small"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Some logged time is from analysts with no hourly rate set — that time is counted as $0. Set rates on the user's <b>Billing</b> tab for a complete estimate.</span>
+                          <span class="text-warning small"><i class="fa-solid fa-triangle-exclamation me-1"></i>Some logged time is from analysts with no hourly rate set — that time is counted as $0. Set rates on the user's <b>Billing</b> tab for a complete estimate.</span>
                       </div>
                   </div>
                   {% endif %}
@@ -440,15 +416,15 @@
                       <div class="col-md-6">
                           <p class="card-category">By user</p>
                           <table class="table table-sm table-striped">
-                              <thead><tr><th>Analyst</th><th class="text-right">Time</th><th class="text-right">Rate</th><th class="text-right">Cost</th></tr></thead>
+                              <thead><tr><th>Analyst</th><th class="text-end">Time</th><th class="text-end">Rate</th><th class="text-end">Cost</th></tr></thead>
                               <tbody>
                               {% if time_summary and time_summary.by_user %}
                                   {% for u in time_summary.by_user %}
                                       <tr>
                                           <td>{{ u.label }}</td>
-                                          <td class="text-right">{{ u.fmt }}</td>
-                                          <td class="text-right">{% if u.unpriced %}<span class="text-muted" title="No hourly rate set">—</span>{% else %}${{ '%.2f'|format(u.hourly_rate) }}{% endif %}</td>
-                                          <td class="text-right">{% if u.unpriced %}<span class="text-muted">$0.00</span>{% else %}${{ '%.2f'|format(u.cost) }}{% endif %}</td>
+                                          <td class="text-end">{{ u.fmt }}</td>
+                                          <td class="text-end">{% if u.unpriced %}<span class="text-muted" title="No hourly rate set">—</span>{% else %}${{ '%.2f'|format(u.hourly_rate) }}{% endif %}</td>
+                                          <td class="text-end">{% if u.unpriced %}<span class="text-muted">$0.00</span>{% else %}${{ '%.2f'|format(u.cost) }}{% endif %}</td>
                                       </tr>
                                   {% endfor %}
                               {% else %}
@@ -460,11 +436,11 @@
                       <div class="col-md-6">
                           <p class="card-category">By task</p>
                           <table class="table table-sm table-striped">
-                              <thead><tr><th>Task</th><th class="text-right">Time</th></tr></thead>
+                              <thead><tr><th>Task</th><th class="text-end">Time</th></tr></thead>
                               <tbody>
                               {% if time_summary and time_summary.by_task %}
                                   {% for t in time_summary.by_task %}
-                                      <tr><td>{{ t.label }}</td><td class="text-right">{{ t.fmt }}</td></tr>
+                                      <tr><td>{{ t.label }}</td><td class="text-end">{{ t.fmt }}</td></tr>
                                   {% endfor %}
                               {% else %}
                                   <tr><td colspan="2" class="text-muted small">No time logged on this case yet.</td></tr>
@@ -484,26 +460,20 @@
         <div class="col-6">
                 <h5>Protagonist</h5>
                 <div class="input-group mb-3">
-                    <div class="input-group-prepend">
-                        <span class="input-group-text" id="ingrole___PROTAGONIST_ID__">Role</span>
-                    </div>
+                    <span class="input-group-text" id="ingrole___PROTAGONIST_ID__">Role</span>
                     <input type="text" aria-describedby="ingrole___PROTAGONIST_ID__" list="roles-list"  class="form-control" name="protagonist_role___PROTAGONIST_ID__" value="" placeholder="Role">
                 </div>
 
                 <div class="input-group mb-3">
-                    <div class="input-group-prepend">
-                        <span class="input-group-text" id="ingname___PROTAGONIST_ID__">Name</span>
-                    </div>
+                    <span class="input-group-text" id="ingname___PROTAGONIST_ID__">Name</span>
                     <input type="text" aria-describedby="ingname___PROTAGONIST_ID__" class="form-control" name="protagonist_name___PROTAGONIST_ID__" placeholder="Name" list="username-list" value="">
                 </div>
 
                 <div class="input-group mb-3">
-                    <div class="input-group-prepend">
-                        <span class="input-group-text" id="ingp___PROTAGONIST_ID__">Contact</span>
-                    </div>
+                    <span class="input-group-text" id="ingp___PROTAGONIST_ID__">Contact</span>
                     <input type="text" aria-describedby="ingp___PROTAGONIST_ID__" class="form-control" name="protagonist_contact___PROTAGONIST_ID__" value="" list="emails-list" placeholder="Contact">
                 </div>
-                <button type="button" class="btn btn-sm  btn-outline-dark mr-2 mt-1" onclick="remove_protagonist('__PROTAGONIST_ID__');">
+                <button type="button" class="btn btn-sm  btn-outline-dark me-2 mt-1" onclick="remove_protagonist('__PROTAGONIST_ID__');">
                     Remove
                 </button>
                 <hr/>
@@ -536,7 +506,7 @@
            naming the field to fill in. #}
         {# Button and (i) share one wrapper that carries the footer's left/right split,
            so the layout is the same with help icons switched off. #}
-        <span class="d-inline-flex align-items-center mr-auto">
+        <span class="d-inline-flex align-items-center me-auto">
         <button type="button" class="btn btn-outline-warning" onclick="close_case('{{ data.case_id }}');"
                 id="close_case_info"
                 data-has-reviewer="{{ 'true' if data.reviewer_id else 'false' }}"
@@ -551,16 +521,16 @@
         </span>
     {% endif %}
     {# iris-next: portable case export — encrypted .iris-case download #}
-    <span class="d-inline-flex align-items-center mr-2">
+    <span class="d-inline-flex align-items-center me-2">
     <button type="button" class="btn btn-outline-primary"
             onclick="irisExportOpenModal({{ data.case_id }});"
             id="export_case_info" title="Download this case as an encrypted .iris-case file">
-        <i class="fa-solid fa-file-export mr-1"></i> Export
+        <i class="fa-solid fa-file-export me-1"></i> Export
     </button>
     {{ help_tip('case.export') }}
     </span>
-    <button type="button" class="btn btn-outline-dark mr-2" style="display:none;" id="cancel_case_info"  onclick="cancel_case_edit();">Cancel</button>
-    <button type="button" class="btn btn-outline-success mr-2" style="display:none;" id="save_case_info" onclick="save_case_edit({{ data.case_id }});">Save</button>
+    <button type="button" class="btn btn-outline-dark me-2" style="display:none;" id="cancel_case_info"  onclick="cancel_case_edit();">Cancel</button>
+    <button type="button" class="btn btn-outline-success me-2" style="display:none;" id="save_case_info" onclick="save_case_edit({{ data.case_id }});">Save</button>
 </div>
 
 <script>
@@ -678,7 +648,7 @@
                           borderRadius: '12px', padding: '2px 9px', marginRight: '4px', fontSize: '12px',
                           display: 'inline-block', marginBottom: '3px'});
                 if (a.role === 'lead') {
-                    chip.prepend($('<i>').addClass('fa-solid fa-star mr-1').css('font-size', '10px'));
+                    chip.prepend($('<i>').addClass('fa-solid fa-star me-1').css('font-size', '10px'));
                 }
                 $chips.append(chip);
             });
@@ -746,11 +716,11 @@
                             suggs.forEach(function (s) {
                                 var pct = Math.round((s.coverage_fraction || 0) * 100);
                                 var chip = $('<button type="button">')
-                                    .addClass('btn btn-xs btn-outline-secondary mr-1 mb-1')
+                                    .addClass('btn btn-xs btn-outline-secondary me-1 mb-1')
                                     .css({borderColor: '#a78bfa', color: '#d4c4ff', fontSize: '12px'})
                                     .html('<i class="fa-solid fa-' +
                                           (s.role_suggestion === 'lead' ? 'star' : 'user') +
-                                          ' mr-1"></i>' + $('<span>').text(s.user_name).html() +
+                                          ' me-1"></i>' + $('<span>').text(s.user_name).html() +
                                           ' <small class="text-muted">(' + pct + '%)</small>')
                                     .on('click', function () {
                                         var $sel = $('#iris-team-analysts');
@@ -879,7 +849,7 @@
     <div class="modal-dialog modal-sm" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fa-solid fa-lock mr-1"></i> Encrypt export</h5>
+                <h5 class="modal-title"><i class="fa-solid fa-lock me-1"></i> Encrypt export</h5>
                 <button type="button" class="close" data-bs-dismiss="modal"><span>&times;</span></button>
             </div>
             <div class="modal-body">
@@ -887,12 +857,12 @@
                     Choose a password to protect this export. You will need it when importing.
                 </p>
                 <div class="form-group">
-                    <label class="small font-weight-bold" for="iris-export-pw">Password</label>
+                    <label class="small fw-bold" for="iris-export-pw">Password</label>
                     <input type="password" class="form-control form-control-sm" id="iris-export-pw"
                            placeholder="Export password" autocomplete="new-password">
                 </div>
                 <div class="form-group mb-1">
-                    <label class="small font-weight-bold" for="iris-export-pw-confirm">Confirm password</label>
+                    <label class="small fw-bold" for="iris-export-pw-confirm">Confirm password</label>
                     <input type="password" class="form-control form-control-sm" id="iris-export-pw-confirm"
                            placeholder="Confirm password" autocomplete="new-password">
                 </div>
@@ -901,7 +871,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary btn-sm" id="iris-export-case-submit">
-                    <i class="fa-solid fa-file-export mr-1"></i> Export
+                    <i class="fa-solid fa-file-export me-1"></i> Export
                 </button>
             </div>
         </div>

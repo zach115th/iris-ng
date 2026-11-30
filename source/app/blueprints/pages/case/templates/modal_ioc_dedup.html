@@ -51,7 +51,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="iris-idd-title" style="color:#e2d9f3; font-size:14px; font-weight:600;">
-          <i class="fas fa-clone mr-2" style="color:#8b5cf6;"></i>Find Duplicates &mdash; Indicators{{ help_tip('ioc.dedup') }}
+          <i class="fas fa-clone me-2" style="color:#8b5cf6;"></i>Find Duplicates &mdash; Indicators{{ help_tip('ioc.dedup') }}
           <span class="iris-idd-badge iris-idd-badge-violet" id="iris-idd-count"></span>
         </h5>
         <button type="button" class="close" data-bs-dismiss="modal" style="color:#94a3b8; opacity:1;">&times;</button>
@@ -59,7 +59,7 @@
       <div class="modal-body" id="iris-idd-body">
 
         <div id="iris-idd-scanning" style="text-align:center; padding:40px; color:#94a3b8; font-size:13px;">
-          <i class="fas fa-circle-notch fa-spin mr-2"></i>Scanning indicators…
+          <i class="fas fa-circle-notch fa-spin me-2"></i>Scanning indicators…
         </div>
         <div id="iris-idd-error" style="display:none; color:#f87171; font-size:13px; padding:20px; text-align:center;"></div>
 
@@ -73,11 +73,11 @@
                 <span style="font-size:11px; color:#64748b; margin-left:10px;">Same type, same value after trimming, refanging and case-folding — the first entry is kept, its duplicates' links move onto it</span>
               </div>
               <button id="iris-idd-auto-btn" class="iris-idd-btn iris-idd-btn-primary" onclick="irisIocDedupAutoExact()" style="display:none;">
-                <i class="fas fa-magic mr-1"></i>Auto-resolve all
+                <i class="fas fa-magic me-1"></i>Auto-resolve all
               </button>
             </div>
             <div id="iris-idd-exact-list"></div>
-            <div id="iris-idd-exact-empty" style="display:none; color:#4ade80; font-size:12px;"><i class="fas fa-check-circle mr-1"></i>No exact duplicates found.</div>
+            <div id="iris-idd-exact-empty" style="display:none; color:#4ade80; font-size:12px;"><i class="fas fa-check-circle me-1"></i>No exact duplicates found.</div>
           </div>
 
           <hr style="border-color:rgba(139,92,246,0.15); margin:16px 0;">
@@ -89,7 +89,7 @@
               <span style="font-size:11px; color:#64748b; margin-left:10px;">URL host vs domain, host:port vs host, same value under two types, close spellings — review required</span>
             </div>
             <div id="iris-idd-near-list"></div>
-            <div id="iris-idd-near-empty" style="display:none; color:#4ade80; font-size:12px;"><i class="fas fa-check-circle mr-1"></i>No near duplicates found.</div>
+            <div id="iris-idd-near-empty" style="display:none; color:#4ade80; font-size:12px;"><i class="fas fa-check-circle me-1"></i>No near duplicates found.</div>
           </div>
 
           <hr style="border-color:rgba(139,92,246,0.15); margin:16px 0;">
@@ -102,7 +102,7 @@
                 <span style="font-size:11px; color:#64748b; margin-left:10px;" id="iris-idd-ai-hint">The configured model judges the whole list for indicators written two ways — advisory, nothing is applied</span>
               </div>
               <button id="iris-idd-ai-btn" class="iris-idd-btn iris-idd-btn-primary" onclick="irisIocDedupAiScan()">
-                <i class="fas fa-wand-magic-sparkles mr-1"></i>Run AI pass
+                <i class="fas fa-wand-magic-sparkles me-1"></i>Run AI pass
               </button>
             </div>
             <div id="iris-idd-ai-status" style="display:none; color:#94a3b8; font-size:12px; margin-bottom:8px;"></div>
@@ -189,8 +189,8 @@
       '<div class="iris-idd-val">' + esc(i.value) + '</div>' +
       '<div class="iris-idd-type">#' + i.id + ' · ' + esc(i.type) + (i.tlp ? ' · TLP:' + esc(i.tlp) : '') + '</div>' +
       (i.description ? '<div class="iris-idd-desc">' + esc(trunc(i.description, 200)) + '</div>' : '') +
-      (i.tags ? '<div class="iris-idd-meta"><i class="fas fa-tags mr-1"></i>' + esc(i.tags) + '</div>' : '') +
-      '<div class="iris-idd-meta"><i class="fas fa-link mr-1"></i>' + esc(linksText(i.links)) + '</div>' +
+      (i.tags ? '<div class="iris-idd-meta"><i class="fas fa-tags me-1"></i>' + esc(i.tags) + '</div>' : '') +
+      '<div class="iris-idd-meta"><i class="fas fa-link me-1"></i>' + esc(linksText(i.links)) + '</div>' +
       '</div>';
   }
 
@@ -203,9 +203,9 @@
     groups.forEach(function (g) {
       list.insertAdjacentHTML('beforeend',
         '<div class="iris-idd-group">' +
-        '<div class="iris-idd-keep"><i class="fas fa-check-circle mr-1" style="color:#4ade80;"></i>Keep #' + g.keep.id + ' ' + esc(g.keep.value) +
+        '<div class="iris-idd-keep"><i class="fas fa-check-circle me-1" style="color:#4ade80;"></i>Keep #' + g.keep.id + ' ' + esc(g.keep.value) +
         ' <span style="color:#64748b; font-weight:400; font-size:11px;">' + esc(g.keep.type) + ' · ' + esc(linksText(g.keep.links)) + '</span></div>' +
-        '<div class="iris-idd-del"><i class="fas fa-code-merge mr-1" style="color:#fcd34d;"></i>Fold in ' + g.duplicates.length + ' duplicate' + (g.duplicates.length > 1 ? 's' : '') + ': ' +
+        '<div class="iris-idd-del"><i class="fas fa-code-merge me-1" style="color:#fcd34d;"></i>Fold in ' + g.duplicates.length + ' duplicate' + (g.duplicates.length > 1 ? 's' : '') + ': ' +
         g.duplicates.map(function (d) { return '<span style="color:#f87171; margin-left:6px;">#' + d.id + ' ' + esc(d.value) + ' <span style="color:#64748b;">(' + esc(linksText(d.links)) + ')</span></span>'; }).join('') +
         '</div></div>');
     });
@@ -213,13 +213,13 @@
 
   window.irisIocDedupAutoExact = async function () {
     var btn = document.getElementById('iris-idd-auto-btn');
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i>Resolving…';
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin me-1"></i>Resolving…';
     try {
       var res = await post('auto-exact', {});
-      if (!res.ok) { alert('Error: ' + ((res.data && res.data.message) || 'Failed')); btn.disabled = false; btn.innerHTML = '<i class="fas fa-magic mr-1"></i>Auto-resolve all'; return; }
+      if (!res.ok) { alert('Error: ' + ((res.data && res.data.message) || 'Failed')); btn.disabled = false; btn.innerHTML = '<i class="fas fa-magic me-1"></i>Auto-resolve all'; return; }
       refreshPage();
       irisIocDedupScan();
-      btn.disabled = false; btn.innerHTML = '<i class="fas fa-magic mr-1"></i>Auto-resolve all';
+      btn.disabled = false; btn.innerHTML = '<i class="fas fa-magic me-1"></i>Auto-resolve all';
     } catch (e) { alert('Error: ' + e.toString()); btn.disabled = false; }
   };
 
@@ -246,10 +246,10 @@
         '<div class="iris-idd-pair-header"><span>Pair ' + (idx + 1) + '</span>' + head + '</div>' +
         '<div class="iris-idd-pair-cols">' + iocCol(p.ioc_a) + iocCol(p.ioc_b) + '</div>' +
         '<div class="iris-idd-actions">' +
-        '<button class="iris-idd-btn iris-idd-btn-keep" data-act="keep" data-keep="' + p.ioc_a.id + '" data-del="' + p.ioc_b.id + '" data-key="' + key + '"><i class="fas fa-arrow-left mr-1"></i>Keep left</button>' +
-        '<button class="iris-idd-btn iris-idd-btn-merge" data-act="merge" data-keep="' + p.ioc_a.id + '" data-del="' + p.ioc_b.id + '" data-key="' + key + '"><i class="fas fa-code-merge mr-1"></i>Merge into left</button>' +
-        '<button class="iris-idd-btn iris-idd-btn-merge" data-act="merge" data-keep="' + p.ioc_b.id + '" data-del="' + p.ioc_a.id + '" data-key="' + key + '">Merge into right<i class="fas fa-code-merge ml-1"></i></button>' +
-        '<button class="iris-idd-btn iris-idd-btn-keep" data-act="keep" data-keep="' + p.ioc_b.id + '" data-del="' + p.ioc_a.id + '" data-key="' + key + '">Keep right<i class="fas fa-arrow-right ml-1"></i></button>' +
+        '<button class="iris-idd-btn iris-idd-btn-keep" data-act="keep" data-keep="' + p.ioc_a.id + '" data-del="' + p.ioc_b.id + '" data-key="' + key + '"><i class="fas fa-arrow-left me-1"></i>Keep left</button>' +
+        '<button class="iris-idd-btn iris-idd-btn-merge" data-act="merge" data-keep="' + p.ioc_a.id + '" data-del="' + p.ioc_b.id + '" data-key="' + key + '"><i class="fas fa-code-merge me-1"></i>Merge into left</button>' +
+        '<button class="iris-idd-btn iris-idd-btn-merge" data-act="merge" data-keep="' + p.ioc_b.id + '" data-del="' + p.ioc_a.id + '" data-key="' + key + '">Merge into right<i class="fas fa-code-merge ms-1"></i></button>' +
+        '<button class="iris-idd-btn iris-idd-btn-keep" data-act="keep" data-keep="' + p.ioc_b.id + '" data-del="' + p.ioc_a.id + '" data-key="' + key + '">Keep right<i class="fas fa-arrow-right ms-1"></i></button>' +
         '<span style="flex:1;"></span>' +
         '<button class="iris-idd-btn iris-idd-btn-cancel" data-act="both" data-key="' + key + '">Keep both</button>' +
         '</div></div>');
@@ -265,7 +265,7 @@
     var key = b.getAttribute('data-key');
     var pairEl = document.getElementById('iris-idd-pair-' + key);
     if (act === 'both') {
-      if (pairEl) { pairEl.innerHTML = '<div style="padding:10px 14px; color:#94a3b8; font-size:12px;"><i class="fas fa-check mr-1"></i>Kept both.</div>'; pairEl.classList.add('iris-idd-resolved'); }
+      if (pairEl) { pairEl.innerHTML = '<div style="padding:10px 14px; color:#94a3b8; font-size:12px;"><i class="fas fa-check me-1"></i>Kept both.</div>'; pairEl.classList.add('iris-idd-resolved'); }
       return;
     }
     var keepId = parseInt(b.getAttribute('data-keep'), 10);
@@ -287,7 +287,7 @@
       var t = (res.data && res.data.transferred) || {};
       var moved = Object.keys(t).filter(function (k) { return t[k]; }).map(function (k) { return t[k] + ' ' + k; }).join(', ');
       if (pairEl) {
-        pairEl.innerHTML = '<div style="padding:10px 14px; color:#4ade80; font-size:12px;"><i class="fas fa-check-circle mr-1"></i>' +
+        pairEl.innerHTML = '<div style="padding:10px 14px; color:#4ade80; font-size:12px;"><i class="fas fa-check-circle me-1"></i>' +
           (action === 'merge' ? 'Merged into' : 'Kept') + ' #' + keepId + (moved ? ' — moved ' + esc(moved) : '') + '.</div>';
         pairEl.classList.add('iris-idd-resolved');
       }
@@ -313,7 +313,7 @@
     var btn = document.getElementById('iris-idd-ai-btn');
     var st = document.getElementById('iris-idd-ai-status');
     btn.disabled = true;
-    st.style.display = ''; st.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i>Queued…';
+    st.style.display = ''; st.innerHTML = '<i class="fas fa-circle-notch fa-spin me-1"></i>Queued…';
     document.getElementById('iris-idd-ai-list').innerHTML = '';
     hide('iris-idd-ai-badge');
     try {
@@ -334,8 +334,8 @@
       var r = await fetch('/api/v2/ai/jobs/' + IDD.aiTask + '?cid=' + IDD.caseId, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
       var j = await r.json();
       if (!r.ok) { throw new Error(j.message || ('HTTP ' + r.status)); }
-      if (j.state === 'queued') { st.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i>Queued' + (j.queue_position ? ' (#' + j.queue_position + ' in line)' : '') + '…'; return; }
-      if (j.state === 'running') { st.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i>The model is reading the list…'; return; }
+      if (j.state === 'queued') { st.innerHTML = '<i class="fas fa-circle-notch fa-spin me-1"></i>Queued' + (j.queue_position ? ' (#' + j.queue_position + ' in line)' : '') + '…'; return; }
+      if (j.state === 'running') { st.innerHTML = '<i class="fas fa-circle-notch fa-spin me-1"></i>The model is reading the list…'; return; }
       clearInterval(IDD.aiTimer); IDD.aiTimer = null; btn.disabled = false;
       if (j.state !== 'done') { st.innerHTML = '<span style="color:#f87171;">AI pass failed: ' + esc(j.error || j.state) + '</span>'; return; }
       var result = j.result || {};

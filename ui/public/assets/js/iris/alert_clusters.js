@@ -164,7 +164,7 @@ function iris_ac_load() {
                     + iris_ac_esc(c.title) + '</span></td>'
                 + '<td>' + iris_ac_sev_chip(c.severity) + '</td>'
                 + '<td>' + iris_ac_status_chip(c.status) + '</td>'
-                + '<td class="text-right"><strong>' + iris_ac_esc(c.alert_count)
+                + '<td class="text-end"><strong>' + iris_ac_esc(c.alert_count)
                     + '</strong></td>'
                 + '<td>' + iris_ac_esc(c.customer_name || c.customer_id) + '</td>'
                 + '<td>' + owner + '</td>'

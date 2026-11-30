@@ -1,6 +1,6 @@
 <div class="modal-header">
-    <h4 class="modal-title mt-2 mr-4">Datastore File</h4>
-    <div class="row text-right">
+    <h4 class="modal-title mt-2 me-4">Datastore File</h4>
+    <div class="row text-end">
          <button type="button" class="pull-right btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
             aria-hidden="true"><i class="fa fa-times"></i></span></button>
     </div>
@@ -11,40 +11,38 @@
             <div class="col-md-12 col-lg-12 col-sm-12">
                 {{ form.hidden_tag() }}
                 {% if file.file_id %}
-                <div class="row ml-2">
+                <div class="row ms-2">
                     <p>The file is currently saved in virtual folder <code>{{ dsp.path_name }}</code>. {{ help_tip('datastore.case_files') }}</p>
                 </div>
                 {% else %}
-                <div class="row ml-2">
+                <div class="row ms-2">
                      <p>The file will be saved in virtual folder <code>{{ dsp.path_name }}</code>. {{ help_tip('datastore.case_files') }}</p>
                  </div>
                 {% endif %}
-                <div class="form-row ml-2">
+                <div class="row gx-2 ms-2">
                     <div class="form-group col-12">
                         <label for="input_upload_ds_file" class="form-label">Choose file to upload : </label>
                         <input id="input_upload_ds_file" class="form-control" type="file">
                     </div>
                 </div>
-                <div class="form-row ml-2">
+                <div class="row gx-2 ms-2">
                     <div class="form-group col-12">
                         <label for="file_original_name" class="placeholder">Filename *</label>
                         {{ form.file_original_name(class='form-control',  autocomplete="off") }}
                     </div>
                 </div>
-                <div class="form-row ml-2">
+                <div class="row gx-2 ms-2">
                     <div class="form-group col-12">
                             <label for="file_description" class="placeholder">Description</label>
                             {{ form.file_description(class='form-control col-md-12 col-sm-12 sizable-textarea', autocomplete="off") }}
                     </div>
                 </div>
-                <div class="form-row ml-2">
+                <div class="row gx-2 ms-2">
                     <div class="form-group col-6 col-xs-12">
                         <label for="file_password" class="placeholder">Password</label>{{ help_tip('datastore.password') }}
-                         <div class="input-group mb-2 mr-sm-2">
+                         <div class="input-group mb-2 me-sm-2">
                              {{ form.file_password(class='form-control',  autocomplete="off", type="password") }}
-                             <div class="input-group-append">
-                              <div class="input-group-text" id="toggle_file_password"><i class="fa-solid fa-eye"></i></div>
-                            </div>
+                             <div class="input-group-text" id="toggle_file_password"><i class="fa-solid fa-eye"></i></div>
                          </div>
                     </div>
                     <div class="form-group col-6 col-xs-12">
@@ -53,13 +51,13 @@
                             class="form-control col-md-12" {% if file.file_tags %} value="{{ file.file_tags }}" {% endif %}/>
                     </div>
                 </div>
-                <div class="form-row ml-2">
+                <div class="row gx-2 ms-2">
                     <div class="form-group col-6 col-xs-12">
                         <div class="form-check">
                             <label class="form-check-label">
                                 {{ form.file_is_ioc(class="form-check-input", type="checkbox") }}
                                 <span class="form-check-sign"> File is IOC</span>
-                            </label>{{ help_tip('datastore.file_is_ioc', cls='ml-1') }}
+                            </label>{{ help_tip('datastore.file_is_ioc', cls='ms-1') }}
                         </div>
                     </div>
                     <div class="form-group col-6 col-xs-12">
@@ -67,16 +65,16 @@
                             <label class="form-check-label">
                                 {{ form.file_is_evidence(class="form-check-input", type="checkbox") }}
                                 <span class="form-check-sign"> File is Evidence</span>
-                            </label>{{ help_tip('datastore.file_is_evidence', cls='ml-1') }}
+                            </label>{{ help_tip('datastore.file_is_evidence', cls='ms-1') }}
                         </div>
                     </div>
                 </div>
             </div>
             {% if file.file_id %}
-                <button type="button" class="btn btn-outline-danger ml-4 mt-5"
+                <button type="button" class="btn btn-outline-danger ms-4 mt-5"
                 onclick="delete_ds_file({{ file.file_id }});">Delete</button>
             {% endif %}
-            <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"  onclick="save_ds_file({{dsp.path_id}}, {{ file.file_id }});return false;">Save</button>
+            <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"  onclick="save_ds_file({{dsp.path_id}}, {{ file.file_id }});return false;">Save</button>
         </form>
     </div>
 </div>

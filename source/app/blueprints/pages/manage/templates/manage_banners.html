@@ -23,7 +23,7 @@
                 </div>
                 <div>
                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="iris_bn_load();">Refresh</button>
-                    <button type="button" class="btn btn-sm btn-dark ml-2" onclick="iris_bn_new();">+ Add banner</button>
+                    <button type="button" class="btn btn-sm btn-dark ms-2" onclick="iris_bn_new();">+ Add banner</button>
                 </div>
             </div>
         </div>
@@ -36,7 +36,7 @@
                     <label for="bn-message">Message</label>
                     <textarea class="form-control" id="bn-message" rows="2" placeholder="e.g. Maintenance window Saturday 02:00-04:00 UTC"></textarea>
                 </div>
-                <div class="form-row">
+                <div class="row gx-2">
                     <div class="form-group col-md-3">
                         <label for="bn-level">Level</label>{{ help_tip('banner.level') }}
                         <select class="form-control" id="bn-level">
@@ -54,7 +54,7 @@
                 </div>
                 <div>
                     <button type="button" class="btn btn-sm btn-primary" onclick="iris_bn_save();">Save banner</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="iris_bn_cancel();">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_bn_cancel();">Cancel</button>
                 </div>
             </div>
 
@@ -81,7 +81,7 @@
    read). Levels map to badge classes through a fixed map: the value selects
    presentation and must never be interpolated raw. */
 var IRIS_BN = { rows: [], loaded: false, failed: false };
-var IRIS_BN_LEVELS = { info: 'badge-info', warning: 'badge-warning', danger: 'badge-danger' };
+var IRIS_BN_LEVELS = { info: 'text-bg-info', warning: 'text-bg-warning', danger: 'text-bg-danger' };
 
 function iris_bn_csrf() { return document.getElementById('csrf_token').value; }
 
@@ -117,7 +117,7 @@ function iris_bn_render() {
         var tdMsg = document.createElement('td'); tdMsg.textContent = b.message;
         var tdLvl = document.createElement('td');
         var badge = document.createElement('span');
-        badge.className = 'badge ' + (IRIS_BN_LEVELS[b.level] || 'badge-secondary');
+        badge.className = 'badge ' + (IRIS_BN_LEVELS[b.level] || 'text-bg-secondary');
         badge.textContent = b.level;
         tdLvl.appendChild(badge);
         var tdAct = document.createElement('td');
@@ -125,12 +125,12 @@ function iris_bn_render() {
         var tdCr = document.createElement('td');
         tdCr.textContent = (b.created_at || '').slice(0, 10);
         var tdBtn = document.createElement('td');
-        tdBtn.className = 'text-right';
+        tdBtn.className = 'text-end';
         var be = document.createElement('button');
         be.className = 'btn btn-xs btn-outline-secondary'; be.textContent = 'Edit';
         be.addEventListener('click', function () { iris_bn_edit(b.id); });
         var bd = document.createElement('button');
-        bd.className = 'btn btn-xs btn-outline-danger ml-1'; bd.textContent = 'Delete';
+        bd.className = 'btn btn-xs btn-outline-danger ms-1'; bd.textContent = 'Delete';
         bd.addEventListener('click', function () { iris_bn_delete(b.id); });
         tdBtn.appendChild(be); tdBtn.appendChild(bd);
         [tdMsg, tdLvl, tdAct, tdCr, tdBtn].forEach(function (td) { tr.appendChild(td); });

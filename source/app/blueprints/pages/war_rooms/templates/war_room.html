@@ -659,16 +659,16 @@
             <div style="flex: 1 1 auto; min-width: 0;">
                 <div>
                     <span class="iris-wr-slug">WR#{{ room_id }}</span>
-                    <span class="h4 mb-0 ml-1" id="iris-wr-name" style="font-weight: 600;">&hellip;</span>{{ help_tip('room.war_room') }}
+                    <span class="h4 mb-0 ms-1" id="iris-wr-name" style="font-weight: 600;">&hellip;</span>{{ help_tip('room.war_room') }}
                 </div>
                 <div class="iris-wr-meta" id="iris-wr-meta"></div>
             </div>
             <div style="flex-shrink: 0;" class="d-flex align-items-center" >
-                <span id="iris-wr-status" class="mr-1"></span>{{ help_tip('room.status', cls='mr-2') }}
-                <span id="iris-wr-archived-chip" class="mr-2" style="display:none;"></span>
-                <span id="iris-wr-severity" class="mr-2"></span>
-                <span id="iris-wr-myrole" class="mr-1"></span>{{ help_tip('room.role', cls='mr-2') }}
-                <select class="form-control form-control-sm mr-1" id="iris-wr-status-select"
+                <span id="iris-wr-status" class="me-1"></span>{{ help_tip('room.status', cls='me-2') }}
+                <span id="iris-wr-archived-chip" class="me-2" style="display:none;"></span>
+                <span id="iris-wr-severity" class="me-2"></span>
+                <span id="iris-wr-myrole" class="me-1"></span>{{ help_tip('room.role', cls='me-2') }}
+                <select class="form-control form-control-sm me-1" id="iris-wr-status-select"
                         style="width: 105px; display:none;" title="Room status (lead)">
                     <option value="open">open</option>
                     <option value="active">active</option>
@@ -678,15 +678,15 @@
                 <button class="btn btn-sm btn-secondary" id="iris-wr-edit-btn" style="display:none;">Edit</button>
                 {# iris-ng 2026-11-10: Archive files the room away (its state is kept; neither closed nor deleted);
                    Datastore opens the room's own folders and files. #}
-                <button class="btn btn-sm btn-outline-secondary ml-1 iris-wr-hdr-btn" id="iris-wr-archive-btn" style="display:none;"
+                <button class="btn btn-sm btn-outline-secondary ms-1 iris-wr-hdr-btn" id="iris-wr-archive-btn" style="display:none;"
                         title="File this room away from the War Rooms list. It keeps its state and everything in it.">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
                     <span id="iris-wr-archive-label">Archive</span></button>
-                <button class="btn btn-sm btn-outline-secondary ml-1 iris-wr-hdr-btn" id="iris-wr-ds-btn"
+                <button class="btn btn-sm btn-outline-secondary ms-1 iris-wr-hdr-btn" id="iris-wr-ds-btn"
                         title="The room's datastore: its folders and files, and the files posted in the Stream">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
                     Datastore</button>
-                <button class="btn btn-sm btn-outline-danger ml-1" id="iris-wr-delete-btn" style="display:none;"
+                <button class="btn btn-sm btn-outline-danger ms-1" id="iris-wr-delete-btn" style="display:none;"
                         title="Permanently delete this war room">Delete</button>
             </div>
         </div>
@@ -695,8 +695,8 @@
     {# iris-ng 2026-11-10: an archived room works as usual; this says so and offers the restore. #}
     <div class="iris-wr-archived-banner" id="iris-wr-archived-banner" role="status" style="display:none;">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
-        <span id="iris-wr-archived-text"></span>{{ help_tip('room.archive', cls='ml-1') }}
-        <button type="button" class="btn btn-sm btn-outline-light ml-auto" id="iris-wr-restore-btn" style="display:none;">Restore</button>
+        <span id="iris-wr-archived-text"></span>{{ help_tip('room.archive', cls='ms-1') }}
+        <button type="button" class="btn btn-sm btn-outline-light ms-auto" id="iris-wr-restore-btn" style="display:none;">Restore</button>
     </div>
 
     {# ---- v3 tab bar (icons scraped verbatim from the preview SSR) ---- #}
@@ -810,12 +810,12 @@
                     <div class="mb-1" style="font-size:0.72rem; color:#7a7a85;">
                         Posting to <span class="iris-st-target"><span class="iris-wr-topic-chip" id="iris-wr-post-target" role="button" tabindex="0" title="Change target topic"># Main</span>
                         <span class="iris-st-dropdown" id="iris-st-target-dd" style="display:none;"></span></span>
-                        <span id="iris-st-target-note" class="ml-1" style="display:none; color:#f3d77e;"></span>
+                        <span id="iris-st-target-note" class="ms-1" style="display:none; color:#f3d77e;"></span>
                     </div>
                     <div class="iris-st-attach" id="iris-st-attach"></div>
                     <div class="d-flex align-items-end" style="position:relative;">
                         <div id="iris-wr-resource-pop" class="iris-wr-resource-pop"></div>
-                        <span class="iris-st-ctools mr-2" style="white-space:nowrap;">
+                        <span class="iris-st-ctools me-2" style="white-space:nowrap;">
                             <a href="#" id="iris-wr-poll-btn" title="Create a poll" aria-label="Create a poll">
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></a>
                             <button type="button" data-act="attach" data-where="main" title="Attach files" aria-label="Attach files">
@@ -829,13 +829,13 @@
                         <textarea class="form-control" id="iris-wr-msg-input" rows="1"
                                   placeholder="Type a message, /command, @user, #resource or :emoji&hellip;" maxlength="20000" aria-label="Message"
                                   style="resize:none; overflow-y:auto; max-height:120px;"></textarea>
-                        <button class="btn btn-primary ml-2" id="iris-wr-msg-send">
+                        <button class="btn btn-primary ms-2" id="iris-wr-msg-send">
                             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
                             Send</button>
                     </div>
                     <div class="iris-wr-composer-hints">
                         <kbd>Enter</kbd> to send &middot; <kbd>Shift+Enter</kbd> for newline &middot; <kbd>/</kbd> for commands &middot; <kbd>@</kbd> to mention, <kbd>Tab</kbd> completes &middot; <kbd>:</kbd> for emoji {{ help_tip('room.mentions') }} {{ help_tip('room.attachments') }}
-                        <span id="iris-wr-cmd-status" class="ml-2"></span>
+                        <span id="iris-wr-cmd-status" class="ms-2"></span>
                     </div>
                 </div>
                 <input type="file" id="iris-st-file-input" multiple style="display:none;" aria-hidden="true" tabindex="-1">
@@ -900,8 +900,8 @@
                 <div style="font-weight:600;">Operational summary {{ help_tip('room.operational_summary') }}</div>
                 <span class="iris-wr-rail-hint" title="ICS 209 shape; Emergency Support Functions derived from the attached cases' sectors">ICS 209 &middot; <span id="iris-wr-os-esflist">ESF</span></span>
                 <span id="iris-wr-os-esf"></span>{{ help_tip('room.esf') }}
-                <span class="ml-auto"></span>
-                <span id="iris-wr-os-stale" class="badge badge-warning" style="display:none;"
+                <span class="ms-auto"></span>
+                <span id="iris-wr-os-stale" class="badge text-bg-warning" style="display:none;"
                       title="The cases, tasks, ICS forms or stream changed after this summary was written">Inputs changed since this summary</span>
                 <button type="button" class="btn btn-sm btn-primary" id="iris-wr-os-generate" style="display:none;">&#10024; Generate</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="iris-wr-os-edit" style="display:none;">Edit</button>
@@ -931,7 +931,7 @@
             <div class="col-md-3">
                 <div class="iris-wr-rail">
                     <div class="iris-wr-rail-h">Timelines {{ help_tip('room.timelines') }}
-                        <a href="#" id="iris-wr-tl-add" class="ml-auto" title="New room timeline" style="color:#7a7a85;">+</a>
+                        <a href="#" id="iris-wr-tl-add" class="ms-auto" title="New room timeline" style="color:#7a7a85;">+</a>
                     </div>
                     <a href="#" id="iris-wr-tl-showall" class="iris-wr-rail-hint" style="display:block; margin-bottom:4px;">Show all</a>
                     <div id="iris-wr-tl-roomlist"></div>
@@ -952,7 +952,7 @@
                         <input type="datetime-local" class="form-control form-control-sm" id="iris-wr-tl-from" style="width:190px;">
                         <label class="mb-0 text-muted" style="font-size:0.75rem;">To (UTC)</label>
                         <input type="datetime-local" class="form-control form-control-sm" id="iris-wr-tl-to" style="width:190px;">{{ help_tip('room.timeline_utc') }}
-                        <div class="ml-auto d-flex align-items-center" style="gap:8px;">
+                        <div class="ms-auto d-flex align-items-center" style="gap:8px;">
                             <div class="btn-group btn-group-sm">
                                 <button type="button" class="btn btn-dark" id="iris-wr-tl-viewlist">List</button>
                                 <button type="button" class="btn btn-outline-dark" id="iris-wr-tl-viewtree">Tree</button>
@@ -978,7 +978,7 @@
                         War-room-level coordination tasks with subtasks, statuses, tags and search.
                     </div>
                 </div>
-                <div class="ml-auto d-flex align-items-center" style="gap:8px;">
+                <div class="ms-auto d-flex align-items-center" style="gap:8px;">
                     <div class="btn-group btn-group-sm">
                         <button type="button" class="btn btn-dark" id="iris-wr-rt-viewlist" title="List view">&#9776;</button>
                         <button type="button" class="btn btn-outline-dark" id="iris-wr-rt-viewboard" title="Board view">&#9707;</button>
@@ -1001,7 +1001,7 @@
                     <option value="done">Done</option>
                     <option value="cancelled">Cancelled</option>
                 </select>
-                <select class="form-control form-control-sm ml-1" id="iris-wr-rt-fassignee" style="max-width:180px;">
+                <select class="form-control form-control-sm ms-1" id="iris-wr-rt-fassignee" style="max-width:180px;">
                     <option value="">Any assignee</option>
                 </select>
             </div>
@@ -1025,7 +1025,7 @@
             <div class="col-md-3">
                 <div class="iris-wr-rail">
                     <div class="iris-wr-rail-h" style="display:flex; align-items:center;">Notes {{ help_tip('room.notes') }}
-                        <span class="ml-auto" style="letter-spacing:0;">
+                        <span class="ms-auto" style="letter-spacing:0;">
                             <a href="#" id="iris-wr-nt-newfolder" class="iris-wr-nt-toolbtn" title="New folder" style="display:none;">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></a>
                             <a href="#" id="iris-wr-nt-newnote" class="iris-wr-nt-toolbtn" title="New note" style="display:none;">
@@ -1085,7 +1085,7 @@
             <div class="col-md-3">
                 <div class="iris-wr-rail">
                     <div class="iris-wr-rail-h" style="display:flex; align-items:center;">SitReps {{ help_tip('sitrep.sitreps') }}
-                        <a href="#" class="iris-wr-nt-toolbtn ml-auto" id="iris-wr-sitrep-new" title="New SitRep draft" style="display:none; letter-spacing:0;">
+                        <a href="#" class="iris-wr-nt-toolbtn ms-auto" id="iris-wr-sitrep-new" title="New SitRep draft" style="display:none; letter-spacing:0;">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a>
                     </div>
                     <button class="btn btn-sm btn-secondary mb-1" id="iris-wr-sitrep-ai" style="display:none;">&#10024; AI draft</button>
@@ -1134,7 +1134,7 @@
                                 <a href="#" class="iris-wr-sr-md" data-md="code" title="Code">&lt;/&gt;</a>
                                 <a href="#" class="iris-wr-sr-md" data-md="link" title="Link">&#128279;</a>
                                 <a href="#" class="iris-wr-sr-md" data-md="table" title="Table">&#9638;</a>
-                                <a href="#" id="iris-wr-sr-preview-toggle" class="ml-auto" title="Toggle preview" style="color:#9a9aa5; font-size:0.75rem;">&#128065; Preview</a>
+                                <a href="#" id="iris-wr-sr-preview-toggle" class="ms-auto" title="Toggle preview" style="color:#9a9aa5; font-size:0.75rem;">&#128065; Preview</a>
                             </div>
                             <textarea id="iris-wr-sr-content" class="form-control" rows="16" style="font-family:monospace; font-size:0.82rem; border-top-left-radius:0; border-top-right-radius:0;"></textarea>
                             <div id="iris-wr-sr-preview" class="iris-md-rendered iris-wr-nt-view" style="display:none; border:1px solid rgba(255,255,255,0.08); border-radius:0 0 8px 8px; padding:12px;"></div>
@@ -1223,7 +1223,7 @@
                 <a class="btn btn-sm btn-secondary" id="iris-wr-corr-stix" href="#">Export STIX</a>
                 <button class="btn btn-sm btn-secondary" id="iris-wr-corr-misp" style="display:none;">Push to MISP</button>
                 {{ help_tip('room.correlation') }}{{ help_tip('room.outbound_sharing') }}
-                <span class="text-muted ml-1" id="iris-wr-corr-status" style="font-size:0.78rem;"></span>
+                <span class="text-muted ms-1" id="iris-wr-corr-status" style="font-size:0.78rem;"></span>
             </div>
             <div class="text-muted mb-2" id="iris-wr-corr-note" style="font-size:0.78rem;"></div>
             {# Shared-IOC cards — rendered by war_room.js through the shared
@@ -1303,17 +1303,17 @@
                 <div id="iris-wr-poll-options"></div>
                 <a href="#" id="iris-wr-poll-addopt" style="font-size:0.8rem;">+ Add option</a>
                 <div class="mt-3 p-2" style="border:1px solid rgba(255,255,255,0.1); border-radius:8px;">
-                    <div class="custom-control custom-checkbox">
-                        <input type="checkbox" class="custom-control-input" id="iris-wr-poll-multiple">
-                        <label class="custom-control-label" for="iris-wr-poll-multiple">Allow multiple selections</label>
+                    <div class="iris-check">
+                        <input type="checkbox" class="form-check-input" id="iris-wr-poll-multiple">
+                        <label class="form-check-label" for="iris-wr-poll-multiple">Allow multiple selections</label>
                     </div>
-                    <div class="custom-control custom-checkbox">
-                        <input type="checkbox" class="custom-control-input" id="iris-wr-poll-anon">
-                        <label class="custom-control-label" for="iris-wr-poll-anon">Anonymous voting <span class="text-muted">(voter names hidden)</span></label>
+                    <div class="iris-check">
+                        <input type="checkbox" class="form-check-input" id="iris-wr-poll-anon">
+                        <label class="form-check-label" for="iris-wr-poll-anon">Anonymous voting <span class="text-muted">(voter names hidden)</span></label>
                     </div>
-                    <div class="custom-control custom-checkbox">
-                        <input type="checkbox" class="custom-control-input" id="iris-wr-poll-autoclose">
-                        <label class="custom-control-label" for="iris-wr-poll-autoclose">Close automatically at&hellip;</label>
+                    <div class="iris-check">
+                        <input type="checkbox" class="form-check-input" id="iris-wr-poll-autoclose">
+                        <label class="form-check-label" for="iris-wr-poll-autoclose">Close automatically at&hellip;</label>
                     </div>
                     <input type="datetime-local" class="form-control form-control-sm mt-1"
                            id="iris-wr-poll-closes" style="display:none; max-width:230px;">
@@ -1442,7 +1442,7 @@
                 <div class="text-danger mt-2" id="iris-wr-tlev-error" style="display:none;"></div>
             </div>
             <div class="modal-footer" style="border-top:0;">
-                <button type="button" class="btn btn-danger mr-auto" id="iris-wr-tlev-delete" style="display:none;">Delete</button>
+                <button type="button" class="btn btn-danger me-auto" id="iris-wr-tlev-delete" style="display:none;">Delete</button>
                 <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" id="iris-wr-tlev-save">Save</button>
             </div>
@@ -1463,7 +1463,7 @@
                 <input type="text" class="form-control mb-2" id="iris-wr-tm-f-name" maxlength="64" placeholder="e.g. ir-leads" autocomplete="off">
                 <label class="text-muted" for="iris-wr-tm-f-desc" style="font-size:0.72rem;">Description</label>
                 <textarea class="form-control mb-2" id="iris-wr-tm-f-desc" rows="3" maxlength="500" placeholder="Optional — who's in this team, what they own"></textarea>
-                <label class="text-muted mr-2" for="iris-wr-tm-f-color" style="font-size:0.72rem;">Color</label>
+                <label class="text-muted me-2" for="iris-wr-tm-f-color" style="font-size:0.72rem;">Color</label>
                 <input type="color" id="iris-wr-tm-f-color" value="#5e72e4"
                        style="width:56px; height:30px; padding:2px; border:1px solid rgba(255,255,255,0.15); border-radius:4px; background:transparent; cursor:pointer; vertical-align:middle;">
                 <div class="text-danger mt-2" id="iris-wr-tm-f-error" style="display:none;"></div>
@@ -1646,11 +1646,11 @@
                     <div class="iris-wr-ds-main">
                         <div class="iris-wr-ds-bar">
                             <span class="iris-wr-ds-crumb" id="iris-wr-ds-crumb"></span>
-                            <label class="sr-only" for="iris-wr-ds-q">Search the datastore</label>
-                            <input type="search" class="form-control ml-auto" id="iris-wr-ds-q" placeholder="Search names, descriptions, tags" style="width: 240px;">
+                            <label class="visually-hidden" for="iris-wr-ds-q">Search the datastore</label>
+                            <input type="search" class="form-control ms-auto" id="iris-wr-ds-q" placeholder="Search names, descriptions, tags" style="width: 240px;">
                             <button type="button" class="btn btn-sm btn-outline-secondary" id="iris-wr-ds-newfolder" style="display:none;">New folder</button>
                             <button type="button" class="btn btn-sm btn-primary" id="iris-wr-ds-upload" style="display:none;">Upload</button>
-                            <label class="sr-only" for="iris-wr-ds-file">Files to upload</label>
+                            <label class="visually-hidden" for="iris-wr-ds-file">Files to upload</label>
                             <input type="file" id="iris-wr-ds-file" multiple style="display:none;">
                         </div>
                         <div id="iris-wr-ds-form-slot"></div>

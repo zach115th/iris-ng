@@ -231,21 +231,21 @@ function load_comments(element_id, element_type, comment_id, do_notification, is
             }
 
             comment = `
-                <div class="row mb-2 mr-1" >
+                <div class="row mb-2 me-1" >
                     <div class="col-12" id="comment_${data['data'][i].comment_id}">
                         <div class="row mt-2">
                             <div class="col">
-                                <div class="row mr-2">
+                                <div class="row me-2">
                                     <div class="col">
-                                        <div class="ml-2 row">
+                                        <div class="ms-2 row">
                                             ${avatar}
-                                            <h6 class="text-uppercase fw-bold mb-1 ml-1 mt-2">${filterXSS(data['data'][i].name)}</h6>
-                                            <div class="ml-auto">
+                                            <h6 class="text-uppercase fw-semibold mb-1 ms-1 mt-2">${filterXSS(data['data'][i].name)}</h6>
+                                            <div class="ms-auto">
                                                 ${can_edit} <small class="text-muted text-wrap">${data['data'][i].comment_date}</small>
                                             </div>
                                         </div>
                                         <div class="row" style="border-left: 3px solid #eaeaea;margin-left:30px;">
-                                            <span class="text-muted ml-2">${comment_html}</span>
+                                            <span class="text-muted ms-2">${comment_html}</span>
                                         </div>
                                     </div>
                                 </div>

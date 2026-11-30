@@ -3,7 +3,7 @@
 {% block title %} Activities {% endblock title %}
 
 {% block stylesheets %}
-<link href="/static/assets/css/buttons.bootstrap4.min.css" rel="stylesheet">
+<link href="/static/assets/css/buttons.bootstrap5.min.css" rel="stylesheet">
 {% endblock stylesheets %}
 
 {% block content %}
@@ -20,7 +20,7 @@
             <div class="card" id="card_main_load" style="display:none;">
                 <div class="card-header">
                     <div class="card-title">User activities ( max 10k entries + unbound ){{ help_tip('activity.log') }}
-                        <button type="button" class="btn btn-sm btn-outline-dark float-right ml-2" onclick="refresh_activities();">
+                        <button type="button" class="btn btn-sm btn-outline-dark float-end ms-2" onclick="refresh_activities();">
                                 Refresh
                         </button>
                     </div>

@@ -36,11 +36,11 @@
 
                                 <div class="mb-2">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="iris_flw_load();">Refresh</button>
-                                    <button type="button" class="btn btn-sm btn-primary ml-2" onclick="iris_flw_new();">New flow</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="iris_flw_deploy();">Deploy to existing</button>{{ help_tip('flow.deploy') }}
+                                    <button type="button" class="btn btn-sm btn-primary ms-2" onclick="iris_flw_new();">New flow</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_flw_deploy();">Deploy to existing</button>{{ help_tip('flow.deploy') }}
                                 </div>
                                 <table class="table table-sm table-striped" id="iris-flw-table">
-                                    <thead><tr><th>Priority {{ help_tip('flow.priority') }}</th><th>Name</th><th>Target {{ help_tip('flow.target') }}</th><th>Steps {{ help_tip('flow.steps') }}</th><th>Conditions {{ help_tip('crule.conditions') }}</th><th>Enabled</th><th class="text-right">Actions</th></tr></thead>
+                                    <thead><tr><th>Priority {{ help_tip('flow.priority') }}</th><th>Name</th><th>Target {{ help_tip('flow.target') }}</th><th>Steps {{ help_tip('flow.steps') }}</th><th>Conditions {{ help_tip('crule.conditions') }}</th><th>Enabled</th><th class="text-end">Actions</th></tr></thead>
                                     <tbody id="iris-flw-body"><tr><td colspan="7" class="text-muted">Loading…</td></tr></tbody>
                                 </table>
 
@@ -89,13 +89,13 @@
                                         </div>
                                         <div class="col-md-8 pt-4">
                                             <button type="button" class="btn btn-sm btn-dark" onclick="iris_flw_test();">Test conditions</button>
-                                            <span id="fw-test-result" class="ml-2"></span>
+                                            <span id="fw-test-result" class="ms-2"></span>
                                         </div>
                                     </div>
                                     <div class="mt-2">
                                         <button type="button" class="btn btn-sm btn-primary" onclick="iris_flw_save();">Save flow</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="iris_flw_cancel();">Cancel</button>
-                                        <span id="fw-save-result" class="ml-2"></span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_flw_cancel();">Cancel</button>
+                                        <span id="fw-save-result" class="ms-2"></span>
                                     </div>
                                 </div>
 

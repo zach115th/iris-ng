@@ -390,7 +390,7 @@ $(document).ready(function(){
                   let tags = "";
                   let de = data.split(',');
                   for (let tag in de) {
-                      tags += get_tag_from_data(de[tag], 'badge badge-light ml-2');
+                      tags += get_tag_from_data(de[tag], 'badge text-bg-light ms-2');
                   }
                   return tags;
               }
@@ -403,7 +403,7 @@ $(document).ready(function(){
                   links = "";
                   for (link in data) {
                     /* iris-ng (backlog #25 F1): an attribute value - iris_escape, never sanitizeHTML (it keeps quotes). */
-                    links += '<span data-bs-toggle="popover" style="cursor: pointer;" data-bs-trigger="hover" class="text-primary mr-3" href="#" title="Case info" data-bs-content="' + iris_escape(data[link]['case_name'] +
+                    links += '<span data-bs-toggle="popover" style="cursor: pointer;" data-bs-trigger="hover" class="text-primary me-3" href="#" title="Case info" data-bs-content="' + iris_escape(data[link]['case_name'] +
                      ' (' + data[link]['client_name'] + ')') + '">#' + iris_escape(data[link]['case_id']) + '</span>'
                   }
                   return links;
@@ -424,9 +424,9 @@ $(document).ready(function(){
                   if (data) {
                       bscolor = data.tlp_bscolor;
                       data = sanitizeHTML(data.tlp_name);
-                      data = '<span class="badge badge-' + iris_escape(bscolor) + ' ml-2">tlp:' + data + '</span>';
+                      data = '<span class="badge text-bg-' + iris_escape(bscolor) + ' ms-2">tlp:' + data + '</span>';
                   } else {
-                      data = '<span class="badge badge-light ml-2">Unspecified</span>';
+                      data = '<span class="badge text-bg-light ms-2">Unspecified</span>';
                   }
                   return data;
               }

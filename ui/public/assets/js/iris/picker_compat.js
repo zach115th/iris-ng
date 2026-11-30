@@ -515,7 +515,7 @@
         if (this.multiple && o.actionsBox) {
             var actions = document.createElement('div');
             actions.className = 'bs-actionsbox';
-            actions.innerHTML = '<div class="btn-group btn-group-sm btn-block"><button type="button" class="actions-btn bs-select-all btn btn-light"></button>'
+            actions.innerHTML = '<div class="btn-group btn-group-sm d-block w-100"><button type="button" class="actions-btn bs-select-all btn btn-light"></button>'
                               + '<button type="button" class="actions-btn bs-deselect-all btn btn-light"></button></div>';
             actions.querySelector('.bs-select-all').textContent = o.selectAllText;
             actions.querySelector('.bs-deselect-all').textContent = o.deselectAllText;
@@ -1321,7 +1321,7 @@
         filterBehavior: 'text',
         widthSynchronizationMode: 'never',
         buttonTextAlignment: 'center',
-        buttonClass: 'custom-select',
+        buttonClass: 'form-select',
         inheritClass: false,
         disabledText: '',
         selectedClass: 'active',
@@ -1433,7 +1433,7 @@
         var c = this.control;
         c.className = 'multiselect dropdown-toggle ' + o.buttonClass
                     + (o.inheritClass && el.getAttribute('class') ? ' ' + el.getAttribute('class') : '')
-                    + ({left: ' text-left', center: ' text-center', right: ' text-right'}[o.buttonTextAlignment] || '');
+                    + ({left: ' text-start', center: ' text-center', right: ' text-end'}[o.buttonTextAlignment] || '');
         var txt = document.createElement('span');
         txt.className = 'multiselect-selected-text';
         c.insertBefore(txt, c.firstChild);
@@ -1470,7 +1470,7 @@
             all.type = 'button';
             all.className = 'dropdown-item multiselect-all';
             all.title = o.selectAllText;
-            all.innerHTML = '<span class="form-check"><input class="form-check-input" type="checkbox"><label class="form-check-label font-weight-bold"></label></span>';
+            all.innerHTML = '<span class="form-check"><input class="form-check-input" type="checkbox"><label class="form-check-label fw-bold"></label></span>';
             all.querySelector('input').value = o.selectAllValue;
             all.querySelector('label').textContent = o.selectAllText;
             this.menu.insertBefore(all, this.inner);

@@ -108,13 +108,13 @@
           <label class="mb-0 small text-muted">To</label>
           <input type="date" id="iris-corr-end" class="form-control form-control-sm" style="width:140px;">
           {# Min-shared threshold #}
-          <label class="mb-0 small text-muted ml-2">Min shared IOCs <span class="text-muted">per case pair</span></label>
+          <label class="mb-0 small text-muted ms-2">Min shared IOCs <span class="text-muted">per case pair</span></label>
           {{ help_tip('corr.min_shared') }}
           <input type="number" id="iris-corr-min-shared" class="form-control form-control-sm" style="width:70px;" value="2" min="1" max="50">
           <button class="btn btn-primary btn-sm" onclick="iris_correlation_run();">
-            <i class="fas fa-sync-alt mr-1"></i> Refresh
+            <i class="fas fa-sync-alt me-1"></i> Refresh
           </button>
-          <span id="iris-corr-status" class="small text-muted ml-2"></span>
+          <span id="iris-corr-status" class="small text-muted ms-2"></span>
         </div>
       </div>
 
@@ -188,7 +188,7 @@
           <section class="card">
             <div class="card-header">
               <div class="card-title">Case clusters {{ help_tip('corr.clusters') }}
-                <small class="text-muted ml-2">Cases are linked when a <em>pair</em> of them shares at least the threshold number of distinct IOCs; linked cases form a cluster. The count shown per cluster is every IOC held by 2 or more of its cases. Apply a campaign tag to all cases in a cluster with one click.</small>
+                <small class="text-muted ms-2">Cases are linked when a <em>pair</em> of them shares at least the threshold number of distinct IOCs; linked cases form a cluster. The count shown per cluster is every IOC held by 2 or more of its cases. Apply a campaign tag to all cases in a cluster with one click.</small>
               </div>
               {# (i) key for what every cluster card carries — one icon per
                  concept here rather than one per card; drawn only when the
@@ -217,15 +217,15 @@
           <section class="card">
             <div class="card-header d-flex align-items-center justify-content-between flex-wrap">
               <div class="card-title mb-0">Shared IOCs {{ help_tip('corr.shared_iocs') }}
-                <small class="text-muted ml-2" id="iris-corr-table-subtitle">The IOCs behind the clusters above &mdash; each one is shared by 2 or more cases of a cluster, and every IOC here is a reason those cases are linked. Raising the threshold requires a case <em>pair</em> to have <em>more indicators in common</em> before it links; it does not require each individual indicator to appear in more cases.</small>
+                <small class="text-muted ms-2" id="iris-corr-table-subtitle">The IOCs behind the clusters above &mdash; each one is shared by 2 or more cases of a cluster, and every IOC here is a reason those cases are linked. Raising the threshold requires a case <em>pair</em> to have <em>more indicators in common</em> before it links; it does not require each individual indicator to appear in more cases.</small>
               </div>
               <div class="d-flex align-items-center" style="gap:8px;">
                 <div id="iris-corr-filter-badge" style="display:none;">
-                  <span class="badge badge-light border" style="font-size:11px;padding:4px 8px;border-color:rgba(139,92,246,0.5)!important;">
-                    <i class="fas fa-filter mr-1" style="color:rgba(139,92,246,0.8);"></i>
+                  <span class="badge text-bg-light border" style="font-size:11px;padding:4px 8px;border-color:rgba(139,92,246,0.5)!important;">
+                    <i class="fas fa-filter me-1" style="color:rgba(139,92,246,0.8);"></i>
                     <span id="iris-corr-filter-label">Cluster</span>
                   </span>
-                  <button class="btn btn-sm btn-link text-muted ml-1 p-0" id="iris-corr-filter-clear" title="Show all IOCs" style="font-size:11px;">
+                  <button class="btn btn-sm btn-link text-muted ms-1 p-0" id="iris-corr-filter-clear" title="Show all IOCs" style="font-size:11px;">
                     Clear filter
                   </button>
                 </div>
@@ -282,7 +282,7 @@
           <section class="card">
             <div class="card-header">
               <div class="card-title">Case relationship graph {{ help_tip('corr.graph') }}
-                <small class="text-muted ml-2">Nodes = cases, edges = shared IOCs (thicker = more shared). Click a node to open the case.</small>
+                <small class="text-muted ms-2">Nodes = cases, edges = shared IOCs (thicker = more shared). Click a node to open the case.</small>
               </div>
             </div>
             <div class="card-body p-0">
@@ -473,7 +473,7 @@
                 parts.push('weakest link ' + cl.min_edge_weight + ' shared IOC(s)');
             }
             var tooltip = iris_corr_esc(parts.join(' · '));
-            return '<span class="ml-1" title="' + tooltip + '" style="'
+            return '<span class="ms-1" title="' + tooltip + '" style="'
                 + 'display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;'
                 + style
                 + 'cursor:default;vertical-align:middle;">'
@@ -496,7 +496,7 @@
             var c = cfg[label] || cfg['Stale'];
             var scoreStr = score !== null ? ' · ' + Math.round(score * 100) + '%' : '';
             var tooltip = iris_corr_esc(label + (scoreStr ? ' (' + Math.round(score * 100) + '%)' : '') + ' — ' + detail);
-            return '<span class="ml-1" title="' + tooltip + '" style="'
+            return '<span class="ms-1" title="' + tooltip + '" style="'
                 + 'display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;'
                 + 'background:' + c.bg + ';border:1px solid ' + c.border + ';color:' + c.color + ';'
                 + 'cursor:default;vertical-align:middle;">'
@@ -581,11 +581,11 @@
                         var meta = caseMeta[cid] || {};
                         var label = '#' + cid + (meta.name ? ' – ' + iris_corr_esc(meta.name) : '');
                         var client = meta.client ? ' <span class="text-muted small">(' + iris_corr_esc(meta.client) + ')</span>' : '';
-                        return '<a href="/case?cid=' + cid + '" class="badge badge-light border mr-1" target="_blank">' + label + client + '</a>';
+                        return '<a href="/case?cid=' + cid + '" class="badge text-bg-light border me-1" target="_blank">' + label + client + '</a>';
                     }).join('');
 
                     var iocChips = cl.shared_iocs.slice(0, 8).map(function (v) {
-                        return '<code class="mr-1 small">' + iris_corr_esc(v) + '</code>';
+                        return '<code class="me-1 small">' + iris_corr_esc(v) + '</code>';
                     }).join('') + (cl.shared_iocs.length > 8 ? '<span class="text-muted small">+' + (cl.shared_iocs.length - 8) + ' more</span>' : '');
 
                     // Safe cluster_id for DOM id (already a short hex string, but be defensive)
@@ -599,46 +599,46 @@
                         + '<div class="d-flex align-items-start justify-content-between">'
                         + '<div style="min-width:0;flex:1 1 auto;">'
                         + '<strong>Cluster ' + iris_corr_esc(cl.cluster_id) + '</strong>'
-                        + ' <span class="badge badge-secondary ml-1">' + cl.case_ids.length + ' cases</span>'
-                        + ' <span class="badge badge-info ml-1" title="Distinct IOC values shared across cases in this cluster">' + cl.shared_ioc_count + ' shared IOC(s)</span>'
+                        + ' <span class="badge text-bg-secondary ms-1">' + cl.case_ids.length + ' cases</span>'
+                        + ' <span class="badge text-bg-info ms-1" title="Distinct IOC values shared across cases in this cluster">' + cl.shared_ioc_count + ' shared IOC(s)</span>'
                         + iris_corr_decay_pill(cl)
                         + iris_corr_confidence_pill(cl)
                         + '<div class="mt-1">' + caseChips + '</div>'
                         + '<div class="mt-1 text-muted small">Shared values: ' + iocChips + '</div>'
                         + '</div>'
-                        + '<div class="ml-3 mt-1 text-right" style="min-width:220px;flex-shrink:0;">'
+                        + '<div class="ms-3 mt-1 text-end" style="min-width:220px;flex-shrink:0;">'
                         + '<code class="small d-block mb-1" title="Suggested campaign tag">' + iris_corr_esc(cl.suggested_campaign_tag) + '</code>'
                         + '<div class="d-flex flex-column align-items-end" style="gap:6px;">'
                         + (cl.case_ids.every(function (cid) {
                             var tags = (caseMeta[cid] || {}).tags || [];
                             return tags.indexOf(cl.suggested_campaign_tag) !== -1;
                           })
-                          ? '<span class="badge badge-success" style="font-size:12px;padding:6px 10px;"><i class="fas fa-check mr-1"></i>Tagged</span>'
+                          ? '<span class="badge text-bg-success" style="font-size:12px;padding:6px 10px;"><i class="fas fa-check me-1"></i>Tagged</span>'
                           : '<button class="btn btn-sm btn-outline-primary iris-corr-apply-tag-btn"'
                             + ' data-case-ids="' + iris_corr_esc(JSON.stringify(cl.case_ids)) + '"'
                             + ' data-tag="' + iris_corr_esc(cl.suggested_campaign_tag) + '"'
                             + ' data-cluster-id="' + iris_corr_esc(cl.cluster_id) + '">'
-                            + '<i class="fas fa-tag mr-1"></i> Apply to ' + cl.case_ids.length + ' case(s)'
+                            + '<i class="fas fa-tag me-1"></i> Apply to ' + cl.case_ids.length + ' case(s)'
                             + '</button>'
                         )
                         + '<button class="btn btn-sm btn-outline-secondary iris-corr-filter-btn"'
                         + ' data-cluster-id="' + iris_corr_esc(cl.cluster_id) + '"'
                         + ' data-case-ids="' + iris_corr_esc(JSON.stringify(cl.case_ids)) + '"'
                         + ' title="Filter Shared IOCs table to this cluster">'
-                        + '<i class="fas fa-filter mr-1"></i> Filter IOCs'
+                        + '<i class="fas fa-filter me-1"></i> Filter IOCs'
                         + '</button>'
                         + '<button class="btn btn-sm btn-outline-secondary iris-corr-narrative-btn" data-cluster-id="' + iris_corr_esc(cl.cluster_id) + '">'
-                        + '<i class="fas fa-magic mr-1" style="color:rgba(139,92,246,0.9);"></i> Analyze cluster'
+                        + '<i class="fas fa-magic me-1" style="color:rgba(139,92,246,0.9);"></i> Analyze cluster'
                         + '</button>'
                         + '<button class="btn btn-sm btn-outline-secondary iris-corr-stix-btn"'
                         + ' data-cluster-id="' + iris_corr_esc(cl.cluster_id) + '"'
                         + ' title="Download STIX 2.1 bundle for this cluster">'
-                        + '<i class="fas fa-download mr-1"></i> Export STIX'
+                        + '<i class="fas fa-download me-1"></i> Export STIX'
                         + '</button>'
                         + '<button class="btn btn-sm btn-outline-secondary iris-corr-misp-btn"'
                         + ' data-cluster-id="' + iris_corr_esc(cl.cluster_id) + '"'
                         + ' title="Publish this cluster to MISP as a campaign event">'
-                        + '<i class="fas fa-share-nodes mr-1"></i> Push to MISP'
+                        + '<i class="fas fa-share-nodes me-1"></i> Push to MISP'
                         + '</button>'
                         + '</div>'
                         + '</div>'
@@ -668,7 +668,7 @@
                     + ' title="Click to see full cross-case details">'
                     + '<td><code>' + iris_corr_esc(p.ioc_value) + '</code>'
                     + ' <span class="text-muted" style="font-size:10px;opacity:0.5;">▸ details</span></td>'
-                    + '<td><span class="badge badge-light">' + iris_corr_esc(p.ioc_type_name) + '</span></td>'
+                    + '<td><span class="badge text-bg-light">' + iris_corr_esc(p.ioc_type_name) + '</span></td>'
                     + '<td>' + iris_corr_tlp_badge(p.tlp_name, p.tlp_shareable) + '</td>'
                     + '<td>' + caseLinks + '</td>'
                     + '<td><strong>' + p.case_count + '</strong></td>'
@@ -770,7 +770,7 @@
                 force: !!force,
                 csrf_token: $('#csrf_token').val(),
             };
-            btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Pushing…');
+            btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i> Pushing…');
 
             $.ajax({
                 url: '/api/v2/correlation/clusters/' + encodeURIComponent(clusterId) + '/misp-push',
@@ -780,7 +780,7 @@
                 dataType: 'json',
             }).done(function (resp) {
                 btn.prop('disabled', false)
-                   .html('<i class="fas fa-check mr-1" style="color:#2dce89;"></i> Pushed to MISP');
+                   .html('<i class="fas fa-check me-1" style="color:#2dce89;"></i> Pushed to MISP');
                 var msg = 'Published to MISP event #' + resp.misp_event_id
                         + ' — ' + resp.attributes_created + ' indicator(s), '
                         + resp.notes_attached + ' note(s).';
@@ -793,7 +793,7 @@
                 }
             }).fail(function (xhr) {
                 btn.prop('disabled', false)
-                   .html('<i class="fas fa-share-nodes mr-1"></i> Push to MISP');
+                   .html('<i class="fas fa-share-nodes me-1"></i> Push to MISP');
                 if (xhr.status === 409) {
                     var d = (xhr.responseJSON && xhr.responseJSON.data) || {};
                     if (window.confirm(
@@ -824,7 +824,7 @@
             if (!caseIds.length || !tag) return;
             if (!confirm('Apply tag "' + tag + '" to ' + caseIds.length + ' case(s) and their ' + sharedIocPairs.length + ' shared IOC(s)?')) return;
 
-            $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Applying…');
+            $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i> Applying…');
 
             $.ajax({
                 url: '/api/v2/correlation/apply-campaign-tag',
@@ -837,12 +837,12 @@
                 var skipped = (resp.already_tagged || []).length;
                 notify_success('Tag applied to ' + applied + ' case(s)' + (skipped ? ', ' + skipped + ' already tagged.' : '.'));
                 $btn.replaceWith(
-                    '<span class="badge badge-success" style="font-size:12px;padding:6px 10px;">'
-                    + '<i class="fas fa-check mr-1"></i>Tagged</span>'
+                    '<span class="badge text-bg-success" style="font-size:12px;padding:6px 10px;">'
+                    + '<i class="fas fa-check me-1"></i>Tagged</span>'
                 );
             }).fail(function () {
                 notify_error('Failed to apply campaign tag. Check console.');
-                $btn.prop('disabled', false).html('<i class="fas fa-tag mr-1"></i> Apply to ' + caseIds.length + ' case(s)');
+                $btn.prop('disabled', false).html('<i class="fas fa-tag me-1"></i> Apply to ' + caseIds.length + ' case(s)');
             });
         });
 
@@ -868,10 +868,10 @@
                 // Swap filter button label
                 var $btn = $card.find('.iris-corr-filter-btn');
                 if (isActive) {
-                    $btn.html('<i class="fas fa-filter mr-1"></i> Showing');
+                    $btn.html('<i class="fas fa-filter me-1"></i> Showing');
                     $btn.removeClass('btn-outline-secondary').addClass('btn-secondary');
                 } else {
-                    $btn.html('<i class="fas fa-filter mr-1"></i> Filter IOCs');
+                    $btn.html('<i class="fas fa-filter me-1"></i> Filter IOCs');
                     $btn.removeClass('btn-secondary').addClass('btn-outline-secondary');
                 }
             });
@@ -983,7 +983,7 @@
             // Show spinner inside the slot
             $(slot).html(
                 '<div class="d-flex align-items-center text-muted small py-2">'
-                + '<span class="spinner-border spinner-border-sm mr-2" role="status"></span>'
+                + '<span class="spinner-border spinner-border-sm me-2" role="status"></span>'
                 + 'Analyzing cluster with AI…'
                 + '</div>'
             ).show();
@@ -991,7 +991,7 @@
             // Update the button label while loading
             $('.iris-corr-narrative-btn[data-cluster-id="' + clusterId + '"]')
                 .prop('disabled', true)
-                .html('<i class="fas fa-spinner fa-spin mr-1"></i> Analyzing…');
+                .html('<i class="fas fa-spinner fa-spin me-1"></i> Analyzing…');
 
             $.ajax({
                 url: '/api/v2/correlation/cluster-narrative',
@@ -1014,13 +1014,13 @@
                 // Restore button
                 $('.iris-corr-narrative-btn[data-cluster-id="' + clusterId + '"]')
                     .prop('disabled', false)
-                    .html('<i class="fas fa-magic mr-1" style="color:rgba(139,92,246,0.9);"></i> Hide analysis');
+                    .html('<i class="fas fa-magic me-1" style="color:rgba(139,92,246,0.9);"></i> Hide analysis');
 
             }).fail(function (xhr) {
                 CORR._narrativeLoading[clusterId] = false;
                 $('.iris-corr-narrative-btn[data-cluster-id="' + clusterId + '"]')
                     .prop('disabled', false)
-                    .html('<i class="fas fa-magic mr-1" style="color:rgba(139,92,246,0.9);"></i> Analyze cluster');
+                    .html('<i class="fas fa-magic me-1" style="color:rgba(139,92,246,0.9);"></i> Analyze cluster');
 
                 // 409 = the stored narrative carries manual edits. Confirm before
                 // the server will discard them. The guard itself is server-side;
@@ -1041,7 +1041,7 @@
 
                 var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'AI call failed';
                 $(slot).html(
-                    '<div class="text-danger small py-1"><i class="fas fa-exclamation-circle mr-1"></i>' + iris_corr_esc(msg) + '</div>'
+                    '<div class="text-danger small py-1"><i class="fas fa-exclamation-circle me-1"></i>' + iris_corr_esc(msg) + '</div>'
                 ).show();
             });
         };
@@ -1068,16 +1068,16 @@
             // Provenance marker: a corrected narrative must not read as pure
             // model output, especially since it now flows into STIX exports.
             var titleIcon = edited && !showOrig
-                ? '<i class="fas fa-pen mr-1" title="Manually edited"></i>'
-                : '<i class="fas fa-magic mr-1"></i>';
+                ? '<i class="fas fa-pen me-1" title="Manually edited"></i>'
+                : '<i class="fas fa-magic me-1"></i>';
 
             var editedNote = (edited && !showOrig)
-                ? '<span class="text-muted ml-2" style="font-size:11px;font-style:italic;">edited'
+                ? '<span class="text-muted ms-2" style="font-size:11px;font-style:italic;">edited'
                     + (resp.edited_by ? ' by ' + iris_corr_esc(resp.edited_by) : '')
                     + '</span>'
                 : '';
             if (showOrig) {
-                editedNote = '<span class="ml-2" style="font-size:11px;font-style:italic;color:#9e9e9e;">showing AI original</span>';
+                editedNote = '<span class="ms-2" style="font-size:11px;font-style:italic;color:#9e9e9e;">showing AI original</span>';
             }
 
             // Edit affordances live in the header as real buttons, not as muted
@@ -1143,7 +1143,7 @@
                     nameSpan.text('— ' + title);
                 } else {
                     card.find('strong').first().after(
-                        '<span class="iris-corr-ai-name text-muted small ml-2" style="font-style:italic;">'
+                        '<span class="iris-corr-ai-name text-muted small ms-2" style="font-style:italic;">'
                         + '— ' + iris_corr_esc(title)
                         + '</span>'
                     );

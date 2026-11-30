@@ -116,8 +116,8 @@ function iris_ca_load() {
                 + '<td>' + iris_ca_esc(a.environment || '') + '</td>'
                 + '<td>' + iris_ca_esc(a.owner || '') + '</td>'
                 + '<td>' + comp + '</td>'
-                + '<td class="text-right">' + (a.sightings ? a.sightings.cases : 0) + '</td>'
-                + '<td class="text-right">' + (a.sightings ? a.sightings.alerts : 0) + '</td>'
+                + '<td class="text-end">' + (a.sightings ? a.sightings.cases : 0) + '</td>'
+                + '<td class="text-end">' + (a.sightings ? a.sightings.alerts : 0) + '</td>'
                 + '<td>' + iris_ca_esc(iris_ca_ts(a.last_seen)) + '</td></tr>';
         });
         $('#iris-ca-body').html(rows.join(''));

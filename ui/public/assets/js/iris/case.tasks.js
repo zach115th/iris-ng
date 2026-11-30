@@ -428,14 +428,14 @@ function iris_tk_render_detail() {
         // v3 swaps the header actions while editing rather than opening a modal.
         $acts.append($('<button>').attr('type', 'button')
             .addClass('btn btn-sm btn-secondary')
-            .html('<i class="fa-solid fa-xmark mr-1"></i>Cancel')
+            .html('<i class="fa-solid fa-xmark me-1"></i>Cancel')
             .on('click', function () {
                 IRIS_TK.editing = false;
                 iris_tk_render_detail();
             }));
         $acts.append($('<button>').attr('type', 'button')
             .addClass('btn btn-sm btn-primary').attr('id', 'iris-tk-f-save')
-            .html('<i class="fa-solid fa-floppy-disk mr-1"></i>Save Changes')
+            .html('<i class="fa-solid fa-floppy-disk me-1"></i>Save Changes')
             .on('click', function () { iris_tk_save_edit(task); }));
     } else {
         // Share + Markdown link — the legacy modal's ⋮ actions, kept
@@ -455,7 +455,7 @@ function iris_tk_render_detail() {
         // Both buttons drive the machinery this page already has.
         $acts.append($('<button>').attr('type', 'button')
             .addClass('btn btn-sm btn-primary')
-            .html('<i class="fa-solid fa-pen-to-square mr-1"></i>Edit Task')
+            .html('<i class="fa-solid fa-pen-to-square me-1"></i>Edit Task')
             .on('click', function () {
                 IRIS_TK.editing = true;
                 IRIS_TK.tab = 'details';
@@ -463,7 +463,7 @@ function iris_tk_render_detail() {
             }));
         $acts.append($('<button>').attr('type', 'button')
             .addClass('btn btn-sm btn-outline-danger')
-            .html('<i class="fa-solid fa-trash mr-1"></i>Delete')
+            .html('<i class="fa-solid fa-trash me-1"></i>Delete')
             .on('click', function () { delete_task(task.task_id); }));
     }
     $head.append($acts);
@@ -679,7 +679,7 @@ function iris_tk_details_body(task) {
     const assignees = task.task_assignees || [];
     if (assignees.length) {
         assignees.forEach(function (a) {
-            $as.append($('<span>').addClass('iris-tk-chip mr-1').text(a.name));
+            $as.append($('<span>').addClass('iris-tk-chip me-1').text(a.name));
         });
     } else {
         $as.append($('<span>').addClass('iris-tk-chip iris-tk-chip-none').text('Unassigned'));
@@ -694,7 +694,7 @@ function iris_tk_details_body(task) {
         const $tags = $('<span>');
         task.task_tags.split(',').forEach(function (tg) {
             if (tg.trim()) {
-                $tags.append($('<span>').addClass('iris-tk-chip iris-tk-chip-tag mr-1').text(tg.trim()));
+                $tags.append($('<span>').addClass('iris-tk-chip iris-tk-chip-tag me-1').text(tg.trim()));
             }
         });
         $meta.append(iris_tk_meta('Tags', $tags));
@@ -840,7 +840,7 @@ function iris_tk_comments_body(task) {
         .addClass('btn btn-sm btn-primary mt-2')
         .text('Comment')
         .on('click', function () { iris_tk_post_comment(task.task_id); }));
-    $form.append(IrisHelp.el('note.mentions', {cls: 'ml-2 mt-2'}));
+    $form.append(IrisHelp.el('note.mentions', {cls: 'ms-2 mt-2'}));
     $body.append($form);
     return $body;
 }
@@ -941,7 +941,7 @@ function fetch_task_links(after) {
 /* Build a status badge identical to the flat table's. */
 function tree_status_badge(task) {
     if (!task || task.status_name === undefined) { return ''; }
-    return '<span class="badge badge-' + iris_escape(task.status_bscolor || 'secondary') +
+    return '<span class="badge text-bg-' + iris_escape(task.status_bscolor || 'secondary') +
            '">' + sanitizeHTML(task.status_name) + '</span>';
 }
 
@@ -1431,7 +1431,7 @@ $(document).ready(function(){
             "data": "task_status_id",
             "render": function(data, type, row) {
                if (type === 'display') {
-                  data = '<span class="badge ml-2 badge-'+ iris_escape(row['status_bscolor']) +'">' + sanitizeHTML(row['status_name']) + '</span>';
+                  data = '<span class="badge ms-2 text-bg-'+ iris_escape(row['status_bscolor']) +'">' + sanitizeHTML(row['status_name']) + '</span>';
                }
                else if (type === 'filter' || type === 'sort'){
                   data = row['status_name']
@@ -1461,7 +1461,7 @@ $(document).ready(function(){
                     }
                     else {
                         if (type === 'display') {
-                            names = '<span class="badge badge-light ml-2">' + "Unassigned" + '</span>';
+                            names = '<span class="badge text-bg-light ms-2">' + "Unassigned" + '</span>';
                         }
                         else {
                             names = "Unassigned";
@@ -1496,7 +1496,7 @@ $(document).ready(function(){
                   let datas = "";
                   let de = data.split(',');
                   for (let tag in de) {
-                    datas += get_tag_from_data(de[tag], 'badge badge-light ml-2');
+                    datas += get_tag_from_data(de[tag], 'badge text-bg-light ms-2');
                 }
                 return datas;
               }
@@ -1505,7 +1505,7 @@ $(document).ready(function(){
           }
         ],
         rowCallback: function (nRow, data) {
-            nRow = '<span class="badge ml-2 badge-'+ iris_escape(data['status_bscolor']) +'">' + sanitizeHTML(data['status_name']) + '</span>';
+            nRow = '<span class="badge ms-2 text-bg-'+ iris_escape(data['status_bscolor']) +'">' + sanitizeHTML(data['status_name']) + '</span>';
         },
         filter: true,
         info: true,

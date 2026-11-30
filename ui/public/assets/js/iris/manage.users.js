@@ -71,9 +71,9 @@ manage_users_table = $('#users_table').dataTable( {
         "render": function (data, type, row, meta) {
             if (type === 'display') {
                 if (data == true) {
-                    data = '<span class="badge ml-2 badge-success">Active</span>';
+                    data = '<span class="badge ms-2 text-bg-success">Active</span>';
                 } else {
-                    data = '<span class="badge ml-2 badge-warning">Disabled</span>';
+                    data = '<span class="badge ms-2 text-bg-warning">Disabled</span>';
                 }
             }
             return data;

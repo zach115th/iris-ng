@@ -152,7 +152,7 @@ def _update_denied_case(caseid):
         'case_name': "{} to #{}".format("Access denied", caseid),
         'case_info': "",
         'case_id': caseid,
-        'access': '<i class="ml-2 text-danger mt-1 fa-solid fa-ban"></i>'
+        'access': '<i class="ms-2 text-danger mt-1 fa-solid fa-ban"></i>'
     }
 
 
@@ -174,7 +174,7 @@ def _update_session(caseid, eaccess_level):
         eaccess_level = [CaseAccessLevel.read_only, CaseAccessLevel.full_access]
 
     if CaseAccessLevel.read_only.value == eaccess_level:
-        restricted_access = '<i class="ml-2 text-warning mt-1 fa-solid fa-lock" title="Read only access"></i>'
+        restricted_access = '<i class="ms-2 text-warning mt-1 fa-solid fa-lock" title="Read only access"></i>'
 
     _update_current_case(caseid, restricted_access)
 

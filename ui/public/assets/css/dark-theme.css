@@ -172,6 +172,14 @@ body .nav-pills .nav-link:not(.active) {
     border: none;
 }
 
+/* ... and keyboard-focused (Bootstrap 5 recolours a focused button at a higher weight, slice 5.2b) */
+body .btn-outline-dark:focus-visible:not(:hover),
+body .btn-outline-light:focus-visible:not(:hover) {
+    background: rgba(185, 185, 185, 0.18);
+    color: #fff;
+    border: none;
+}
+
 body table.dataTable tr.dtrg-group td {
 	background-color: #ffffff21;
 }
@@ -328,13 +336,18 @@ body .vis-network {
 
 body .btn-light,
 body .btn-white,
-body .badge-light,
+body .text-bg-light,
 body input,
 body select,
 body .select2-selection,
 body .select2-container--default {
     background:rgb(6, 14, 40) !important;
     color: #cac7c7;
+}
+
+/* a light badge's text, over the theme's !important .text-bg-light (Bootstrap 5's utility, slice 5.2b) */
+body .text-bg-light {
+    color: #cac7c7 !important;
 }
 
 body .btn-light:hover,
@@ -523,7 +536,7 @@ body .modal-footer {
       border-bottom: none;
 }
 
-body .modal-header .text-right button,
+body .modal-header .text-end button,
 body .modal-header .justify-right button {
     color: #cecece;
 }
@@ -1023,6 +1036,8 @@ body .amsify-select-tag {
  * `.text-light`, `.text-white`, `.text-dark`, `.text-muted`, sidebar nav,
  * and button-styled anchors all have higher-specificity rules and stay. */
 body a                          { color: #a78bfa; }
+/* a .nav-link too - Bootstrap 5 colours it itself (slice 5.2b) */
+body .nav-link                  { color: #a78bfa; }
 body a.text-info,
 body .text-info                 { color: #a78bfa !important; }
 

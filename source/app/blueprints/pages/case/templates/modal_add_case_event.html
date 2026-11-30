@@ -22,9 +22,9 @@
     <div class="col md-12">
         <div class="row">
             <div class="col align-self-center">
-                <h4 class="modal-title mr-4">{% if event.event_id %} Event ID #{{ event.event_id }} {% else %} Add event {% endif %}
+                <h4 class="modal-title me-4">{% if event.event_id %} Event ID #{{ event.event_id }} {% else %} Add event {% endif %}
                     {% if event.event_id and event.modification_history %}
-                        <i class="fa-solid fa-clock-rotate-left ml-3 mt-2" style="cursor: pointer; font-size: 0.8em; opacity: 0.7;"
+                        <i class="fa-solid fa-clock-rotate-left ms-3 mt-2" style="cursor: pointer; font-size: 0.8em; opacity: 0.7;"
                                 title="Show event history" onclick="iris_toggle_event_history();return false;"></i>
                     {% endif %}
                 </h4>
@@ -38,24 +38,24 @@
                 {% if event.event_id and user_name %}
                     <div class="mt-1">
                         <small class="text-muted">
-                            <i class="fas fa-user mr-1"></i>Added by <b>{{ user_name }}</b>{% if event.event_added %} on {{ event.event_added.strftime('%Y-%m-%d %H:%M') }} UTC{% endif %}
+                            <i class="fas fa-user me-1"></i>Added by <b>{{ user_name }}</b>{% if event.event_added %} on {{ event.event_added.strftime('%Y-%m-%d %H:%M') }} UTC{% endif %}
                         </small>
                     </div>
                 {% endif %}
             </div>
             {% include 'modals/modal_attributes_nav.html' %}
             <div class="col ">
-                <div class="row float-right">
+                <div class="row float-end">
                 {% if event.event_id %}
                     <div class="dropdown">
                         <button class="btn bg-transparent pull-right" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
                             <span aria-hidden="true"><i class="fas fa-ellipsis-v"></i></span>
                         </button>
                         <div class="dropdown-menu pull-right" id="event_modal_quick_actions" aria-labelledby="dropdownMenuButton">
-                            <a class="dropdown-item" href="#" onclick='iris_toggle_event_history();return false;'><i class="fa-solid fa-clock-rotate-left mr-2"></i>History</a>
-                            <a class="dropdown-item" href="#" onclick='copy_object_link({{event.event_id}});return false;'><i class="fa fa-share mr-2"></i>Share</a>
-                            <a class="dropdown-item" href="#" onclick='copy_object_link_md("event", {{event.event_id}});return false;'><i class="fa-brands fa-markdown mr-2"></i>Markdown Link</a>
-                            <a class="dropdown-item" href="#" onclick='duplicate_event({{event.event_id}});return false;'><i class="fa fa-clone mr-2"></i>Duplicate</a>
+                            <a class="dropdown-item" href="#" onclick='iris_toggle_event_history();return false;'><i class="fa-solid fa-clock-rotate-left me-2"></i>History</a>
+                            <a class="dropdown-item" href="#" onclick='copy_object_link({{event.event_id}});return false;'><i class="fa fa-share me-2"></i>Share</a>
+                            <a class="dropdown-item" href="#" onclick='copy_object_link_md("event", {{event.event_id}});return false;'><i class="fa-brands fa-markdown me-2"></i>Markdown Link</a>
+                            <a class="dropdown-item" href="#" onclick='duplicate_event({{event.event_id}});return false;'><i class="fa fa-clone me-2"></i>Duplicate</a>
                         </div>
                     </div>
                     <button type="button" class="btn bg-transparent btn-xs" onclick="comment_element({{ event.event_id }}, 'timeline/events')" title="Comments">
@@ -65,8 +65,8 @@
                     </button>
                 {% endif %}
 
-                    <button class="float-right btn bg-transparent" title="Minimize" data-iris-minimize="modal_add_event" data-iris-minimize-title="{% if event.event_id %} Event ID #{{ event.event_id }} {% else %} Add event {% endif %}"> <i class='fa fa-minus'></i> </button>
-                    <button type="button" class="float-right btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
+                    <button class="float-end btn bg-transparent" title="Minimize" data-iris-minimize="modal_add_event" data-iris-minimize-title="{% if event.event_id %} Event ID #{{ event.event_id }} {% else %} Add event {% endif %}"> <i class='fa fa-minus'></i> </button>
+                    <button type="button" class="float-end btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
                         aria-hidden="true"><i class="fa fa-times"></i></span></button>
                 </div>
             </div>
@@ -81,9 +81,9 @@
     {% if event.event_id %}
     <div id="iris-event-history-panel" class="card mb-3" style="display:none; border: 1px solid rgba(139, 92, 246, 0.35); background: rgba(139, 92, 246, 0.06);">
         <div class="card-header d-flex align-items-center" style="padding: 8px 14px;">
-            <i class="fa-solid fa-clock-rotate-left mr-2" style="color:#b794f6;"></i>
+            <i class="fa-solid fa-clock-rotate-left me-2" style="color:#b794f6;"></i>
             <span style="font-weight:600;">Event history</span>{{ help_tip('event.history') }}
-            <button type="button" class="btn btn-xs bg-transparent ml-auto" onclick="iris_toggle_event_history();return false;" title="Hide">
+            <button type="button" class="btn btn-xs bg-transparent ms-auto" onclick="iris_toggle_event_history();return false;" title="Hide">
                 <i class="fa fa-times"></i>
             </button>
         </div>
@@ -100,9 +100,9 @@
                 {% elif 'comment' in act %}{% set icon = 'fa-comment' %}{% set col = '#94a3b8' %}
                 {% else %}{% set icon = 'fa-pen' %}{% set col = '#cbd5e1' %}{% endif %}
                 <li class="mb-2 d-flex">
-                    <i class="fa-solid {{ icon }} mr-2 mt-1" style="color:{{ col }}; width: 14px; text-align:center;"></i>
+                    <i class="fa-solid {{ icon }} me-2 mt-1" style="color:{{ col }}; width: 14px; text-align:center;"></i>
                     <div>
-                        <span style="font-weight:600; text-transform:capitalize;">{{ act }}</span>{% if 'promoted' in act %}{{ help_tip('wt.promote', cls='mr-1') }}{% endif %}
+                        <span style="font-weight:600; text-transform:capitalize;">{{ act }}</span>{% if 'promoted' in act %}{{ help_tip('wt.promote', cls='me-1') }}{% endif %}
                         <span class="text-muted">by</span> <code>{{ entry.user }}</code>
                         <div class="text-muted" style="font-size: 11px;">{{ mod|format_datetime('%Y-%m-%d %H:%M:%S') }}</div>
                     </div>
@@ -165,13 +165,11 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div class="row ml-2" id="event_date_convert" style="display:none;">
+                                <div class="row ms-2" id="event_date_convert" style="display:none;">
                                     <div class="input-group ">
                                         <input class="form-control col-9" type="text" id="event_date_convert_input" placeholder="Enter date in any format and submit to try auto-parsing">
-                                        <div class="input-group-append">
-                                            <button class="btn btn-sm btn-outline-secondary mr-2" type="button" onclick="time_converter();return false;">Submit</button>
-                                            <button class="btn btn-sm btn-outline" type="button" onclick="hide_time_converter();return false;"><i class="fas fa-magic"></i></button>
-                                        </div>
+                                        <button class="btn btn-sm btn-outline-secondary me-2" type="button" onclick="time_converter();return false;">Submit</button>
+                                        <button class="btn btn-sm btn-outline" type="button" onclick="hide_time_converter();return false;"><i class="fas fa-magic"></i></button>
                                     </div>
                                     <span id="convert_bad_feedback" class="text-danger"></span>
                                 </div>
@@ -195,9 +193,9 @@
                                     <div class="form-group col-12">
                                         <div class="md_description_field">
                                             <div class="form-group mt--2">
-                                                    <button type="button" class="float-right icon-note btn btn-circle btn-sm mt-2" onclick="edit_in_event_desc();" >
+                                                    <button type="button" class="float-end icon-note btn btn-circle btn-sm mt-2" onclick="edit_in_event_desc();" >
                                                     </button>
-                                                    <button type="button" style="display: none;" class="btn btn-dark btn-sm float-right mr-2 mt-2"
+                                                    <button type="button" style="display: none;" class="btn btn-dark btn-sm float-end me-2 mt-2"
                                                             onclick="preview_event_description();" id="event_preview_button"><i class="fa-solid fa-eye"></i></button>
                                             </div>
                                             <div class="row">
@@ -206,7 +204,7 @@
                                             </div>
                                             <div class="row" style="margin-left:0px;">
                                                 <div class="col-12" id="container_event_desc_content">
-                                                    <div id="event_description" contenteditable="true" spellcheck="true" class="mr-2" data-theme="dark">{% if event.event_content %}{{ event.event_content  }}{% endif %}</div>
+                                                    <div id="event_description" contenteditable="true" spellcheck="true" class="me-2" data-theme="dark">{% if event.event_content %}{{ event.event_content  }}{% endif %}</div>
                                                     <textarea id="event_desc_content" rows="10" cols="82" style="display: none"></textarea>
                                                 </div>
                                                 <div class="col-12" id="container_event_description" style="display:none">
@@ -227,12 +225,12 @@
                                            pollutes the field's accessible name. The row keeps the layout
                                            the label used to provide. #}
                                         <div class="d-flex align-items-center mb-2" style="gap: 8px; flex-wrap: wrap;">
-                                            <label for="event_tags" class="mb-0">Event tags</label>{{ help_tip('common.tags', cls='ml-0') }}
+                                            <label for="event_tags" class="mb-0">Event tags</label>{{ help_tip('common.tags', cls='ms-0') }}
                                             <button type="button" id="iris-attack-suggest-btn"
                                                 title="Suggest MITRE ATT&CK techniques from the event title + description"
                                                 style="background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(139, 92, 246, 0.45); color: #d4c4ff; font-size: 11px; line-height: 1; padding: 3px 8px; border-radius: 999px; cursor: pointer;">
                                                 &#x2728; Suggest ATT&amp;CK
-                                            </button>{{ help_tip('event.attack_suggest', cls='ml-0') }}
+                                            </button>{{ help_tip('event.attack_suggest', cls='ms-0') }}
                                             <span id="iris-attack-suggest-status" style="font-size: 11px; color: #9ca3af;"></span>
                                             {# iris-next: AI tag suggester pill — placed inline next to Suggest ATT&CK. #}
                                             {% set tagsuggest_object_type = "event" %}
@@ -323,7 +321,7 @@
            what the timeline bundle binds the save to. #}
         <div class="iris-evm-footer">
             {% if event.event_id %}
-            <button type="button" class="btn btn-outline-danger mr-auto"
+            <button type="button" class="btn btn-outline-danger me-auto"
             onclick="delete_event({{ event.event_id }} );">Delete</button>
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
             <button type="button" class="btn btn-primary" id="submit_new_event"
@@ -480,7 +478,7 @@ $('#event_category_id').selectpicker({
         var conf = (typeof ukc.confidence === 'number') ? '  ·  ' + Math.round(ukc.confidence * 100) + '%' : '';
         pill.textContent = 'UKC #' + ukc.number + '  ' + ukc.name + '  (' + ukc.stage + ' stage)' + conf;
         line.appendChild(pill);
-        var ukcHelp = window.IrisHelp ? IrisHelp.el('event.ukc_phase', {cls: 'ml-0'}) : null;
+        var ukcHelp = window.IrisHelp ? IrisHelp.el('event.ukc_phase', {cls: 'ms-0'}) : null;
         if (ukcHelp) { line.appendChild(ukcHelp); }
 
         var applyBtn = document.createElement('button');

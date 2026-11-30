@@ -275,7 +275,7 @@
                     '<div class="mb-1">' + F.chip(f) + ' <span class="iris-fl-muted">' +
                     (clearing ? 'Why is the flag removed?' : (f.kind === 'exception' ? 'Why is this asset an exception?' : 'Why is the flag set?')) +
                     '</span></div>' +
-                    (f.requires_reason || clearing ? '<label class="sr-only" for="iris-fl-reason">Reason</label><textarea id="iris-fl-reason" class="form-control form-control-sm" data-fl="reason" placeholder="Reason' +
+                    (f.requires_reason || clearing ? '<label class="visually-hidden" for="iris-fl-reason">Reason</label><textarea id="iris-fl-reason" class="form-control form-control-sm" data-fl="reason" placeholder="Reason' +
                         (f.requires_reason ? ' (required)' : ' (optional)') + '">' + F.esc(st.pending.reason || '') + '</textarea>' : '') +
                     (f.requires_decision && !clearing ? '<div class="mt-2"><label for="iris-fl-decision" class="iris-fl-muted mb-1">Decision</label>' + IrisHelp.icon('flags.requires_decision') +
                         '<select id="iris-fl-decision" class="form-control form-control-sm" data-fl="decision">' + decisionOptions(st) + '</select>' +
@@ -402,7 +402,7 @@
             '<div class="d-flex flex-wrap" style="gap:6px;">' +
             '<button type="button" class="btn btn-sm btn-outline-secondary" data-fs="refresh">Refresh</button>' +
             '<div class="dropdown"><button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-fs="presetbtn">Load preset</button>' +
-            '<div class="dropdown-menu dropdown-menu-right dropdown-menu-end" data-fs="presets" style="min-width:320px;"></div></div>' + IrisHelp.icon('flags.preset') +
+            '<div class="dropdown-menu dropdown-menu-end" data-fs="presets" style="min-width:320px;"></div></div>' + IrisHelp.icon('flags.preset') +
             '<button type="button" class="btn btn-sm btn-primary" data-fs="new">+ Add flag</button></div></div>' +
             '<div class="px-3 pb-2 iris-fl-muted" data-fs="msg" role="status"></div></div>' +
             '<div class="iris-fl-set-wrap"><div class="iris-fl-panel" style="flex:1 1 55%;min-width:0;">' +
@@ -437,8 +437,8 @@
                     '<span class="iris-fl-dot" style="color:' + c + ';background:' + rgba(c, 0.14) + ';">' + F.icon(f.icon, 14) + '</span>' +
                     '<span class="iris-fl-li-main"><b>' + F.esc(f.name) + '</b><div>' + F.esc(f.description || '') + '</div></span>' +
                     F.kindBadge(f.kind) +
-                    (f.requires_reason ? '<span title="Requires a reason" style="color:#f4c430;">' + F.svg(MSG_ICON, 12) + '<span class="sr-only">Requires a reason</span></span>' : '') +
-                    (f.requires_decision ? '<span title="Requires a decision" style="color:#f4c430;">' + F.svg(GAVEL, 12) + '<span class="sr-only">Requires a decision</span></span>' : '') +
+                    (f.requires_reason ? '<span title="Requires a reason" style="color:#f4c430;">' + F.svg(MSG_ICON, 12) + '<span class="visually-hidden">Requires a reason</span></span>' : '') +
+                    (f.requires_decision ? '<span title="Requires a decision" style="color:#f4c430;">' + F.svg(GAVEL, 12) + '<span class="visually-hidden">Requires a decision</span></span>' : '') +
                     '<span class="iris-fl-use">' + Number(f.in_use_count || 0) + ' asset' + (Number(f.in_use_count) === 1 ? '' : 's') + '</span></li>';
             }).join(''));
         }
@@ -542,10 +542,10 @@
                 v.kinds.map(function (k) {
                     return '<button type="button" class="iris-fl-kindcard" role="radio" aria-checked="' + (k.value === cur.kind) + '" data-kind="' + F.esc(k.value) + '"><b>' + F.esc(k.label) + '</b><small>' + F.esc(k.description) + '</small></button>';
                 }).join('') + '</div></div>' +
-                '<div class="custom-control custom-switch mb-2"><input type="checkbox" class="custom-control-input" id="fl-reason"' + (cur.requires_reason ? ' checked' : '') + '>' +
-                '<label class="custom-control-label" for="fl-reason"><b>Requires a reason</b> <span class="iris-fl-muted">- setting or removing this flag asks for a written reason.</span></label>' + IrisHelp.icon('flags.requires_reason') + '</div>' +
-                '<div class="custom-control custom-switch mb-2"><input type="checkbox" class="custom-control-input" id="fl-decision"' + (cur.requires_decision ? ' checked' : '') + '>' +
-                '<label class="custom-control-label" for="fl-decision"><b>Requires a decision</b> <span class="iris-fl-muted">- setting this flag must cite an approved war-room decision (e.g. risk acceptance).</span></label>' + IrisHelp.icon('flags.requires_decision') + '</div>' +
+                '<div class="iris-check form-switch mb-2"><input type="checkbox" class="form-check-input" id="fl-reason"' + (cur.requires_reason ? ' checked' : '') + '>' +
+                '<label class="form-check-label" for="fl-reason"><b>Requires a reason</b> <span class="iris-fl-muted">- setting or removing this flag asks for a written reason.</span></label>' + IrisHelp.icon('flags.requires_reason') + '</div>' +
+                '<div class="iris-check form-switch mb-2"><input type="checkbox" class="form-check-input" id="fl-decision"' + (cur.requires_decision ? ' checked' : '') + '>' +
+                '<label class="form-check-label" for="fl-decision"><b>Requires a decision</b> <span class="iris-fl-muted">- setting this flag must cite an approved war-room decision (e.g. risk acceptance).</span></label>' + IrisHelp.icon('flags.requires_decision') + '</div>' +
                 '<div class="mt-2 iris-fl-muted">Preview <span data-fl-preview></span></div>';
             var $m = F.modal({title: f ? 'Edit flag' : 'Add flag', subtitle: f ? '' : 'Create a new asset flag. It is appended to the end of the list.',
                 body: body, footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +

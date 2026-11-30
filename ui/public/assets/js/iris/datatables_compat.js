@@ -1,7 +1,7 @@
 /*
  * DataTables 3 drawn and behaving as DataTables 1.10.16 did (backlog #44 slice 3.5).
  *
- * Loaded right after plugin/datatables/dataTables.min.js and dataTables.bootstrap4.min.js in each layout, before any
+ * Loaded right after plugin/datatables/dataTables.min.js and dataTables.bootstrap5.min.js in each layout, before any
  * extension or page script. DataTables 3 still attaches to the jQuery the layouts load first ($.fn.dataTable,
  * $.fn.DataTable, events through jQuery), so the pages keep their code; what changed since 1.10.16 is put back here:
  *
@@ -39,7 +39,7 @@
     var deep = DT.util.object.assignDeep;
 
     deep(DT.ext.classes, {
-        container: 'dt-container dataTables_wrapper container-fluid dt-bootstrap4',
+        container: 'dt-container dataTables_wrapper container-fluid dt-bootstrap5',
         empty: {row: 'dt-empty dataTables_empty'},
         info: {container: 'dt-info dataTables_info'},
         length: {container: 'dt-length dataTables_length', select: 'form-control form-control-sm'},
@@ -89,7 +89,21 @@
         DT.ext.renderer.pagingButton.bootstrap = function (settings, buttonType, content, active, disabled) {
             if (typeof buttonType === 'number') { content = String(buttonType + 1); }
             if (buttonType === 'ellipsis') { disabled = true; }
-            return button.call(this, settings, buttonType, content, active, disabled);
+            var r = button.call(this, settings, buttonType, content, active, disabled);
+            // 1.10.16 (and DataTables' Bootstrap 4 integration) drew each pager item as <a class="page-link" href="#">
+            // (no href when disabled); the Bootstrap 5 integration draws a <button>: the link is kept, so the pager
+            // looks as it did (the theme's rules name the link). DataTables sets its attributes on the element
+            // returned here, after this call.
+            var b = r && r.clicker;
+            if (b && b.tagName === 'BUTTON') {
+                var a = document.createElement('a');
+                if (!disabled) { a.setAttribute('href', '#'); }
+                a.className = b.className;
+                while (b.firstChild) { a.appendChild(b.firstChild); }
+                b.parentNode.replaceChild(a, b);
+                r.clicker = a;
+            }
+            return r;
         };
     }
 

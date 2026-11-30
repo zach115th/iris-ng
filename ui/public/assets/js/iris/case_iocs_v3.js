@@ -156,7 +156,7 @@ function iris_ci_vuln_html(r) {
         inner = '<span class="text-muted">not in the catalogue</span> · <a href="/vulnerabilities">open the catalogue</a>';
     }
     return '<span class="iris-ci-field"><span class="lbl">Catalogue</span>' +
-        IrisHelp.icon('vuln.ioc_link', {cls: 'mr-1'}) + inner + '</span>';
+        IrisHelp.icon('vuln.ioc_link', {cls: 'me-1'}) + inner + '</span>';
 }
 
 /* iris-ng #130: a `?shared=<ioc_id>` link (the MD links notes carry, the
@@ -993,7 +993,7 @@ function iris_ci_intel_tab_html(r) {
     }
     var out = '<div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">' +
         '<span style="color:#9a9aa5; font-size:0.74rem;">Enrichment recorded by modules</span>' +
-        IrisHelp.icon('ioc.enrichment', {cls: 'ml-0'}) +
+        IrisHelp.icon('ioc.enrichment', {cls: 'ms-0'}) +
         '<div class="iris-cshell-menuwrap" style="margin-left:auto;">' +
         '<button type="button" class="iris-cshell-btn" id="iris-ci-modbtn">Run enrichment &#9662;</button>' +
         menu + '</div></div>';
@@ -1720,7 +1720,7 @@ function iris_ci_render_detail() {
         iris_ci_load_assets();
         body += '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
             '<span style="color:#e8e8ee; font-weight:600; font-size:0.9rem;">Linked assets</span>' +
-            IrisHelp.icon('asset.ioc_links', {cls: 'ml-0'}) +
+            IrisHelp.icon('asset.ioc_links', {cls: 'ms-0'}) +
             '<span class="text-muted" style="font-size:0.74rem;">' +
             assets.length + '</span>' +
             '<span style="margin-left:auto; display:inline-flex; align-items:center; gap:10px;">' +
@@ -1735,7 +1735,7 @@ function iris_ci_render_detail() {
     } else if (IRIS_CI.tab === 'notes') {
         body += '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
             '<span style="color:#e8e8ee; font-weight:600; font-size:0.9rem;">Source notes</span>' +
-            IrisHelp.icon('ioc.source_notes', {cls: 'ml-0'}) +
+            IrisHelp.icon('ioc.source_notes', {cls: 'ms-0'}) +
             '<span class="text-muted" style="font-size:0.74rem;">' +
             notes.length + '</span></div>';
         body += notes.length
@@ -1744,7 +1744,7 @@ function iris_ci_render_detail() {
     } else if (IRIS_CI.tab === 'cases') {
         body += '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
             '<span style="color:#e8e8ee; font-weight:600; font-size:0.9rem;">Also seen in</span>' +
-            IrisHelp.icon('ioc.cross_case', {cls: 'ml-0'}) +
+            IrisHelp.icon('ioc.cross_case', {cls: 'ms-0'}) +
             '<span class="text-muted" style="font-size:0.74rem;">' +
             cases.length + ' case' + (cases.length === 1 ? '' : 's') +
             '</span></div>';
@@ -1769,7 +1769,7 @@ function iris_ci_render_detail() {
                stored description of exactly this type */
             '<span class="iris-ci-field"><span class="lbl">Type</span>' +
             IrisHelp.icon('common.ioc_type',
-                          {target: '#iris-ci-d-type', cls: 'mr-1'}) +
+                          {target: '#iris-ci-d-type', cls: 'me-1'}) +
             '<span id="iris-ci-d-type">' +
             iris_ci_esc(iris_ci_type(r)) + '</span></span>' +
             iris_ci_vuln_html(r) +
@@ -1777,7 +1777,7 @@ function iris_ci_render_detail() {
             (tags.length
                 ? '<div style="margin-top:8px; display:flex; gap:4px; flex-wrap:wrap; align-items:center;">' +
                   '<span class="lbl" style="color:#7a7a85; font-size:0.62rem; letter-spacing:0.08em; text-transform:uppercase; margin-right:4px;">Tags</span>' +
-                  IrisHelp.icon('common.tags', {cls: 'ml-0 mr-1'}) +
+                  IrisHelp.icon('common.tags', {cls: 'ms-0 me-1'}) +
                   tags.map(function (t) {
                       return '<span class="iris-ci-tag">' + iris_ci_esc(t) +
                           '</span>'; }).join('') + '</div>' : '') +

@@ -20,7 +20,7 @@
                     <div class="card-title">Mail rules {{ help_tip('mail.rule') }}</div>
                     <div class="text-muted"><small>Ordered rules that turn incoming email into alerts. Configure the IMAP mailbox on the <a href="/manage/settings?cid={{ session['current_case'].case_id }}">Server settings</a> page.</small></div>
                 </div>
-                <div><button type="button" class="btn btn-sm btn-dark ml-2" onclick="iris_mail_poll_now();">Poll now</button>{{ help_tip('mail.polling') }}</div>
+                <div><button type="button" class="btn btn-sm btn-dark ms-2" onclick="iris_mail_poll_now();">Poll now</button>{{ help_tip('mail.polling') }}</div>
             </div>
         </div>
         <div class="card-body">
@@ -28,7 +28,7 @@
                                 <p>Evaluated in priority order (lowest first); the first enabled match wins. A <b>fallback</b> rule always runs after every ordinary rule; with no conditions it matches anything. Rules decide which customer an alert lands under. Optional AI triage, switched on in Server settings, can refine each alert's severity and classification.{{ help_tip('mail.ai_triage') }}</p>
                                 <div class="mb-2">
                                     <button type="button" class="btn btn-sm btn-dark" onclick="iris_mail_rule_new();">Add rule</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="iris_mail_rules_load();">Refresh</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_mail_rules_load();">Refresh</button>
                                 </div>
                                 <table class="table table-sm table-striped" id="iris-mail-rules-table">
                                     <thead><tr><th>Priority {{ help_tip('mail.priority') }}</th><th>Name</th><th>Action {{ help_tip('mail.action') }}</th><th>Customer {{ help_tip('common.customer') }}</th><th>Conditions {{ help_tip('mail.conditions') }}</th><th>Enabled</th><th>Fallback {{ help_tip('mail.fallback') }}</th><th></th></tr></thead>
@@ -103,13 +103,13 @@
                                         </div>
                                         <div class="col-md-4 pt-4">
                                             <button type="button" class="btn btn-sm btn-dark" onclick="iris_mail_rule_test();">Test conditions</button>
-                                            <span id="mr-test-result" class="ml-2"></span>
+                                            <span id="mr-test-result" class="ms-2"></span>
                                         </div>
                                     </div>
                                     <div class="mt-2">
                                         <button type="button" class="btn btn-sm btn-primary" onclick="iris_mail_rule_save();">Save rule</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="iris_mail_rule_cancel();">Cancel</button>
-                                        <span id="mr-save-result" class="ml-2"></span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_mail_rule_cancel();">Cancel</button>
+                                        <span id="mr-save-result" class="ms-2"></span>
                                     </div>
                                 </div>
 

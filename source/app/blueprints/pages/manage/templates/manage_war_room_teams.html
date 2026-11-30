@@ -24,7 +24,7 @@
                 </div>
                 <div>
                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="iris_wrt_load();">Refresh</button>
-                    <button type="button" class="btn btn-sm btn-dark ml-2" onclick="iris_wrt_new();">+ Add team</button>
+                    <button type="button" class="btn btn-sm btn-dark ms-2" onclick="iris_wrt_new();">+ Add team</button>
                 </div>
             </div>
         </div>
@@ -33,11 +33,11 @@
             <div id="iris-wrt-editor" style="display:none; border:1px solid rgba(139,92,246,0.35); border-radius:6px; padding:14px;" class="mb-3">
                 <h4 id="iris-wrt-editor-title">New team template</h4>
                 <input type="hidden" id="wrt-edit-id" value="">
-                <div class="form-row">
+                <div class="row gx-2">
                     <div class="form-group col-md-4">
                         <label for="wrt-name">Team name</label>{{ help_tip('room.leadership_team') }}
                         <div class="input-group">
-                            <div class="input-group-prepend"><span class="input-group-text">@</span></div>
+                            <span class="input-group-text">@</span>
                             <input type="text" class="form-control" id="wrt-name" maxlength="64" placeholder="leadership" autocomplete="off">
                         </div>
                         <small class="text-muted">Letters, digits, dot, underscore, dash. Stored lower-case — this is what people type after @.</small>
@@ -59,7 +59,7 @@
                 </div>
                 <div>
                     <button type="button" class="btn btn-sm btn-primary" onclick="iris_wrt_save();">Save team</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="iris_wrt_cancel();">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_wrt_cancel();">Cancel</button>
                 </div>
             </div>
 
@@ -128,7 +128,7 @@ function iris_wrt_render() {
         up.disabled = i === 0;
         up.addEventListener('click', function () { iris_wrt_move(i, -1); });
         var down = document.createElement('button');
-        down.className = 'btn btn-xs btn-outline-secondary ml-1'; down.textContent = '↓'; down.title = 'Move down';
+        down.className = 'btn btn-xs btn-outline-secondary ms-1'; down.textContent = '↓'; down.title = 'Move down';
         down.disabled = i === IRIS_WRT.rows.length - 1;
         down.addEventListener('click', function () { iris_wrt_move(i, 1); });
         tdOrd.appendChild(up); tdOrd.appendChild(down);
@@ -142,12 +142,12 @@ function iris_wrt_render() {
         var tdDesc = document.createElement('td'); tdDesc.textContent = t.description || '';
         var tdAct = document.createElement('td'); tdAct.textContent = t.is_active ? 'Yes' : 'No';
         var tdBtn = document.createElement('td');
-        tdBtn.className = 'text-right';
+        tdBtn.className = 'text-end';
         var be = document.createElement('button');
         be.className = 'btn btn-xs btn-outline-secondary'; be.textContent = 'Edit';
         be.addEventListener('click', function () { iris_wrt_edit(t.id); });
         var bd = document.createElement('button');
-        bd.className = 'btn btn-xs btn-outline-danger ml-1'; bd.textContent = 'Delete';
+        bd.className = 'btn btn-xs btn-outline-danger ms-1'; bd.textContent = 'Delete';
         bd.addEventListener('click', function () { iris_wrt_delete(t.id, t.name); });
         tdBtn.appendChild(be); tdBtn.appendChild(bd);
         [tdOrd, tdName, tdDesc, tdAct, tdBtn].forEach(function (td) { tr.appendChild(td); });

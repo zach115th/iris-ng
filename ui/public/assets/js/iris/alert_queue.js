@@ -211,12 +211,12 @@
             el('span', {cls: 'aq-views', role: 'group', 'aria-label': 'View'}, [
                 viewBtn('list', 'List view'), viewBtn('split', 'Split triage'), viewBtn('board', 'Board view')])
         ]));
-        var help = window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.alert', {cls: 'ml-2'}) : null;
+        var help = window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.alert', {cls: 'ms-2'}) : null;
         if (help) { byId('aq-title-help').appendChild(help); }
-        var helpViews = window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.views', {cls: 'ml-1'}) : null;
+        var helpViews = window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.views', {cls: 'ms-1'}) : null;
         if (helpViews) { root.querySelector('.aq-head').appendChild(helpViews); }
         root.appendChild(el('div', {cls: 'aq-querywrap'}, [el('div', {id: 'aq-querybar', cls: 'aq-querybar'}),
-                                                           window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.search', {cls: 'ml-1'}) : null]));
+                                                           window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.search', {cls: 'ms-1'}) : null]));
         root.appendChild(el('form', {id: 'aq-filter-panel', cls: 'aq-filter', hidden: true, on: {submit: function (e) { e.preventDefault(); applyFilters(); }}}));
         root.appendChild(el('div', {id: 'aq-error', cls: 'aq-alert', role: 'alert', hidden: true}));
         root.appendChild(el('div', {id: 'aq-body', cls: 'aq-body'}, [
@@ -411,8 +411,8 @@
         });
         return el('div', {cls: 'aq-qfoot'}, [
             el('span', {cls: 'aq-hints'}, [el('kbd', {text: 'j / k'}), ' navigate ', el('kbd', {text: 'e'}), ' escalate ', el('kbd', {text: 'x'}), ' select ', el('kbd', {text: 'm'}), ' merge',
-                                          window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.keyboard', {cls: 'ml-1'}) : null,
-                                          window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.queue_clusters', {cls: 'ml-1'}) : null]),
+                                          window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.keyboard', {cls: 'ms-1'}) : null,
+                                          window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.queue_clusters', {cls: 'ms-1'}) : null]),
             el('span', {cls: 'aq-spacer'}),
             per,
             el('button', {type: 'button', cls: 'aq-btn aq-btn--sm', id: 'aq-prev', text: 'Prev', disabled: !r || r.page <= 1, on: {click: function () { Q.params.page -= 1; load(); }}}),
@@ -618,7 +618,7 @@
         });
         var desc = Q.vocab.board_groups.filter(function (g) { return g.key === Q.params.board; })[0];
         main.appendChild(el('div', {cls: 'aq-board-head'}, [groupSel, el('span', {cls: 'aq-dim', text: desc ? desc.description + '.' : ''}),
-                                                            window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.views', {cls: 'ml-1'}) : null]));
+                                                            window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.views', {cls: 'ms-1'}) : null]));
         if (!b) { main.appendChild(el('p', {cls: 'aq-empty', text: 'The board could not be shown.'})); return; }
         var field = b.group === 'severity' ? 'alert_severity_id' : 'alert_status_id';
         var columns = b.columns || [];
@@ -709,12 +709,12 @@
 
     function filterHelp(name) {
         if (!window.IrisHelp || !window.IrisHelp.el) { return null; }
-        if (name === 'alert_source') { return window.IrisHelp.el('alert.source', {cls: 'ml-1'}); }
-        if (name === 'source_reference') { return window.IrisHelp.el('alert.source_reference', {cls: 'ml-1'}); }
-        if (name === 'source_start_date') { return window.IrisHelp.el('alert.source_event_time', {cls: 'ml-1'}); }
-        if (name === 'creation_start_date') { return window.IrisHelp.el('alert.creation_time', {cls: 'ml-1'}); }
-        if (name === 'alert_owner_id') { return window.IrisHelp.el('alert.owner', {cls: 'ml-1'}); }
-        if (name === 'case_id') { return window.IrisHelp.el('alert.linked_cases', {cls: 'ml-1'}); }
+        if (name === 'alert_source') { return window.IrisHelp.el('alert.source', {cls: 'ms-1'}); }
+        if (name === 'source_reference') { return window.IrisHelp.el('alert.source_reference', {cls: 'ms-1'}); }
+        if (name === 'source_start_date') { return window.IrisHelp.el('alert.source_event_time', {cls: 'ms-1'}); }
+        if (name === 'creation_start_date') { return window.IrisHelp.el('alert.creation_time', {cls: 'ms-1'}); }
+        if (name === 'alert_owner_id') { return window.IrisHelp.el('alert.owner', {cls: 'ms-1'}); }
+        if (name === 'case_id') { return window.IrisHelp.el('alert.linked_cases', {cls: 'ms-1'}); }
         return null;
     }
 
@@ -747,10 +747,10 @@
         var custom = el('textarea', {id: 'aqf-custom_conditions', name: 'custom_conditions', cls: 'aq-input aq-custom', rows: '4', spellcheck: 'false', 'aria-label': 'Custom conditions (JSON)'});
         custom.value = filterValue('custom_conditions');
         p.appendChild(el('div', {cls: 'aq-label-row aq-filter-title'}, [el('span', {cls: 'aq-label', text: 'Filter fields'}),
-                                                                        window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.filters', {cls: 'ml-1'}) : null]));
+                                                                        window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.filters', {cls: 'ms-1'}) : null]));
         p.appendChild(grid);
         p.appendChild(el('div', {cls: 'aq-label-row aq-custom-help'}, [el('span', {cls: 'aq-label', text: 'Custom conditions (JSON)'}),
-                                                                       window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.custom_conditions', {cls: 'ml-1'}) : null]));
+                                                                       window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.custom_conditions', {cls: 'ms-1'}) : null]));
         p.appendChild(el('details', {cls: 'aq-custom-wrap', open: filterValue('custom_conditions') ? true : null}, [
             el('summary', {text: 'Edit the conditions'}),
             custom,
@@ -760,7 +760,7 @@
         var saved = el('select', {id: 'aq-saved', cls: 'aq-input aq-input--saved', 'aria-label': 'Saved filters', on: {change: applySaved}}, [el('option', {value: '', text: 'Saved filters…'})]);
         p.appendChild(el('div', {cls: 'aq-filter-foot'}, [
             saved,
-            window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.saved_filters', {cls: 'ml-1'}) : null,
+            window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.saved_filters', {cls: 'ms-1'}) : null,
             el('button', {type: 'button', cls: 'aq-btn aq-btn--sm', id: 'aq-saved-delete', text: 'Delete saved', disabled: true, on: {click: deleteSaved}}),
             el('span', {cls: 'aq-spacer'}),
             el('button', {type: 'button', cls: 'aq-btn aq-btn--sm', id: 'aq-filter-clear', text: 'Clear', on: {click: clearFilters}}),
@@ -917,7 +917,7 @@
             tags.node,
             el('label', {cls: 'aq-field', 'for': 'aq-na-note'}, [el('span', {cls: 'aq-label', text: 'Note'}), note])
         ]);
-        var helpNew = window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.new_alert', {cls: 'ml-1'}) : null;
+        var helpNew = window.IrisHelp && window.IrisHelp.el ? window.IrisHelp.el('alert.new_alert', {cls: 'ms-1'}) : null;
         if (helpNew) { body.firstChild.appendChild(helpNew); }
         var dlg = dialogShell('New alert', body, 'Create alert', function (err, ok) {
             var missing = [[title.input, 'a title'], [customer.input, 'a customer'], [severity.input, 'a severity'], [status.input, 'a status'], [classification.input, 'a classification']]

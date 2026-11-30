@@ -19,33 +19,27 @@
                     <div class="mt-4">
                         <div class="input-group mb-4">
                             {{ form.case_customer(class="selectpicker form-control") }}
-                            {{ help_tip('common.customer', cls='align-self-center ml-2') }}
+                            {{ help_tip('common.customer', cls='align-self-center ms-2') }}
                         </div>
                         <div class="input-group mb-4">
-                            <div class="input-group-prepend">
-                                <span class="input-group-text">Case name *</span>
-                            </div>
+                            <span class="input-group-text">Case name *</span>
                             {{ form.case_name(class="form-control", type="text") }}
                         </div>
 
                         <div class="input-group mb-4">
                             {{ form.case_template_id(class="selectpicker form-control", data_actions_box="true") }}
-                            {{ help_tip('tpl.case_template', cls='align-self-center ml-2') }}
+                            {{ help_tip('tpl.case_template', cls='align-self-center ms-2') }}
                         </div>
                         <div class="input-group mb-4">
                             {{ form.classification_id(class="selectpicker form-control") }}
-                            {{ help_tip('common.case_classification', target='#classification_id', cls='align-self-center ml-2') }}
+                            {{ help_tip('common.case_classification', target='#classification_id', cls='align-self-center ms-2') }}
                         </div>
                         <div class="input-group mb-4">
-                            <div class="input-group-prepend">
-                                <span class="input-group-text">Short description *</span>
-                            </div>
+                            <span class="input-group-text">Short description *</span>
                             {{ form.case_description(class="form-control", type="text") }}
                         </div>
                         <div class="input-group mb-4">
-                            <div class="input-group-prepend">
-                                <span class="input-group-text">SOC ticket ID {{ help_tip('case.soc_id') }}</span>
-                            </div>
+                            <span class="input-group-text">SOC ticket ID {{ help_tip('case.soc_id') }}</span>
                             {{ form.case_soc_id(class="form-control", type="text") }}
                         </div>
 
@@ -58,7 +52,7 @@
                             <div class="d-flex align-items-center mb-2" style="gap: 8px;">
                                 <label for="iris-newcase-ciip" class="mb-0"><strong>Critical infrastructure sector(s) *</strong></label>
                                 <span class="text-muted small">required — DHS CIIP taxonomy</span>
-                                {{ help_tip('case.sectors', cls='ml-0') }}
+                                {{ help_tip('case.sectors', cls='ms-0') }}
                             </div>
                             {# Each option carries its full MISP tag in data-tag so the
                                picker can mix taxonomies — DHS CIIP sectors emit
@@ -86,7 +80,7 @@
                             <div class="d-flex align-items-center mb-2" style="gap: 8px;">
                                 <label for="iris-newcase-extra-tags" class="mb-0"><strong>Additional tags</strong></label>
                                 <span class="text-muted small">comma-separated, optional</span>
-                                {{ help_tip('common.tags', cls='ml-0') }}
+                                {{ help_tip('common.tags', cls='ms-0') }}
                             </div>
                             <input type="text" id="iris-newcase-extra-tags" class="form-control"
                                    placeholder="e.g. priority-1, customer-x"
@@ -164,7 +158,7 @@
             </div>
             <div class="col-12">
                 {% if attributes and attributes|length > 0 %}
-                    <h4><ul class="nav nav-tabs nav-lines mr-4" role="tablist">
+                    <h4><ul class="nav nav-tabs nav-lines me-4" role="tablist">
                             {% for ca in attributes %}
                                 <li class="nav-item submenu">
                                     <a class="nav-link {% if loop.index == 1 %}{{"active show"}}{% endif %}"  data-bs-toggle="tab" href="#itab_{{ loop.index }}_{{  ca.lower() | replace(' ', '_' ) }}"
@@ -182,7 +176,7 @@
                 {% endif %}
             </div>
             <div class="col-12">
-                <button class="btn btn-outline-success ml-4 mt-5 float-right" id="submit_new_case_btn" data-tour="case-create" onclick="submit_new_case();">Create</button>
+                <button class="btn btn-outline-success ms-4 mt-5 float-end" id="submit_new_case_btn" data-tour="case-create" onclick="submit_new_case();">Create</button>
             </div>
         </div>
 

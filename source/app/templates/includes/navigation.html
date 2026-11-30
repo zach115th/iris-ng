@@ -3,10 +3,10 @@
 			
 			<!-- Logo Header -->
 			<div class="logo-header" data-background-color="blue">
-				<a href="/home?cid={{ session['current_case'].case_id }}" class="logo ml-2" style="text-decoration: none;">
+				<a href="/home?cid={{ session['current_case'].case_id }}" class="logo ms-2" style="text-decoration: none;">
 					<span style="color: #ffffff; font-weight: 700; font-size: 22px; letter-spacing: 1px;">IRIS-NG</span>
 				</a>
-				<button class="navbar-toggler sidenav-toggler ml-auto" type="button" data-bs-toggle="collapse" data-bs-target="collapse" aria-expanded="false" aria-label="Toggle navigation">
+				<button class="navbar-toggler sidenav-toggler ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="collapse" aria-expanded="false" aria-label="Toggle navigation">
 					<span class="navbar-toggler-icon">
 						<i class="icon-menu"></i>
 					</span>
@@ -33,9 +33,9 @@
 					   goto-case-number leaf dropdown, the "No context" state, and the
 					   session access badge — on non-case pages there is no case content
 					   for the badge to qualify; case pages carry it in the shell header.
-					   ml-auto is load-bearing: the removed block was the flex sibling
+					   ms-auto is load-bearing: the removed block was the flex sibling
 					   that pushed this icon row to the right edge. #}
-					<ul class="navbar-nav topbar-nav align-items-center ml-auto">
+					<ul class="navbar-nav topbar-nav align-items-center ms-auto">
 						{% include 'includes/case_notifications_bell.html' %}
 						{% include 'includes/global_notifications_bell.html' %}
 						<li class="nav-item hidden-caret">

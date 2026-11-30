@@ -906,21 +906,21 @@
                     <ul class="navbar-nav col-8">
                         <li class="nav-item hidden-caret col-12">
                             <div class="row">
-                                <div id='timeline_filtering' class="col-9 pt-2 pl-2" style="border-radius:3px;" ></div>
-                                <button class="btn btn-sm btn-light ml-2 pt-2" onclick="filter_timeline();">
+                                <div id='timeline_filtering' class="col-9 pt-2 ps-2" style="border-radius:3px;" ></div>
+                                <button class="btn btn-sm btn-light ms-2 pt-2" onclick="filter_timeline();">
                                    Apply filter
                                 </button>
-                                <button class="btn btn-sm btn-light ml-1 pt-2" onclick="reset_filters();">
+                                <button class="btn btn-sm btn-light ms-1 pt-2" onclick="reset_filters();">
                                    Reset
                                 </button>
-                                <i class="ml-1 mt-1 fa-regular text-white fa-circle-question" title="Filter help" style="cursor:pointer;" onclick="show_timeline_filter_help();"></i>
-                                {{ help_tip('timeline.filter', cls='ml-2 mt-1') }}
+                                <i class="ms-1 mt-1 fa-regular text-white fa-circle-question" title="Filter help" style="cursor:pointer;" onclick="show_timeline_filter_help();"></i>
+                                {{ help_tip('timeline.filter', cls='ms-2 mt-1') }}
                             </div>
                         </li>
                      </ul>
-                    <ul class="navbar-nav topbar-nav ml-md-auto align-items-center page-navigation page-navigation-style-2 page-navigation-secondary">
-                        <li class="nav-item ml-2">
-                            <span class="text-white text-sm mr-2" id="last_resfresh">Loading</span>
+                    <ul class="navbar-nav topbar-nav ms-md-auto align-items-center page-navigation page-navigation-style-2 page-navigation-secondary">
+                        <li class="nav-item ms-2">
+                            <span class="text-white text-sm me-2" id="last_resfresh">Loading</span>
                         </li>
                         <li class="nav-item hidden-caret">
                             {# The same refresh icon button the Assets tab
@@ -1047,7 +1047,7 @@ event_date,event_tz,event_title,event_category,event_content,event_raw,event_sou
             </div>
             <div class='invalid-feedback' id='ioc-invalid-msg'></div>
             <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-dark mr-auto" onclick="generate_events_sample_csv();">Download sample CSV</button>
+                    <button type="button" class="btn btn-outline-dark me-auto" onclick="generate_events_sample_csv();">Download sample CSV</button>
                     <button type="button" class="btn btn-outline-success" onclick="upload_csv_events();">Upload</button>
             </div>
           </div><!-- /.modal-content -->
@@ -1077,7 +1077,7 @@ event_date,event_tz,event_title,event_category,event_content,event_raw,event_sou
                 <option value="true_positive">Promoted</option>
                 <option value="false_positive">Rejected</option>
                 <option value="all">All</option>
-            </select>{{ help_tip('wt.promote', cls='ml-0') }}
+            </select>{{ help_tip('wt.promote', cls='ms-0') }}
             <button type="button" class="iris-wt-close" title="Find duplicates" onclick="irisDedupOpen('working', {{ session['current_case'].case_id }});"><i class="fas fa-clone" style="font-size: 11px;"></i></button>
             <button type="button" class="iris-wt-close" title="Refresh" onclick="irisWorkingTimeline.refresh();"><i class="fas fa-sync-alt" style="font-size: 11px;"></i></button>
             <button type="button" class="iris-wt-close" title="Close panel" onclick="irisWorkingTimeline.togglePanel(false);">&times;</button>
@@ -1087,7 +1087,7 @@ event_date,event_tz,event_title,event_category,event_content,event_raw,event_sou
         <div class="iris-wt-empty" style="color: #94a3b8; font-size: 12px; padding: 24px 8px; text-align: center;">
             No working events yet.<br/><br/>
             <button type="button" style="background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(139, 92, 246, 0.45); color: #d4c4ff; padding: 5px 12px; border-radius: 999px; font-size: 11px; cursor: pointer;" onclick="irisWorkingTimeline.openImport('hayabusa');">
-                <i class="fas fa-file-import mr-1"></i> Import Hayabusa CSV
+                <i class="fas fa-file-import me-1"></i> Import Hayabusa CSV
             </button>
         </div>
     </div>
@@ -1098,10 +1098,10 @@ event_date,event_tz,event_title,event_category,event_content,event_raw,event_sou
     <div id="iris-ai-tl-header">
         <span class="iris-ai-tl-eyebrow"><i class="fas fa-sparkles"></i></span>
         <span class="iris-ai-tl-title">Timeline analysis{{ help_tip('tlai.panel') }}</span>
-        <span class="iris-ai-tl-meta" id="iris-ai-tl-meta"></span>{{ help_tip('ai.cached', cls='ml-0') }}
+        <span class="iris-ai-tl-meta" id="iris-ai-tl-meta"></span>{{ help_tip('ai.cached', cls='ms-0') }}
         <span class="iris-ai-tl-actions">
             <button type="button" id="iris-ai-tl-refresh" title="Re-analyze the timeline" onclick="irisTimelineAi.run(true);">
-                <i class="fas fa-redo-alt mr-1" style="font-size: 9px;"></i>Re-run
+                <i class="fas fa-redo-alt me-1" style="font-size: 9px;"></i>Re-run
             </button>
         </span>
     </div>
@@ -1301,22 +1301,22 @@ window.irisWorkingTimeline = (function () {
         var statusLine = '';
         /* ✨ Explain pill — present on every status (analyst may want
          * the explanation before promoting AND after to log rationale). */
-        var explainBtn = '<button class="iris-wt-explain" onclick="irisWorkingTimeline.explain(' + ev.id + ');"><i class="fas fa-sparkles mr-1"></i>Explain</button>';
+        var explainBtn = '<button class="iris-wt-explain" onclick="irisWorkingTimeline.explain(' + ev.id + ');"><i class="fas fa-sparkles me-1"></i>Explain</button>';
         if (ev.status === 'pending') {
             actions =
-                '<button class="iris-wt-promote" onclick="irisWorkingTimeline.promote(' + ev.id + ');"><i class="fas fa-check mr-1"></i>Promote</button>' +
-                '<button class="iris-wt-reject" onclick="irisWorkingTimeline.reject(' + ev.id + ');"><i class="fas fa-times mr-1"></i>Reject</button>' +
+                '<button class="iris-wt-promote" onclick="irisWorkingTimeline.promote(' + ev.id + ');"><i class="fas fa-check me-1"></i>Promote</button>' +
+                '<button class="iris-wt-reject" onclick="irisWorkingTimeline.reject(' + ev.id + ');"><i class="fas fa-times me-1"></i>Reject</button>' +
                 explainBtn;
         } else if (ev.status === 'true_positive') {
             statusLine = '<div class="iris-wt-status-line"><span class="pos"><i class="fas fa-check"></i> Promoted</span>' +
                 (ev.promoted_event_id ? ' → <a href="javascript:void(0);" onclick="get_event(' + ev.promoted_event_id + ');">cases_event #' + ev.promoted_event_id + '</a>' : '') +
                 '</div>';
-            actions = '<button onclick="irisWorkingTimeline.reset(' + ev.id + ');"><i class="fas fa-undo mr-1"></i>Reset</button>' + explainBtn;
+            actions = '<button onclick="irisWorkingTimeline.reset(' + ev.id + ');"><i class="fas fa-undo me-1"></i>Reset</button>' + explainBtn;
         } else { // false_positive
             statusLine = '<div class="iris-wt-status-line"><span class="neg"><i class="fas fa-times"></i> Rejected as false positive</span></div>';
             actions =
-                '<button onclick="irisWorkingTimeline.reset(' + ev.id + ');"><i class="fas fa-undo mr-1"></i>Reset</button>' +
-                '<button onclick="irisWorkingTimeline.del(' + ev.id + ');"><i class="fas fa-trash mr-1"></i>Delete</button>' +
+                '<button onclick="irisWorkingTimeline.reset(' + ev.id + ');"><i class="fas fa-undo me-1"></i>Reset</button>' +
+                '<button onclick="irisWorkingTimeline.del(' + ev.id + ');"><i class="fas fa-trash me-1"></i>Delete</button>' +
                 explainBtn;
         }
 
@@ -1465,7 +1465,7 @@ window.irisWorkingTimeline = (function () {
                 if (!events.length) {
                     listEl.innerHTML = '<div class="iris-wt-empty" style="color:#94a3b8; font-size:12px; padding:24px 8px; text-align:center;">No events at this filter.<br/><br/>' +
                         '<button type="button" style="background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(139, 92, 246, 0.45); color: #d4c4ff; padding: 5px 12px; border-radius: 999px; font-size: 11px; cursor: pointer;" onclick="irisWorkingTimeline.openImport(\'hayabusa\');">' +
-                        '<i class="fas fa-file-import mr-1"></i> Import Hayabusa CSV</button></div>';
+                        '<i class="fas fa-file-import me-1"></i> Import Hayabusa CSV</button></div>';
                     return;
                 }
                 /* Group by date so the working timeline gets the same

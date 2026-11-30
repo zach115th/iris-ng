@@ -901,7 +901,7 @@
                 (S.target === t.name ? '<span class="iris-st-badge" title="Composer target">post</span>' : '') +
                 (!t.is_main && canPost() && (lead || own) ? '<button type="button" class="iris-st-rowact" data-act="archive-topic" data-topic-id="' +
                     parseInt(t.id, 10) + '" title="Archive ' + esc(t.name) + '" aria-label="Archive ' + esc(t.name) + '">' + ic('archive') + '</button>' : '') +
-                (t.is_main ? '<span class="sr-only">Main topic (cannot be archived)</span>' : '') + '</div>';
+                (t.is_main ? '<span class="visually-hidden">Main topic (cannot be archived)</span>' : '') + '</div>';
         }).join('') + (arch.length ? '<div class="iris-st-row" data-act="toggle-archived"><span class="iris-st-txt iris-st-sub">' +
             ic(S.showArchived ? 'chevron' : 'archive') + ' Archived (' + arch.length + ')</span></div>' : '') +
             (S.showArchived ? arch.map(function (t) {
@@ -1023,8 +1023,8 @@
               '<textarea class="form-control" id="iris-st-thread-input" rows="2" maxlength="20000" placeholder="Reply in thread… @mentions, attachments" aria-label="Reply in thread"></textarea>' +
               '<div class="iris-st-ctools mt-1"><button type="button" data-act="attach" data-where="thread" title="Attach files" aria-label="Attach files">' + ic('clip') + '</button>' +
               '<button type="button" data-act="emoji" data-where="thread" title="Insert emoji" aria-label="Insert emoji">' + ic('smile') + '</button>' +
-              '<span class="iris-st-hint ml-1"><kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> for newline</span>' +
-              '<button type="button" class="btn btn-xs btn-primary ml-auto" data-act="send-thread">Reply</button></div></div>'
+              '<span class="iris-st-hint ms-1"><kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> for newline</span>' +
+              '<button type="button" class="btn btn-xs btn-primary ms-auto" data-act="send-thread">Reply</button></div></div>'
             : (closedTopic ? '<div class="iris-st-compose iris-st-hint">This thread’s topic is archived — it is read-only.</div>' : '');
         var keep = $id('iris-st-thread-input');
         var draft = keep ? keep.value : '';
@@ -1422,9 +1422,9 @@
             '<div class="iris-st-hint mt-1">Messages and polls always stay in the chat.</div>' +
             '<h6>Noise</h6>' +
             '<div><label><input type="checkbox" data-pref="foldBursts"' + (p.foldBursts ? ' checked' : '') + '> Fold bursts</label>' +
-            '<div class="iris-st-hint ml-3">3+ similar events in a row become one expandable row.</div></div>' +
+            '<div class="iris-st-hint ms-3">3+ similar events in a row become one expandable row.</div></div>' +
             '<div class="mt-1"><label><input type="checkbox" data-pref="quietMode"' + (p.quietMode ? ' checked' : '') + '> Quiet mode</label>' +
-            '<div class="iris-st-hint ml-3">Hide case “updated” events, keep creations, deletions and state changes.</div></div>' +
+            '<div class="iris-st-hint ms-3">Hide case “updated” events, keep creations, deletions and state changes.</div></div>' +
             '<h6>Cases (' + cases.length + ') ' + (window.IrisHelp ? window.IrisHelp.icon('room.case_activity') : '') + '</h6>' +
             (cases.length ? cases.map(function (c) {
                 var cid = parseInt(c.case_id, 10);
@@ -1434,11 +1434,11 @@
                 S.vocab.case_activity.forEach(function (g) { total += g.slugs.length; });
                 return '<div class="iris-st-case"><div class="d-flex align-items-center" style="gap:6px;">' +
                     '<label class="mb-0"><input type="checkbox" data-case="' + cid + '"' + (muted ? '' : ' checked') + ' aria-label="Show activity of case #' + cid + '"> #' + cid +
-                    ' ' + esc(c.case_name || '') + '</label><a href="#" class="ml-auto iris-st-hint" data-case-types="' + cid + '" aria-label="Activity types of case #' + cid + '">' +
+                    ' ' + esc(c.case_name || '') + '</label><a href="#" class="ms-auto iris-st-hint" data-case-types="' + cid + '" aria-label="Activity types of case #' + cid + '">' +
                     (total - per.length) + '/' + total + ' ' + ic('chevron') + '</a></div>' +
                     '<div class="iris-st-casetypes" id="iris-st-ct-' + cid + '">' + S.vocab.case_activity.map(function (g) {
                         return '<div class="iris-st-typegrp"><b>' + esc(g.label) + '</b> ' + g.slugs.map(function (s) {
-                            return '<label class="mr-2"><input type="checkbox" data-case-slug="' + cid + '" data-slug="' + s.slug + '"' +
+                            return '<label class="me-2"><input type="checkbox" data-case-slug="' + cid + '" data-slug="' + s.slug + '"' +
                                 (per.indexOf(s.slug) === -1 ? ' checked' : '') + (muted ? ' disabled' : '') + '> ' + esc(s.label) + '</label>';
                         }).join('') + '</div>';
                     }).join('') + '</div></div>';

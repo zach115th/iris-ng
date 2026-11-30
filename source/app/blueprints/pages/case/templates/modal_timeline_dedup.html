@@ -214,7 +214,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="iris-dedup-title" style="color: #e2d9f3; font-size: 14px; font-weight: 600;">
-          <i class="fas fa-clone mr-2" style="color: #8b5cf6;"></i>Find Duplicates &mdash;
+          <i class="fas fa-clone me-2" style="color: #8b5cf6;"></i>Find Duplicates &mdash;
           <span id="iris-dedup-scope-label">Timeline</span>{{ help_tip('timeline.dedup') }}
         </h5>
         <button type="button" class="close" data-bs-dismiss="modal" style="color: #94a3b8; opacity:1;">&times;</button>
@@ -223,7 +223,7 @@
 
         <!-- Scanning -->
         <div id="iris-dedup-scanning" style="text-align:center; padding:40px; color:#94a3b8; font-size:13px;">
-          <i class="fas fa-circle-notch fa-spin mr-2"></i>Scanning for duplicates…
+          <i class="fas fa-circle-notch fa-spin me-2"></i>Scanning for duplicates…
         </div>
 
         <!-- Error -->
@@ -240,12 +240,12 @@
                 <span class="iris-dd-badge iris-dd-badge-violet" id="iris-dd-exact-badge">0 groups</span>
               </div>
               <button id="iris-dd-auto-btn" class="iris-dd-btn iris-dd-btn-primary" onclick="irisDedupAutoExact()" style="display:none;">
-                <i class="fas fa-magic mr-1"></i>Auto-resolve all
+                <i class="fas fa-magic me-1"></i>Auto-resolve all
               </button>
             </div>
             <div id="iris-dd-exact-list"></div>
             <div id="iris-dd-exact-empty" style="display:none; color:#4ade80; font-size:12px;">
-              <i class="fas fa-check-circle mr-1"></i>No exact duplicates found.
+              <i class="fas fa-check-circle me-1"></i>No exact duplicates found.
             </div>
           </div>
 
@@ -260,7 +260,7 @@
             </div>
             <div id="iris-dd-near-list"></div>
             <div id="iris-dd-near-empty" style="display:none; color:#4ade80; font-size:12px;">
-              <i class="fas fa-check-circle mr-1"></i>No near duplicates found.
+              <i class="fas fa-check-circle me-1"></i>No near duplicates found.
             </div>
           </div>
 
@@ -392,12 +392,12 @@
       const html = `
         <div class="iris-dd-exact-group">
           <div class="iris-dd-exact-keep">
-            <i class="fas fa-check-circle mr-1" style="color:#4ade80;"></i>
+            <i class="fas fa-check-circle me-1" style="color:#4ade80;"></i>
             Keep: ${ddEsc(ddTrunc(g.keep.title, 80))}
             <span style="color:#64748b; font-weight:400; font-size:11px; margin-left:6px;">${ddFmtDate(g.keep.date || g.keep.added || g.keep.created_at)}</span>
           </div>
           <div class="iris-dd-exact-del">
-            <i class="fas fa-trash-alt mr-1" style="color:#f87171;"></i>
+            <i class="fas fa-trash-alt me-1" style="color:#f87171;"></i>
             Delete ${delCount} duplicate${delCount > 1 ? 's' : ''}:
             ${g.duplicates.map(d =>
               `<span style="color:#f87171; margin-left:6px;">${ddEsc(ddTrunc(d.title, 60))}</span>`
@@ -414,7 +414,7 @@
   window.irisDedupAutoExact = async function () {
     const btn = document.getElementById('iris-dd-auto-btn');
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i>Resolving…';
+    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin me-1"></i>Resolving…';
     try {
       const csrf = ddCsrf();
       const r = await fetch(`/api/v2/cases/${DD.caseId}/timeline/dedup/auto-exact`, {
@@ -478,24 +478,24 @@
               <div class="iris-dd-ev-title">${ddEsc(p.event_a.title)}</div>
               <div class="iris-dd-ev-date">${aDate}</div>
               ${aBody ? `<div class="iris-dd-ev-body">${ddEsc(aBody)}</div>` : ''}
-              ${aSrc ? `<div class="iris-dd-ev-meta"><i class="fas fa-server mr-1"></i>${ddEsc(aSrc)}</div>` : ''}
+              ${aSrc ? `<div class="iris-dd-ev-meta"><i class="fas fa-server me-1"></i>${ddEsc(aSrc)}</div>` : ''}
             </div>
             <div class="iris-dd-pair-col">
               <div class="iris-dd-ev-title">${ddEsc(p.event_b.title)}</div>
               <div class="iris-dd-ev-date">${bDate}</div>
               ${bBody ? `<div class="iris-dd-ev-body">${ddEsc(bBody)}</div>` : ''}
-              ${bSrc ? `<div class="iris-dd-ev-meta"><i class="fas fa-server mr-1"></i>${ddEsc(bSrc)}</div>` : ''}
+              ${bSrc ? `<div class="iris-dd-ev-meta"><i class="fas fa-server me-1"></i>${ddEsc(bSrc)}</div>` : ''}
             </div>
           </div>
           <div class="iris-dd-pair-actions" id="iris-dd-pair-actions-${ddEsc(pairKey)}">
             <button class="iris-dd-btn iris-dd-btn-keep" onclick="irisDedupKeep(${p.event_a.id}, [${p.event_b.id}], '${ddEsc(pairKey)}')">
-              <i class="fas fa-arrow-left mr-1"></i>Keep left
+              <i class="fas fa-arrow-left me-1"></i>Keep left
             </button>
             <button class="iris-dd-btn iris-dd-btn-merge" onclick="irisDedupShowMerge('${ddEsc(pairKey)}', ${idx})">
-              <i class="fas fa-code-merge mr-1"></i>Merge
+              <i class="fas fa-code-merge me-1"></i>Merge
             </button>
             <button class="iris-dd-btn iris-dd-btn-keep" onclick="irisDedupKeep(${p.event_b.id}, [${p.event_a.id}], '${ddEsc(pairKey)}')">
-              Keep right<i class="fas fa-arrow-right ml-1"></i>
+              Keep right<i class="fas fa-arrow-right ms-1"></i>
             </button>
           </div>
           <div class="iris-dd-merge-editor" id="iris-dd-merge-${ddEsc(pairKey)}">
@@ -512,7 +512,7 @@
               <span style="font-size:11px; color:#94a3b8; flex:1;">Keep left event, apply edits above, delete right event.</span>
               <button class="iris-dd-btn iris-dd-btn-cancel" onclick="irisDedupHideMerge('${ddEsc(pairKey)}')">Cancel</button>
               <button class="iris-dd-btn iris-dd-btn-primary" onclick="irisDedupSaveMerge('${ddEsc(pairKey)}', ${p.event_a.id}, ${p.event_b.id})">
-                <i class="fas fa-save mr-1"></i>Save merge
+                <i class="fas fa-save me-1"></i>Save merge
               </button>
             </div>
           </div>
@@ -599,7 +599,7 @@
       // Mark resolved
       if (pairEl) {
         pairEl.innerHTML = `<div style="padding:10px 14px; color:#4ade80; font-size:12px;">
-          <i class="fas fa-check-circle mr-1"></i>Resolved (${action}).
+          <i class="fas fa-check-circle me-1"></i>Resolved (${action}).
         </div>`;
         pairEl.classList.add('iris-dd-resolved');
       }

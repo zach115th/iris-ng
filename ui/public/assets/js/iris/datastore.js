@@ -63,16 +63,16 @@ function build_ds_tree(data, tree_node) {
         if (data[node].type == 'directory') {
             can_delete = '';
             if (!data[node].is_root) {
-                can_delete = `<div class="dropdown-divider"></div><a href="#" class="dropdown-item text-danger" onclick="delete_ds_folder('${node}');"><small class="fa fa-trash mr-2"></small>Delete</a>`;
+                can_delete = `<div class="dropdown-divider"></div><a href="#" class="dropdown-item text-danger" onclick="delete_ds_folder('${node}');"><small class="fa fa-trash me-2"></small>Delete</a>`;
             }
             jnode = `<li>
                     <span id='${node}' title='Folder ID ${node}' data-node-id="${node}"><i class="fa-regular fa-folder"></i> ${sanitizeHTML(data[node].name)}</span> <i class="fas fa-plus ds-folder-menu" role="menu" style="cursor:pointer;" data-bs-toggle="dropdown" aria-expanded="false"></i>
                         <div class="dropdown-menu" role="menu">
-                                <a href="#" class="dropdown-item" onclick="add_ds_folder('${node}');return false;"><small class="fa-solid fa-folder mr-2"></small>Add subfolder</a>
-                                <a href="#" class="dropdown-item" onclick="add_ds_multi_files('${node}');return false;"><small class="fa-solid fa-file-circle-plus fa-box mr-2"></small>Add files</a>
+                                <a href="#" class="dropdown-item" onclick="add_ds_folder('${node}');return false;"><small class="fa-solid fa-folder me-2"></small>Add subfolder</a>
+                                <a href="#" class="dropdown-item" onclick="add_ds_multi_files('${node}');return false;"><small class="fa-solid fa-file-circle-plus fa-box me-2"></small>Add files</a>
                                 <div class="dropdown-divider"></div>
-                                <a href="#" class="dropdown-item" onclick="move_ds_folder('${node}');return false;"><small class="fa fa-arrow-right-arrow-left mr-2"></small>Move</a>
-                                <a href="#" class="dropdown-item" onclick="rename_ds_folder('${node}', '${toBinary64(data[node].name)}');return false;"><small class="fa-solid fa-pencil mr-2"></small>Rename</a>
+                                <a href="#" class="dropdown-item" onclick="move_ds_folder('${node}');return false;"><small class="fa fa-arrow-right-arrow-left me-2"></small>Move</a>
+                                <a href="#" class="dropdown-item" onclick="rename_ds_folder('${node}', '${toBinary64(data[node].name)}');return false;"><small class="fa-solid fa-pencil me-2"></small>Rename</a>
                                 ${can_delete}
                         </div>
                     <ul id='tree-${node}'></ul>
@@ -90,18 +90,18 @@ function build_ds_tree(data, tree_node) {
             });
             icon = '';
             if (data[node].file_is_ioc) {
-                icon += '<i class="fa-solid fa-virus-covid text-danger mr-1" title="File is an IOC"></i>';
+                icon += '<i class="fa-solid fa-virus-covid text-danger me-1" title="File is an IOC"></i>';
             }
             if (data[node].file_is_evidence) {
-                icon += '<i class="fa-solid fa-file-shield text-success mr-1" title="File is an evidence"></i>';
+                icon += '<i class="fa-solid fa-file-shield text-success me-1" title="File is an evidence"></i>';
             }
             if (icon.length === 0) {
-                icon = '<i class="fa-regular fa-file mr-1" title="Regular file"></i>';
+                icon = '<i class="fa-regular fa-file me-1" title="Regular file"></i>';
             }
             icon_lock = '';
             has_password = data[node].file_password !== null && data[node].file_password.length > 0;
             if (has_password) {
-                icon_lock = '<i title="Password protected" class="fa-solid fa-lock text-success mr-1"></i>'
+                icon_lock = '<i title="Password protected" class="fa-solid fa-lock text-success me-1"></i>'
             }
             icn_content = btoa(icon + icon_lock);
             jnode = `<li>
@@ -109,15 +109,15 @@ function build_ds_tree(data, tree_node) {
                       <span role="menu" style="cursor:pointer;" data-bs-toggle="dropdown" aria-expanded="false">${icon}${icon_lock} ${sanitizeHTML(data[node].file_original_name)}</span>
                       <i class="fa-regular fa-circle ds-file-selector" style="cursor:pointer;display:none;" onclick="ds_file_select('${node}');"></i>
                         <div class="dropdown-menu" role="menu">
-                                <a href="#" class="dropdown-item" onclick="get_link_ds_file('${node}');return false;"><small class="fa fa-link mr-2"></small>Link</a>
-                                <a href="#" class="dropdown-item" onclick="get_mk_link_ds_file('${node}', '${toBinary64(data[node].file_original_name)}', '${icn_content}', '${has_password}');return false;"><small class="fa-brands fa-markdown mr-2"></small>Markdown link</a>
-                                <a href="#" class="dropdown-item" onclick="download_ds_file('${node}');return false;"><small class="fa-solid fa-download mr-2"></small>Download</a>
+                                <a href="#" class="dropdown-item" onclick="get_link_ds_file('${node}');return false;"><small class="fa fa-link me-2"></small>Link</a>
+                                <a href="#" class="dropdown-item" onclick="get_mk_link_ds_file('${node}', '${toBinary64(data[node].file_original_name)}', '${icn_content}', '${has_password}');return false;"><small class="fa-brands fa-markdown me-2"></small>Markdown link</a>
+                                <a href="#" class="dropdown-item" onclick="download_ds_file('${node}');return false;"><small class="fa-solid fa-download me-2"></small>Download</a>
                                 <div class="dropdown-divider"></div>
-                                <a href="#" class="dropdown-item" onclick="info_ds_file('${node}');return false;"><small class="fa fa-eye mr-2"></small>Info</a>
-                                <a href="#" class="dropdown-item" onclick="edit_ds_file('${node}');return false;"><small class="fa fa-pencil mr-2"></small>Edit</a>
-                                <a href="#" class="dropdown-item" onclick="move_ds_file('${node}');return false;"><small class="fa fa-arrow-right-arrow-left mr-2"></small>Move</a>
+                                <a href="#" class="dropdown-item" onclick="info_ds_file('${node}');return false;"><small class="fa fa-eye me-2"></small>Info</a>
+                                <a href="#" class="dropdown-item" onclick="edit_ds_file('${node}');return false;"><small class="fa fa-pencil me-2"></small>Edit</a>
+                                <a href="#" class="dropdown-item" onclick="move_ds_file('${node}');return false;"><small class="fa fa-arrow-right-arrow-left me-2"></small>Move</a>
                                 <div class="dropdown-divider"></div>
-                                <a href="#" class="dropdown-item text-danger" onclick="delete_ds_file('${node}');"><small class="fa fa-trash mr-2"></small>Delete</a>
+                                <a href="#" class="dropdown-item text-danger" onclick="delete_ds_file('${node}');"><small class="fa fa-trash me-2"></small>Delete</a>
                         </div>
                     </span>
                 </li>`;

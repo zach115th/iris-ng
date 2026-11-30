@@ -21,7 +21,7 @@
                         <h4 class="card-title mb-0">Guest Portal {{ help_tip('guest.portal') }}</h4>
                         <div class="text-muted" style="font-size:0.8rem;">How war-room guests reach this instance from outside. The portal agent container runs the Cloudflare tunnel in the mode chosen here and reports its status; only the guest portal is ever exposed through it.</div>
                     </div>
-                    <span class="ml-auto"></span>
+                    <span class="ms-auto"></span>
                     <button class="btn btn-sm btn-primary" id="iris-gp-save">Save</button>
                 </div>
                 <div class="card-body">
@@ -34,7 +34,7 @@
                     <div class="form-check mb-2">
                         <input class="form-check-input" type="radio" name="iris-gp-mode" id="iris-gp-mode-quick" value="quick">
                         <label class="form-check-label" for="iris-gp-mode-quick">
-                            <strong>Quick tunnel</strong> <span class="badge badge-warning ml-1">testing only</span>
+                            <strong>Quick tunnel</strong> <span class="badge text-bg-warning ms-1">testing only</span>
                             <div class="text-muted" style="font-size:0.8rem;">Anonymous trycloudflare.com tunnel, no account. The hostname is random and changes every time the agent restarts, so invitation links stop working after a restart; there is no Cloudflare Access in front of it.</div>
                         </label>
                     </div>
@@ -74,7 +74,7 @@
             <div class="card">
                 <div class="card-header d-flex align-items-center">
                     <h4 class="card-title mb-0">Tunnel status {{ help_tip('guest.tunnel_status') }}</h4>
-                    <span class="ml-auto text-muted" style="font-size:0.78rem;" id="iris-gp-status-when"></span>
+                    <span class="ms-auto text-muted" style="font-size:0.78rem;" id="iris-gp-status-when"></span>
                 </div>
                 <div class="card-body" style="font-size:0.88rem;">
                     <div id="iris-gp-status-none" class="text-muted">No report from the portal agent yet. Start it with
@@ -125,11 +125,11 @@
         document.getElementById('iris-gp-status-table').style.display = has ? '' : 'none';
         if (has) {
             document.getElementById('iris-gp-st-agent').innerHTML = st.agent_seen
-                ? '<span class="badge badge-success">reporting</span>'
-                : '<span class="badge badge-secondary">silent</span> <span class="text-muted">no report in the last two minutes</span>';
+                ? '<span class="badge text-bg-success">reporting</span>'
+                : '<span class="badge text-bg-secondary">silent</span> <span class="text-muted">no report in the last two minutes</span>';
             document.getElementById('iris-gp-st-mode').textContent = st.mode || '';
             document.getElementById('iris-gp-st-connected').innerHTML = st.connected
-                ? '<span class="badge badge-success">connected</span>' : '<span class="badge badge-danger">not connected</span>';
+                ? '<span class="badge text-bg-success">connected</span>' : '<span class="badge text-bg-danger">not connected</span>';
             document.getElementById('iris-gp-st-host').innerHTML = st.hostname
                 ? '<a href="https://' + esc(st.hostname) + '/portal" target="_blank" rel="noopener">' + esc(st.hostname) + '</a>' : '<span class="text-muted">from the public URL above</span>';
             document.getElementById('iris-gp-st-version').textContent = st.version || '';

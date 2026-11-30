@@ -315,7 +315,7 @@ function iris_wroom_tm_render() {
                 '</span>' +
                 '<span class="iris-wr-tm-sub">' + t.members.length +
                 ' member' + (t.members.length === 1 ? '' : 's') + '</span>' +
-                '<span class="ml-auto" style="display:inline-flex; gap:14px; align-items:center;">' +
+                '<span class="ms-auto" style="display:inline-flex; gap:14px; align-items:center;">' +
                 '<a href="#" class="iris-wr-tm-act iris-wr-tm-hide" ' +
                 'data-team-id="' + t.id + '">' + (hidden ? 'Show' : 'Hide') +
                 '</a>' +
@@ -590,7 +590,7 @@ function iris_wroom_poll_add_option() {
     row.innerHTML =
         '<input type="text" class="form-control form-control-sm iris-wr-poll-optinput" ' +
         'placeholder="Option ' + n + '" maxlength="200">' +
-        '<a href="#" class="iris-wr-poll-optdel ml-2 text-muted">&times;</a>';
+        '<a href="#" class="iris-wr-poll-optdel ms-2 text-muted">&times;</a>';
     box.appendChild(row);
     document.getElementById('iris-wr-poll-optcount').textContent =
         box.childElementCount;
@@ -1193,7 +1193,7 @@ function iris_wroom_rt_render() {
                     ? '<div class="mt-1 d-flex" style="align-items:center; gap:6px;">' +
                       meta +
                       (t.assignee_name
-                          ? '<span class="ml-auto" title="' +
+                          ? '<span class="ms-auto" title="' +
                             iris_wroom_esc(t.assignee_name) + '">' +
                             iris_wroom_avatar(t.assignee_name) + '</span>'
                           : '') + '</div>'
@@ -1382,7 +1382,7 @@ function iris_wroom_tl_render_rail() {
         var row = document.createElement('div');
         row.className = 'iris-wr-railrow';
         row.innerHTML =
-            '<input type="checkbox" class="iris-wr-tl-roomtoggle mr-1" ' +
+            '<input type="checkbox" class="iris-wr-tl-roomtoggle me-1" ' +
             'style="margin-left:0;" data-timeline-id="' + tl.id + '"' +
             (on ? ' checked' : '') + '>' +
             '<span class="iris-wr-tldotname" style="background:' +
@@ -1411,7 +1411,7 @@ function iris_wroom_tl_render_rail() {
             ' - ' + iris_wroom_esc(c.case_name) + '</span>' +
             (on ? '<span class="iris-wr-tl-on">ON</span>' : '') + '</div>' +
             '<div class="iris-wr-railrow" style="margin-left:14px;">' +
-            '<input type="checkbox" class="iris-wr-tl-casetoggle mr-1" ' +
+            '<input type="checkbox" class="iris-wr-tl-casetoggle me-1" ' +
             'style="margin-left:0;" data-case-id="' + c.case_id + '"' +
             (on ? ' checked' : '') + '>' +
             '<span class="iris-wr-railtxt">Main</span>' +
@@ -1457,7 +1457,7 @@ function iris_wroom_tl_utc_day_label(day) {
 
 function iris_wroom_tl_local_hint(e) {
     if (!e.event_tz || e.event_tz === '+00:00' || !e.event_date_wtz) return '';
-    return '<i class="fas fa-info-circle iris-wr-tl-tzhint ml-1" title="' +
+    return '<i class="fas fa-info-circle iris-wr-tl-tzhint ms-1" title="' +
         iris_wroom_esc('Local time ' +
             String(e.event_date_wtz).replace('T', ' ').slice(0, 19) +
             ' ' + e.event_tz) + '"></i>';

@@ -34,10 +34,10 @@
 
                                 <div class="mb-2">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="iris_clu_rules_load();">Refresh</button>
-                                    <button type="button" class="btn btn-sm btn-primary ml-2" onclick="iris_clu_rule_new();">New rule</button>
+                                    <button type="button" class="btn btn-sm btn-primary ms-2" onclick="iris_clu_rule_new();">New rule</button>
                                 </div>
                                 <table class="table table-sm table-striped" id="iris-clu-rules-table">
-                                    <thead><tr><th>Priority {{ help_tip('crule.priority') }}</th><th>Name</th><th>Conditions {{ help_tip('crule.conditions') }}</th><th>Correlation keys {{ help_tip('cluster.fingerprint') }}</th><th>Window (min) {{ help_tip('crule.window') }}</th><th>Enabled</th><th class="text-right">Actions</th></tr></thead>
+                                    <thead><tr><th>Priority {{ help_tip('crule.priority') }}</th><th>Name</th><th>Conditions {{ help_tip('crule.conditions') }}</th><th>Correlation keys {{ help_tip('cluster.fingerprint') }}</th><th>Window (min) {{ help_tip('crule.window') }}</th><th>Enabled</th><th class="text-end">Actions</th></tr></thead>
                                     <tbody id="iris-clu-rules-body"><tr><td colspan="7" class="text-muted">Loading…</td></tr></tbody>
                                 </table>
 
@@ -85,14 +85,14 @@
                                         </div>
                                         <div class="col-md-8 pt-4">
                                             <button type="button" class="btn btn-sm btn-dark" onclick="iris_clu_rule_test();">Test conditions</button>
-                                            <span id="cr-test-result" class="ml-2"></span>
+                                            <span id="cr-test-result" class="ms-2"></span>
                                         </div>
                                     </div>
                                     <div id="cr-test-detail" class="mb-2" style="font-size: 0.8rem;"></div>
                                     <div class="mt-2">
                                         <button type="button" class="btn btn-sm btn-primary" onclick="iris_clu_rule_save();">Save rule</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="iris_clu_rule_cancel();">Cancel</button>
-                                        <span id="cr-save-result" class="ml-2"></span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_clu_rule_cancel();">Cancel</button>
+                                        <span id="cr-save-result" class="ms-2"></span>
                                     </div>
                                 </div>
 

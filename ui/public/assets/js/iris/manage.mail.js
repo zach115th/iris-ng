@@ -68,7 +68,7 @@ function iris_mail_rules_load() {
                 '<td style="font-family:monospace; font-size:0.8rem;">' + conds + '</td>' +
                 '<td>' + (r.enabled ? 'yes' : '<span class="text-muted">no</span>') + '</td>' +
                 '<td>' + (r.is_fallback ? 'yes' : '') + '</td>' +
-                '<td class="text-right">' +
+                '<td class="text-end">' +
                 '<button type="button" class="btn btn-xs btn-outline-secondary iris-mail-rule-edit" data-rule-id="' + r.id + '">Edit</button> ' +
                 '<button type="button" class="btn btn-xs btn-outline-danger iris-mail-rule-del" data-rule-id="' + r.id + '">Delete</button>' +
                 '</td></tr>';

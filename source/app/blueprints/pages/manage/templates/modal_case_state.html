@@ -10,7 +10,7 @@
             <div class="col-md-12 col-lg-12 col-sm-12">
                 {{ form.hidden_tag() }}
                 <div class="form-group">
-                    <label for="name" class="mr-4">State name
+                    <label for="name" class="me-4">State name
                     </label>
                     {{ form.state_name(class='form-control',  autocomplete="off") }}
                 </div>
@@ -23,17 +23,17 @@
                 {% if case_state.state_id %}
                     <button type="button" class="btn btn-outline-danger mt-5"
                     onclick="delete_case_state('{{ case_state.state_id }}');">Delete</button>
-                    <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                    <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                     id="submit_new_case_state">Update</button>
 
                 {% else %}
 
-                    <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                    <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                     id="submit_new_case_state">Save</button>
 
                 {% endif %}
             {% else %}
-                <i class="fa fa-lock mt-4 mr-2 ml-3 text-danger mb-4" aria-hidden="true"></i> This state is protected and cannot be deleted or updated.{{ help_tip('object.state_protected') }}
+                <i class="fa fa-lock mt-4 me-2 ms-3 text-danger mb-4" aria-hidden="true"></i> This state is protected and cannot be deleted or updated.{{ help_tip('object.state_protected') }}
             {% endif %}
             </div>
         </form>

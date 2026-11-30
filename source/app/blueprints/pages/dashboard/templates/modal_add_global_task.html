@@ -2,10 +2,10 @@
     <div class="col md-12">
         <div class="row">
             <div class="col">
-                 <h4 class="modal-title mt-1 mr-4">{% if task.id %} Task ID #{{ task.id }}{% else %} Add global task {% endif %}
-                   {{ help_tip('task.global', cls='ml-1') }}
+                 <h4 class="modal-title mt-1 me-4">{% if task.id %} Task ID #{{ task.id }}{% else %} Add global task {% endif %}
+                   {{ help_tip('task.global', cls='ms-1') }}
                    {% if task.id %}
-                    <i class="fas fa-info-circle ml-3" data-bs-toggle="popover"
+                    <i class="fas fa-info-circle ms-3" data-bs-toggle="popover"
                         title="Task info"
                         data-bs-content="Last updated {{ task.task_last_update }} by {{ user_name }}."></i>
                     {% endif %}
@@ -13,8 +13,8 @@
                  <small><i class="text-muted">{% if task.task_uuid %}#{{ task.task_uuid }}{% endif %}</i></small>
             </div>
             <div class="col ">
-                <div class="row float-right">
-                    <button type="button" class="float-right btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
+                <div class="row float-end">
+                    <button type="button" class="float-end btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
                         aria-hidden="true"><i class="fa fa-times"></i></span></button>
                 </div>
             </div>
@@ -55,12 +55,12 @@
                 <button type="button" class="btn btn-outline-danger mt-5"
                 onclick="delete_gtask({{ task.id }});">Delete</button>
 
-                <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                 onclick="update_gtask({{ task.id }});">Update</button>
 
             {% else %}
 
-                <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                 id="submit_new_gtask">Save</button>
 
             {% endif %}

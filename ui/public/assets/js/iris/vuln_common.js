@@ -256,7 +256,7 @@
             var v = o.vuln || null, edit = !!v;
             var lookup = null;   /* the cve.org prefill in use (create only) */
             var body =
-                '<div class="form-row"><div class="form-group col-md-9 mb-2">' +
+                '<div class="row gx-2"><div class="form-group col-md-9 mb-2">' +
                 '<label for="vu-ident">Identifier</label>' + IrisHelp.icon('vuln.identifier') +
                 '<input type="text" class="form-control iris-vu-mono" id="vu-ident" autocomplete="off" placeholder="CVE-2024-3400"' +
                 ' value="' + V.esc(v ? v.identifier : (o.identifier || '')) + '"' + (v && v.is_private ? ' disabled' : '') + '></div>' +
@@ -264,10 +264,10 @@
                 '<div class="form-check"><label class="form-check-label"><input class="form-check-input" type="checkbox" id="vu-private"' +
                 (v && v.is_private ? ' checked' : '') + (edit ? ' disabled' : '') + '><span class="form-check-sign">Private entry</span></label>' + IrisHelp.icon('vuln.private') + '</div></div></div>' +
                 '<div class="mb-2" data-vu="cve" style="display:none;"><button type="button" class="btn btn-sm btn-outline-primary" data-vu="fill">Fill from cve.org</button>' + IrisHelp.icon('vuln.cve_org') +
-                ' <span class="iris-vu-small iris-vu-muted ml-2" data-vu="cvemsg"></span></div>' +
+                ' <span class="iris-vu-small iris-vu-muted ms-2" data-vu="cvemsg"></span></div>' +
                 '<div class="form-group mb-2"><label for="vu-title">Title</label>' +
                 '<input type="text" class="form-control" id="vu-title" placeholder="Short description" value="' + V.esc(v ? v.title : '') + '"></div>' +
-                '<div class="form-row">' +
+                '<div class="row gx-2">' +
                 '<div class="form-group col-md-4 mb-2"><label for="vu-kind">Kind</label>' + IrisHelp.icon('vuln.kind') + '<select class="form-control" id="vu-kind">' +
                 opts(voc.kinds, v ? v.kind : '', '<option value="">Automatic</option>') + '</select></div>' +
                 '<div class="form-group col-md-4 mb-2"><label for="vu-em">Exploit maturity</label>' + IrisHelp.icon('vuln.exploit_maturity') + '<select class="form-control" id="vu-em">' +
@@ -280,7 +280,7 @@
                 '<div class="form-group mb-2"><label for="vu-vector">CVSS vector</label>' + IrisHelp.icon('vuln.cvss') +
                 '<input type="text" class="form-control iris-vu-mono" id="vu-vector" placeholder="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" value="' +
                 V.esc(v ? v.cvss_vector : '') + '"></div>' +
-                '<div class="form-row">' +
+                '<div class="row gx-2">' +
                 '<div class="form-group col-md-4 mb-2"><label for="vu-cver">CVSS version</label><select class="form-control" id="vu-cver">' +
                 opts(voc.cvss_versions, v ? (v.cvss_version || '') : '', '<option value="">Not set</option>') + '</select></div>' +
                 '<div class="form-group col-md-4 mb-2"><label for="vu-score">CVSS score</label>' +
@@ -288,7 +288,7 @@
                 V.esc(v && v.cvss_score != null ? v.cvss_score : '') + '"></div>' +
                 '<div class="form-group col-md-4 mb-2"><label for="vu-sev">Severity</label><select class="form-control" id="vu-sev">' +
                 opts(voc.severities, v && !v.severity_auto ? v.severity : '', '<option value="">Automatic</option>') + '</select></div></div>' +
-                '<div class="form-row">' +
+                '<div class="row gx-2">' +
                 '<div class="form-group col-md-4 mb-2"><label for="vu-epss">EPSS (%)</label>' + IrisHelp.icon('vuln.epss') + '<input type="text" inputmode="decimal" class="form-control" id="vu-epss" placeholder="0 – 100" value="' +
                 V.esc(pctIn(v && v.epss_score)) + '"></div>' +
                 '<div class="form-group col-md-4 mb-2"><label for="vu-epssp">EPSS percentile (%)</label><input type="text" inputmode="decimal" class="form-control" id="vu-epssp" placeholder="0 – 100" value="' +
@@ -298,7 +298,7 @@
                 '<fieldset class="iris-vu-fieldset"><legend class="iris-vu-legend">CISA KEV</legend>' + IrisHelp.icon('vuln.kev') +
                 '<div class="form-check mb-2"><label class="form-check-label"><input class="form-check-input" type="checkbox" id="vu-kev"' +
                 (v && v.kev ? ' checked' : '') + '><span class="form-check-sign">Listed in the Known Exploited Vulnerabilities catalogue</span></label></div>' +
-                '<div class="form-row" data-vu="kevrow">' +
+                '<div class="row gx-2" data-vu="kevrow">' +
                 '<div class="form-group col-md-4 mb-2"><label for="vu-kevadd">Date added</label><input type="date" class="form-control" id="vu-kevadd" value="' +
                 V.esc(v && v.kev_date_added ? v.kev_date_added : '') + '"></div>' +
                 '<div class="form-group col-md-4 mb-2"><label for="vu-kevdue">Due date</label><input type="date" class="form-control" id="vu-kevdue" value="' +
@@ -306,12 +306,12 @@
                 '<div class="form-group col-md-4 mb-2 d-flex align-items-end"><div class="form-check"><label class="form-check-label">' +
                 '<input class="form-check-input" type="checkbox" id="vu-kevrw"' + (v && v.kev_ransomware ? ' checked' : '') +
                 '><span class="form-check-sign">Known ransomware use</span></label></div></div></div></fieldset>' +
-                '<div class="form-row">' +
+                '<div class="row gx-2">' +
                 '<div class="form-group col-md-6 mb-2"><label for="vu-cwes">CWEs</label><input type="text" class="form-control" id="vu-cwes" placeholder="CWE-79, CWE-89" value="' +
                 V.esc(v ? (v.cwes || []).join(', ') : '') + '"></div>' +
                 '<div class="form-group col-md-6 mb-2"><label for="vu-aliases">Aliases</label>' + IrisHelp.icon('vuln.aliases') + '<input type="text" class="form-control iris-vu-mono" id="vu-aliases" placeholder="GHSA-xxxx-xxxx-xxxx, …" value="' +
                 V.esc(v ? (v.aliases || []).join(', ') : '') + '"></div></div>' +
-                '<div class="form-row">' +
+                '<div class="row gx-2">' +
                 '<div class="form-group col-md-6 mb-2"><label for="vu-pub">Published</label><input type="date" class="form-control" id="vu-pub" value="' +
                 V.esc(v && v.published_at ? v.published_at : '') + '"></div>' +
                 '<div class="form-group col-md-6 mb-2"><label for="vu-mod">Modified</label><input type="date" class="form-control" id="vu-mod" value="' +
@@ -461,10 +461,10 @@
             $host.find('[data-vu="search"]').toggle(!c);
             if (!c) { $host.find('[data-vu="chosen"]').empty(); return; }
             var inner = c.type === 'existing'
-                ? '<span class="iris-vu-mono font-weight-bold">' + V.esc(c.vulnerability.identifier) + '</span> ' +
+                ? '<span class="iris-vu-mono fw-bold">' + V.esc(c.vulnerability.identifier) + '</span> ' +
                   V.sevBadge(c.vulnerability.severity, c.vulnerability.cvss_score) + ' ' + V.kevBadge(c.vulnerability) +
                   '<div class="iris-vu-small iris-vu-muted mt-1">' + V.esc(c.vulnerability.title) + '</div>'
-                : '<span class="iris-vu-mono font-weight-bold">' + V.esc(c.identifier) + '</span> <span class="iris-vu-pill iris-vu-priv">New public entry</span>' +
+                : '<span class="iris-vu-mono fw-bold">' + V.esc(c.identifier) + '</span> <span class="iris-vu-pill iris-vu-priv">New public entry</span>' +
                   '<input type="text" class="form-control form-control-sm mt-2" data-vu="qtitle" placeholder="Title (optional)" aria-label="Title of the new entry">';
             $host.find('[data-vu="chosen"]').html('<div class="iris-vu-card d-flex justify-content-between align-items-start">' +
                 '<div style="min-width:0;">' + inner + '</div><button type="button" class="btn btn-sm btn-link" data-vu="change">Change</button></div>');
@@ -480,10 +480,10 @@
                 });
                 var h = '';
                 if (up && !exact && !/\s/.test(up) && up.indexOf('IRIS-VULN-') !== 0) {
-                    h += '<button type="button" data-vu="quick">+ Quick add <span class="iris-vu-mono font-weight-bold">' + V.esc(q.trim()) + '</span></button>';
+                    h += '<button type="button" data-vu="quick">+ Quick add <span class="iris-vu-mono fw-bold">' + V.esc(q.trim()) + '</span></button>';
                 }
                 rows.forEach(function (r, i) {
-                    h += '<button type="button" data-vu="pick" data-i="' + i + '"><span class="iris-vu-mono font-weight-bold" style="flex-shrink:0;">' +
+                    h += '<button type="button" data-vu="pick" data-i="' + i + '"><span class="iris-vu-mono fw-bold" style="flex-shrink:0;">' +
                         V.esc(r.identifier) + '</span><span class="iris-vu-muted" style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
                         V.esc(r.title) + '</span>' + V.sevBadge(r.severity, r.cvss_score) + V.kevBadge(r) + '</button>';
                 });
@@ -572,7 +572,7 @@
             var f = o.finding || null, edit = !!f, L = voc.L;
             var usersUrl = o.scope === 'case' ? '/case/users/list?cid=' + V.id(o.caseId) : '/manage/users/restricted/list';
             var body =
-                (edit ? '<div class="iris-vu-card mb-3"><span class="iris-vu-mono font-weight-bold">' + V.vulnLink(f.vulnerability) + '</span> ' +
+                (edit ? '<div class="iris-vu-card mb-3"><span class="iris-vu-mono fw-bold">' + V.vulnLink(f.vulnerability) + '</span> ' +
                     V.sevBadge(f.vulnerability.severity, f.vulnerability.cvss_score) + ' ' + V.kevBadge(f.vulnerability) +
                     '<div class="iris-vu-small iris-vu-muted mt-1">' + V.esc(f.vulnerability.title) +
                     (f.asset_name ? ' · on <b>' + V.esc(f.asset_name) + '</b>' : '') + '</div></div>'
@@ -580,7 +580,7 @@
                 (o.scope === 'case' && !edit && !o.assetId
                     ? '<div class="form-group mb-3"><label for="vf-asset">Asset <span class="iris-vu-req">*</span></label><select class="form-control" id="vf-asset">' +
                       '<option value="">Choose the case asset…</option></select></div>' : '') +
-                '<div class="form-row">' +
+                '<div class="row gx-2">' +
                 '<div class="form-group col-md-6 mb-2"><label for="vf-rem">Remediation status</label>' + IrisHelp.icon('vuln.remediation') + '<select class="form-control" id="vf-rem">' +
                 groupedStatusOptions(voc, f ? f.remediation_status : 'under-analysis') + '</select></div>' +
                 '<div class="form-group col-md-6 mb-2"><label for="vf-exp">Exploitation status</label>' + IrisHelp.icon('vuln.exploitation') + '<select class="form-control" id="vf-exp">' +
@@ -590,18 +590,18 @@
                     '<option value="">No justification</option>') + '</select></div>' +
                 '<div class="form-group mb-2"><label for="vf-reason">Status reason <span class="iris-vu-req" data-vu="reasonreq">*</span></label>' +
                 '<textarea class="form-control" id="vf-reason" rows="2">' + V.esc(f ? f.status_reason : '') + '</textarea></div>' +
-                '<div class="form-row">' +
+                '<div class="row gx-2">' +
                 '<div class="form-group col-md-4 mb-2" data-vu="exat"><label for="vf-exat">Exploited at (UTC)</label>' +
                 '<input type="datetime-local" class="form-control" id="vf-exat" value="' + V.esc(dtLocal(f && f.exploited_at)) + '"></div>' +
                 '<div class="form-group col-md-4 mb-2"><label for="vf-due">Due date</label>' + IrisHelp.icon('vuln.due') + '<input type="date" class="form-control" id="vf-due" value="' +
                 V.esc(f && f.due_date ? f.due_date : '') + '"></div>' +
                 '<div class="form-group col-md-4 mb-2"><label for="vf-det">Detected at (UTC)</label>' +
                 '<input type="datetime-local" class="form-control" id="vf-det" value="' + V.esc(dtLocal(f && f.detected_at)) + '"></div></div>' +
-                '<div class="form-row">' +
+                '<div class="row gx-2">' +
                 '<div class="form-group col-md-6 mb-2"><label for="vf-src">Detection source</label><input type="text" class="form-control" id="vf-src" placeholder="Scanner, EDR, analyst…" value="' +
                 V.esc(f ? f.detection_source : '') + '"></div>' +
                 '<div class="form-group col-md-6 mb-2"><label for="vf-owner">Owner</label><select class="form-control" id="vf-owner"><option value="">No owner</option></select></div></div>' +
-                '<div class="form-row">' +
+                '<div class="row gx-2">' +
                 '<div class="form-group col-md-4 mb-2"><label for="vf-comp">Component</label><input type="text" class="form-control" id="vf-comp" placeholder="Affected package, service or product" value="' +
                 V.esc(f ? f.component : '') + '"></div>' +
                 '<div class="form-group col-md-4 mb-2"><label for="vf-inst">Installed version</label><input type="text" class="form-control" id="vf-inst" value="' +
@@ -612,7 +612,7 @@
                 '<textarea class="form-control" id="vf-verif" rows="2" placeholder="How the fix was confirmed (rescan, manual check…)">' +
                 V.esc(f ? f.verification_method : '') + '</textarea></div>' +
                 (o.scope === 'case'
-                    ? '<div class="form-row"><div class="form-group col-md-6 mb-2"><label for="vf-events">Linked timeline events</label>' + IrisHelp.icon('vuln.links') +
+                    ? '<div class="row gx-2"><div class="form-group col-md-6 mb-2"><label for="vf-events">Linked timeline events</label>' + IrisHelp.icon('vuln.links') +
                       '<select class="form-control" id="vf-events" multiple size="5"></select></div>' +
                       '<div class="form-group col-md-6 mb-2"><label for="vf-iocs">Linked IOCs</label>' +
                       '<select class="form-control" id="vf-iocs" multiple size="5"></select></div></div>' +
@@ -626,7 +626,7 @@
                 subtitle: o.scope === 'registry' ? 'On the registry entry <b>' + V.esc(o.registryAssetName || '') + '</b>.'
                     : (o.assetName ? 'On the case asset <b>' + V.esc(o.assetName) + '</b>.' : 'On one of this case\'s assets.'),
                 body: body,
-                footer: (edit && o.canDelete !== false ? '<button type="button" class="btn btn-outline-danger mr-auto" data-vu="del">Delete finding</button>' : '') +
+                footer: (edit && o.canDelete !== false ? '<button type="button" class="btn btn-outline-danger me-auto" data-vu="del">Delete finding</button>' : '') +
                     '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
                     '<button type="button" class="btn btn-primary" data-vu="save">' + (edit ? 'Save' : 'Record finding') + '</button>'
             });
@@ -798,13 +798,13 @@
         }
         $el.html('<div data-vu="sum" class="mb-2"></div>' +
             '<div class="d-flex flex-wrap align-items-center iris-vu-toolbar mb-2">' +
-            '<div class="btn-group btn-group-sm mr-2 mb-1" role="group" aria-label="Status">' +
+            '<div class="btn-group btn-group-sm me-2 mb-1" role="group" aria-label="Status">' +
             ['', 'open', 'fixed', 'dismissed'].map(function (g) {
                 return '<button type="button" class="btn btn-outline-secondary' + (g === '' ? ' active' : '') + '" data-vu-f="' + g + '">' +
                     (g ? g.charAt(0).toUpperCase() + g.slice(1) : 'All') + '</button>';
             }).join('') + '</div>' +
-            '<input type="text" class="form-control form-control-sm mr-2 mb-1" style="max-width:240px;" data-vu="s" aria-label="Filter findings" placeholder="Filter…">' +
-            (o.canWrite ? '<button type="button" class="btn btn-sm btn-primary ml-auto mb-1" data-vu="add">+ Record vulnerability</button>' : '') +
+            '<input type="text" class="form-control form-control-sm me-2 mb-1" style="max-width:240px;" data-vu="s" aria-label="Filter findings" placeholder="Filter…">' +
+            (o.canWrite ? '<button type="button" class="btn btn-sm btn-primary ms-auto mb-1" data-vu="add">+ Record vulnerability</button>' : '') +
             '</div><div data-vu="list"><div class="iris-vu-muted iris-vu-small">Loading…</div></div>');
         function load() {
             V.vocab().then(function (voc) {
@@ -839,7 +839,7 @@
                             '<td>' + V.statusBadge(voc.L, f.remediation_status) + V.decisionChip(f.decision) + '</td><td>' + V.exploitBadge(voc.L, f.exploitation_status) + '</td>' +
                             '<td class="text-nowrap' + (f.overdue ? ' iris-vu-overdue' : '') + '">' + (f.due_date ? V.esc(f.due_date) + (f.overdue ? ' · overdue' : '') : '<span class="iris-vu-muted">—</span>') + '</td>' +
                             '<td>' + (f.owner_name ? V.esc(f.owner_name) : '<span class="iris-vu-muted">—</span>') + '</td>' +
-                            '<td class="text-right text-nowrap"><button type="button" class="btn btn-sm btn-link p-0 mr-2" data-vu="hist" data-i="' + i + '">History</button>' +
+                            '<td class="text-end text-nowrap"><button type="button" class="btn btn-sm btn-link p-0 me-2" data-vu="hist" data-i="' + i + '">History</button>' +
                             '<button type="button" class="btn btn-sm btn-link p-0" data-vu="edit" data-i="' + i + '">' + (o.canWrite ? 'Edit' : 'View') + '</button></td></tr>';
                     });
                     h += '</tbody></table></div>' + (j.truncated ? '<div class="iris-vu-small iris-vu-muted mt-1">Showing the newest 500 findings.</div>' : '');
@@ -882,12 +882,12 @@
         var $el = $(el), base = '/api/v2/war-rooms/' + V.id(o.roomId);
         var mx = {case_id: '', tracked: false, search: ''};
         $el.html('<div class="d-flex align-items-center mb-2"><div class="iris-vu-sec m-0">Tracked in this room</div>' +
-            (o.canWrite ? '<button type="button" class="btn btn-sm btn-primary ml-auto" data-vu="track">+ Track a vulnerability</button>' : '') +
+            (o.canWrite ? '<button type="button" class="btn btn-sm btn-primary ms-auto" data-vu="track">+ Track a vulnerability</button>' : '') +
             '</div><div data-vu="tracked" class="mb-4"><div class="iris-vu-muted iris-vu-small">Loading…</div></div>' +
             '<div class="iris-vu-sec">Across the room\'s cases</div>' +
             '<div class="d-flex flex-wrap align-items-center mb-2">' +
-            '<select class="form-control form-control-sm mr-2 mb-1" style="max-width:240px;" data-vu="mcase" aria-label="Case"><option value="">All cases</option></select>' +
-            '<input type="text" class="form-control form-control-sm mr-2 mb-1" style="max-width:220px;" data-vu="ms" aria-label="Filter" placeholder="Filter…">' +
+            '<select class="form-control form-control-sm me-2 mb-1" style="max-width:240px;" data-vu="mcase" aria-label="Case"><option value="">All cases</option></select>' +
+            '<input type="text" class="form-control form-control-sm me-2 mb-1" style="max-width:220px;" data-vu="ms" aria-label="Filter" placeholder="Filter…">' +
             '<div class="form-check mb-1"><label class="form-check-label"><input class="form-check-input" type="checkbox" data-vu="mt">' +
             '<span class="form-check-sign">Tracked only</span></label></div></div>' +
             '<div data-vu="matrix"><div class="iris-vu-muted iris-vu-small">Loading…</div></div>' +
@@ -906,7 +906,7 @@
                         '<td style="min-width:200px;">' + (o.canWrite
                             ? '<textarea class="form-control form-control-sm" rows="1" data-vu="note" data-i="' + i + '" aria-label="Note">' + V.esc(r.note || '') + '</textarea>'
                             : V.esc(r.note || '—')) + '</td>' +
-                        '<td class="text-right">' + (o.canWrite ? '<button type="button" class="btn btn-sm btn-link text-danger p-0" data-vu="untrack" data-i="' + i + '">Untrack</button>' : '') + '</td></tr>';
+                        '<td class="text-end">' + (o.canWrite ? '<button type="button" class="btn btn-sm btn-link text-danger p-0" data-vu="untrack" data-i="' + i + '">Untrack</button>' : '') + '</td></tr>';
                 });
                 $el.find('[data-vu="tracked"]').html(h + '</tbody></table></div>').data('rows', rows);
             });
@@ -941,7 +941,7 @@
                             (k.exploited ? ' <span class="iris-vu-pill iris-vu-ex-exploited" title="exploited">' + Number(k.exploited) + '</span>' : '')
                             : '<span class="iris-vu-muted">·</span>') + '</td>';
                     });
-                    h += '<td class="iris-vu-cell font-weight-bold">' + Number(r.totals.open) + '</td></tr>';
+                    h += '<td class="iris-vu-cell fw-bold">' + Number(r.totals.open) + '</td></tr>';
                 });
                 $el.find('[data-vu="matrix"]').html(h + '</tbody></table></div>');
             });

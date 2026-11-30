@@ -158,7 +158,7 @@ function edit_case_summary() {
 */
 function sync_editor(no_check) {
 
-    $('#last_saved').text('Syncing..').addClass('badge-danger').removeClass('badge-success');
+    $('#last_saved').text('Syncing..').addClass('text-bg-danger').removeClass('text-bg-success');
 
     get_request_api('/case/summary/fetch')
     .done((data) => {
@@ -170,7 +170,7 @@ function sync_editor(no_check) {
 
                 // Set the CRC in page
                 $('#fetched_crc').val(data.data.crc32.toString());
-                $('#last_saved').text('Changes saved').removeClass('badge-danger').addClass('badge-success');
+                $('#last_saved').text('Changes saved').removeClass('text-bg-danger').addClass('text-bg-success');
                 $('#content_last_sync').text("Last synced: " + new Date().toLocaleTimeString());
             }
             else {
@@ -187,11 +187,11 @@ function sync_editor(no_check) {
                         // No local change, we can sync and update local CRC
                         editor.getSession().setValue(data.data.case_description);
                         $('#fetched_crc').val(data.data.crc32);
-                        $('#last_saved').text('Changes saved').removeClass('badge-danger').addClass('badge-success');
+                        $('#last_saved').text('Changes saved').removeClass('text-bg-danger').addClass('text-bg-success');
                         $('#content_last_sync').text("Last synced: " + new Date().toLocaleTimeString());
                     } else {
                         // We have a conflict
-                        $('#last_saved').text('Conflict !').addClass('badge-danger').removeClass('badge-success');
+                        $('#last_saved').text('Conflict !').addClass('text-bg-danger').removeClass('text-bg-success');
                         swal ( "Oh no !" ,
                         "We have a conflict with the remote content.\nSomeone may just have changed the description at the same time.\nThe local content will be copied into clipboard and content will be updated with remote." ,
                         "error"
@@ -228,20 +228,20 @@ function sync_editor(no_check) {
                                     collaborator.save();
                                     $('#content_last_sync').text("Last synced: " + new Date().toLocaleTimeString());
                                     $('#fetched_crc').val(data.data);
-                                    $('#last_saved').text('Changes saved').removeClass('badge-danger').addClass('badge-success');
+                                    $('#last_saved').text('Changes saved').removeClass('text-bg-danger').addClass('text-bg-success');
                                 } else {
                                     notify_error("Unable to save content to remote server");
-                                    $('#last_saved').text('Error saving !').addClass('badge-danger').removeClass('badge-success');
+                                    $('#last_saved').text('Error saving !').addClass('text-bg-danger').removeClass('text-bg-success');
                                 }
                             },
                             error: function(error) {
                                 notify_error(error.responseJSON.message);
-                                ('#last_saved').text('Error saving !').addClass('badge-danger').removeClass('badge-success');
+                                ('#last_saved').text('Error saving !').addClass('text-bg-danger').removeClass('text-bg-success');
                             }
                         });
                     }
                     $('#content_last_sync').text("Last synced: " + new Date().toLocaleTimeString());
-                    $('#last_saved').text('Changes saved').removeClass('badge-danger').addClass('badge-success');
+                    $('#last_saved').text('Changes saved').removeClass('text-bg-danger').addClass('text-bg-success');
                 }
             }
         }
@@ -399,7 +399,7 @@ $(document).ready(function() {
     //var textarea = $('#case_summary');
     editor.getSession().on("change", function () {
         //textarea.val(do_md_filter_xss(editor.getSession().getValue()));
-        $('#last_saved').text('Changes not saved').addClass('badge-danger').removeClass('badge-success');
+        $('#last_saved').text('Changes not saved').addClass('text-bg-danger').removeClass('text-bg-success');
         let target = document.getElementById('targetDiv');
         let converter = get_showdown_convert();
         let html = converter.makeHtml(do_md_filter_xss(editor.getSession().getValue()));

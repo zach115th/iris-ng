@@ -10,7 +10,7 @@
             <div class="col-md-12 col-lg-12 col-sm-12">
                 {{ form.hidden_tag() }}
                 <div class="form-group">
-                    <label for="name" class="mr-4">Name
+                    <label for="name" class="me-4">Name
                     </label>
                     {{ form.name(class='form-control',  autocomplete="off") }}
                 </div>
@@ -22,12 +22,12 @@
             {% if evidence_type.id %}
                 <button type="button" class="btn btn-outline-danger mt-5"
                 onclick="delete_evidence_type('{{ evidence_type.id }}');">Delete</button>
-                <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                 id="submit_new_evidence_type">Update</button>
 
             {% else %}
 
-                <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                 id="submit_new_evidence_type">Save</button>
 
             {% endif %}

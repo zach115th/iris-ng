@@ -186,7 +186,7 @@
                         <div class="iris-ct-section-head">
                             <span class="iris-co-eyebrow" style="margin-bottom: 0;">Note directories {{ help_tip('tpl.note_directories') }}</span>
                             <span class="iris-ct-section-count" id="iris-ct-notedirs-count"></span>
-                            <button type="button" class="btn btn-sm btn-dark ml-auto" id="iris-ct-notedir-add">+ Add</button>
+                            <button type="button" class="btn btn-sm btn-dark ms-auto" id="iris-ct-notedir-add">+ Add</button>
                         </div>
                         <div class="iris-ct-hint">Created on the case on apply.</div>
                         <div id="iris-ct-notedirs"></div>
@@ -196,7 +196,7 @@
                         <div class="iris-ct-section-head">
                             <span class="iris-co-eyebrow" style="margin-bottom: 0;">Tasks</span>
                             <span class="iris-ct-section-count" id="iris-ct-tasks-count"></span>
-                            <button type="button" class="btn btn-sm btn-dark ml-auto" id="iris-ct-task-add">+ Add</button>
+                            <button type="button" class="btn btn-sm btn-dark ms-auto" id="iris-ct-task-add">+ Add</button>
                         </div>
                         <div class="iris-ct-hint">Created on the case on apply, with status &quot;To Do&quot;.</div>
                         <div id="iris-ct-tasks"></div>
@@ -246,7 +246,7 @@
         </div>
     </div>
 
-    <div class="text-right mt-2 mb-3">
+    <div class="text-end mt-2 mb-3">
         <a href="#" class="iris-co-legacy-link" id="iris-ct-legacy-toggle"
            onclick="$('#iris-ct-legacy').toggle(); return false;">Show legacy view</a>
     </div>
@@ -261,13 +261,13 @@
                             <div class="card-title">Case Templates</div>
                         </div>
                         <div class="col">
-                            <button type="button" class="btn btn-sm btn-dark float-right ml-2" onclick="refresh_case_template_table();">
+                            <button type="button" class="btn btn-sm btn-dark float-end ms-2" onclick="refresh_case_template_table();">
                                 Refresh
                             </button>
-                            <button class="btn btn-sm btn-dark float-right ml-2" onclick="add_case_template();">
+                            <button class="btn btn-sm btn-dark float-end ms-2" onclick="add_case_template();">
                                 Add case template
                             </button>
-                            <button class="btn btn-sm btn-dark float-right ml-2" onclick="fire_upload_case_template();">
+                            <button class="btn btn-sm btn-dark float-end ms-2" onclick="fire_upload_case_template();">
                                 Upload case template
                             </button>
                         </div>

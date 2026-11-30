@@ -403,7 +403,7 @@
                 '<th>' + (canChange() ? '<input type="checkbox" data-sc="pick-all"' + (all ? ' checked' : '') + ' aria-label="Select all visible assets" title="Select all visible assets">' : '') + '</th>' +
                 '<th>Asset</th><th>Type</th><th>IP</th><th>Customer</th><th>Compromise</th><th title="Investigation progress (case analysis status)">Analysis</th>' +
                 '<th title="Status flags (isolated, patched…)">Flags ' + IrisHelp.icon('flags.asset') + '</th><th class="iris-sc-num">IOCs</th>' +
-                '<th class="iris-sc-num" title="Open vulnerability findings">Vulns</th><th>Updated</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
+                '<th class="iris-sc-num" title="Open vulnerability findings">Vulns</th><th>Updated</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>' +
                 S.groups.map(function (g, i) { return groupHead(g, i) + g.rows.map(rowHtml).join(''); }).join('') + '</tbody></table></div>';
         }
         var page = Number(d.page) || 1, per = Number(d.per_page) || 100;
@@ -794,7 +794,7 @@
         host.innerHTML = '<div class="iris-sc-sec">' + ic('clip', 13) + ' Attached from the Assets Manager <span class="iris-sc-tcount">' + r.assets.length +
             '</span>' + IrisHelp.icon('room.scope_registry') + '</div>' + (r.assets.length ? '<div class="iris-sc-wrap"><table class="iris-sc-table" data-sc="reg-table"><thead><tr>' +
             '<th>Asset</th><th>Type</th><th>Customer</th><th>Criticality</th><th>Compromise</th><th>Case</th><th class="iris-sc-num" title="Open findings on the registry entry">Vulns</th>' +
-            '<th>Added</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' + r.assets.map(function (a) {
+            '<th>Added</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>' + r.assets.map(function (a) {
                 var cur = a.case ? a.case.case_id : '';
                 var caseCell = ch ? '<select class="form-control iris-sc-sel-sm" data-sc="reg-case" data-reg="' + id(a.id) + '" aria-label="Case of ' + esc(a.asset_name) + '">' +
                     opt('', 'No case', cur) + cases.map(function (c) { return opt(c.case_id, caseLabel(c.case_id, c.case_name), cur); }).join('') +
@@ -915,7 +915,7 @@
             (ch ? '<input type="checkbox" data-sc="ipick-all"' + (all ? ' checked' : '') + ' aria-label="Select all visible IOCs" title="Select all visible IOCs">' : '') + '</th>' +
             '<th>Value</th><th>Type</th><th>TLP</th><th>Customers</th>' + d.cases.map(function (c) {
                 return '<th class="iris-sc-num" title="' + esc(caseLabel(c.case_id, c.case_name)) + '">#' + id(c.case_id) + '</th>';
-            }).join('') + '<th><span class="sr-only">Actions</span></th></tr></thead><tbody>' + d.iocs.map(function (r) {
+            }).join('') + '<th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>' + d.iocs.map(function (r) {
                 var miss = d.cases.filter(function (c) { return !r.cases[String(c.case_id)] && c.can_write; });
                 return '<tr data-ioc="' + esc(r.key) + '"' + (t.sel[r.key] ? ' class="iris-sc-on"' : '') + '><td>' +
                     (ch ? '<input type="checkbox" data-sc="ipick" data-key="' + esc(r.key) + '"' + (t.sel[r.key] ? ' checked' : '') + ' aria-label="Select ' + esc(r.ioc_value) + '">' : '') + '</td>' +
@@ -982,7 +982,7 @@
         if (!d.customers.length) { return h + '<div class="iris-sc-empty" data-sc="cempty">No case attached to this war room that you can open.</div>'; }
         return h + '<div class="iris-sc-wrap"><table class="iris-sc-table" data-sc="ctable"><thead><tr><th>Customer</th><th>Cases</th><th class="iris-sc-num">Assets</th>' +
             '<th class="iris-sc-num">Compromised</th><th class="iris-sc-num" title="Assets carrying a flag of kind done">Done</th>' +
-            '<th class="iris-sc-num" title="Distinct IOCs per case, summed">IOCs</th><th class="iris-sc-num">Open vulns</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
+            '<th class="iris-sc-num" title="Distinct IOCs per case, summed">IOCs</th><th class="iris-sc-num">Open vulns</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>' +
             d.customers.map(function (c) {
                 return '<tr data-cust="' + id(c.customer_id) + '"><td class="iris-sc-name">' + esc(c.name || ('Customer #' + id(c.customer_id))) + '</td><td>' +
                     c.cases.map(function (k) { return '<a href="/case?cid=' + id(k.case_id) + '" title="' + esc(caseLabel(k.case_id, k.case_name)) + '">#' + id(k.case_id) + '</a>'; }).join(' ') +

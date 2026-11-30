@@ -746,7 +746,7 @@ function iris_ac_triage_render(t) {
     $('#iris-ac-triage-name').text(t.suggested_name || '');
     var conf = t.confidence || 'low';
     $('#iris-ac-triage-conf')
-        .attr('class', 'ml-2 iris-ac-conf-' + conf)
+        .attr('class', 'ms-2 iris-ac-conf-' + conf)
         .text(conf + ' confidence');
     $('#iris-ac-triage-narrative').text(t.narrative || '');
     $('#iris-ac-triage-edited-badge').toggle(!!t.is_edited);

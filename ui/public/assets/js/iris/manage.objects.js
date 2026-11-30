@@ -459,7 +459,7 @@ $('#state_table').dataTable({
             "render": function ( data, type, row ) {
                 if (type === 'display') {
                     if (row['protected'] === true) {
-                        return '<span href="#" "><i class="fa fa-lock mr-2" title="Protected state"></i>' + sanitizeHTML(data) + '</span>';
+                        return '<span href="#" "><i class="fa fa-lock me-2" title="Protected state"></i>' + sanitizeHTML(data) + '</span>';
                     }
                     return '<a href="#" onclick="state_detail(\'' + row['state_id'] + '\');">' + sanitizeHTML(data) + '</a>';
                 }

@@ -10,7 +10,7 @@
             <div class="col-md-12 col-lg-12 col-sm-12">
                 {{ form.hidden_tag() }}
                 <div class="form-group">
-                    <label for="name" class="mr-4">Display name</label>
+                    <label for="name" class="me-4">Display name</label>
                     {{ form.name(class='form-control', autocomplete="off", placeholder="Water Systems") }}
                 </div>
                 <div class="form-group mt-3">
@@ -41,10 +41,10 @@
             {% if sector and sector.id %}
                 <button type="button" class="btn btn-outline-danger mt-5"
                 onclick="delete_sector('{{ sector.id }}');">Delete</button>
-                <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                 id="submit_new_sector">Update</button>
             {% else %}
-                <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                 id="submit_new_sector">Save</button>
             {% endif %}
             </div>

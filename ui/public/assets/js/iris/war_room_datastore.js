@@ -216,7 +216,7 @@
             list.innerHTML = '<div class="iris-wr-ds-empty">' + esc(msg) + '</div>';
         } else {
             list.innerHTML = '<table class="iris-wr-ds-table"><thead><tr><th>Name</th>' + (S.q ? '<th>Folder</th>' : '') +
-                '<th>Size</th><th>Added</th><th class="iris-wr-ds-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
+                '<th>Size</th><th>Added</th><th class="iris-wr-ds-actions"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>' +
                 S.files.map(function (r) {
                     var id = int(r.id);
                     if (id === null) return '';
@@ -378,7 +378,7 @@
             (S.limits.description_max || 2000) + '"></textarea>' +
             '<label for="iris-wr-ds-etags" class="mt-2">Tags (comma-separated)</label><input type="text" class="form-control" id="iris-wr-ds-etags" maxlength="' +
             (S.limits.tags_max || 500) + '">' +
-            '<label for="iris-wr-ds-erep" class="mt-2">Replace the contents (optional)</label><input type="file" class="form-control-file" id="iris-wr-ds-erep">',
+            '<label for="iris-wr-ds-erep" class="mt-2">Replace the contents (optional)</label><input type="file" class="d-block w-100" id="iris-wr-ds-erep">',
             'Save', function () {
                 return api('PUT', '/files/' + id, {
                     filename: el('iris-wr-ds-ename').value,

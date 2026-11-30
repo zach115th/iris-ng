@@ -206,7 +206,7 @@
 
         function table(rows, builtin, empty) {
             if (!rows.length) { return '<p class="text-muted">' + esc(empty) + '</p>'; }
-            return '<table class="iris-tut-table"><thead><tr><th>Title</th><th>Steps</th><th>Status</th><th>Updated</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
+            return '<table class="iris-tut-table"><thead><tr><th>Title</th><th>Steps</th><th>Status</th><th>Updated</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>' +
                 rows.map(function (t) { return rowHtml(t, builtin); }).join('') + '</tbody></table>';
         }
 
@@ -352,7 +352,7 @@
                 '<div class="form-group"><label>What to do</label>' +
                 '<textarea class="form-control" rows="3" data-f="body" maxlength="' + vocab.limits.body + '" aria-label="What to do" data-tour="tut-step-body"></textarea>' +
                 '<p class="iris-tut-hint">**bold**, `code`, and values captured earlier as {name}.</p></div>' +
-                '<div class="form-row"><div class="form-group col-md-6"><label>Highlight</label>' + (HELP.highlight || '') +
+                '<div class="row gx-2"><div class="form-group col-md-6"><label>Highlight</label>' + (HELP.highlight || '') +
                 '<textarea class="form-control form-control-sm" rows="2" data-f="anchor" aria-label="Highlight" data-tour="tut-step-anchor"></textarea>' +
                 '<p class="iris-tut-hint">A data-tour name or a CSS selector per line; the first one on screen is highlighted.</p></div>' +
                 '<div class="form-group col-md-6"><label>"Take me there" link</label>' + (HELP.goto || '') +

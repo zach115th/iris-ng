@@ -273,9 +273,9 @@ async function load_note_revisions(_item) {
 
         revisions.forEach(function(revision) {
             let listItem = $('<li></li>').addClass('list-group-item');
-            let link = $('<a class="btn btn-sm btn-outline-dark float-right ml-1" href="#"><i class="fa-solid fa-clock-rotate-left" style="cursor: pointer;" title="Revert"></i> Revert</a>');
-            let link_preview = $('<a class="btn btn-sm btn-outline-dark float-right ml-1" href="#"><i class="fa-solid fa-eye" style="cursor: pointer;" title="Preview"></i> Preview</a>');
-            let link_delete = $('<a class="btn btn-sm btn-outline-danger float-right ml-1" href="#"><i class="fa-solid fa-trash" style="cursor: pointer;" title="Delete"></i></a>');
+            let link = $('<a class="btn btn-sm btn-outline-dark float-end ms-1" href="#"><i class="fa-solid fa-clock-rotate-left" style="cursor: pointer;" title="Revert"></i> Revert</a>');
+            let link_preview = $('<a class="btn btn-sm btn-outline-dark float-end ms-1" href="#"><i class="fa-solid fa-eye" style="cursor: pointer;" title="Preview"></i> Preview</a>');
+            let link_delete = $('<a class="btn btn-sm btn-outline-danger float-end ms-1" href="#"><i class="fa-solid fa-trash" style="cursor: pointer;" title="Delete"></i></a>');
             let user = $('<span></span>').text(`#${revision.revision_number} by ${revision.user_name} on ${formatTime(revision.revision_timestamp)}`);
             listItem.append(user);
             listItem.append(link_delete);
@@ -684,10 +684,10 @@ function edit_innote() {
     $('#container_note_content').toggle();
     if ($('#container_note_content').is(':visible')) {
         $('#notes_edition_btn').show(100);
-        $('#ctrd_notesum').removeClass('col-md-11 col-lg-11 ml-4').addClass('col-md-6 col-lg-6');
+        $('#ctrd_notesum').removeClass('col-md-11 col-lg-11 ms-4').addClass('col-md-6 col-lg-6');
     } else {
         $('#notes_edition_btn').hide(100);
-        $('#ctrd_notesum').removeClass('col-md-6 col-lg-6').addClass('col-md-11 col-lg-11 ml-4');
+        $('#ctrd_notesum').removeClass('col-md-6 col-lg-6').addClass('col-md-11 col-lg-11 ms-4');
     }
 }
 
@@ -883,7 +883,7 @@ function move_item(item_id, item_type) {
     directories.forEach(function(directory) {
         let listItem = $('<li></li>');
         let link = $('<a></a>').attr('href', '#');
-        link.append($('<i></i>').addClass('fa-regular fa-folder mr-2'));  // Add a folder icon
+        link.append($('<i></i>').addClass('fa-regular fa-folder me-2'));  // Add a folder icon
         link.append(document.createTextNode(' ' + directory.name));  // iris-ng (backlog #25 leftovers): a name is text, not HTML
         listItem.append(link);
 

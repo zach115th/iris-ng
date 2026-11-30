@@ -13,12 +13,12 @@
     {% if current_user.is_authenticated %}
     {{ form.hidden_tag() }}
 		<div class="page-inner">
-			<a class="mb-2 ml-1 text-dark" href="/manage/customers?cid={{ session['current_case'].case_id }}"><i class="fa-solid fa-arrow-left"></i> Back</a>
+			<a class="mb-2 ms-1 text-dark" href="/manage/customers?cid={{ session['current_case'].case_id }}"><i class="fa-solid fa-arrow-left"></i> Back</a>
 			<div class="mt-2 mb-4">
-				<div class="row ml-2 mr-2">
+				<div class="row ms-2 me-2">
 					<h2 class="pb-2">
 						<a href="/manage/customers?cid={{ session['current_case'].case_id }}" class="text-dark">Customers</a> > {{ customer.customer_name }} (#{{customer.customer_id}})</h2>
-					<button class="btn btn-light btn-sm ml-auto" onclick="customer_detail('{{ customer.customer_id }}');">Edit customer</button>
+					<button class="btn btn-light btn-sm ms-auto" onclick="customer_detail('{{ customer.customer_id }}');">Edit customer</button>
 				</div>
 			</div>
 			<input id="customer_id" style="display:none;" value="{{ customer.customer_id }}"/>
@@ -26,7 +26,7 @@
 					<div class="col-md-2">
 						<div class="card card-dark bg-success-gradient">
 							<div class="card-body pb-0">
-								<div class="h1 fw-bold float-right"></div>
+								<div class="h1 fw-semibold float-end"></div>
 								<h2 id="current_open_cases" class="mb-2">0</h2>
 								<p>Current open cases</p>
 								<div class="pull-in sparkline-fix chart-as-background">
@@ -38,7 +38,7 @@
 					<div class="col-md-2">
 						<div class="card card-dark bg-info-gradient">
 							<div class="card-body pb-0">
-								<div class="h5 fw-bold float-right"><span id="ratio_month"></span></div>
+								<div class="h5 fw-semibold float-end"><span id="ratio_month"></span></div>
 								<h2 id="cases_current_month" class="mb-2"></h2>
 								<p>Current month</p>
 								<div class="pull-in sparkline-fix chart-as-background">
@@ -50,7 +50,7 @@
 					<div class="col-md-2">
 						<div class="card card-dark bg-info-gradient">
 							<div class="card-body pb-0">
-								<div class="h1 fw-bold float-right"></div>
+								<div class="h1 fw-semibold float-end"></div>
 								<h2 id="cases_last_month" class="mb-2">0</h2>
 								<p>Last month</p>
 								<div class="pull-in sparkline-fix chart-as-background">
@@ -62,7 +62,7 @@
 					<div class="col-md-2">
 						<div class="card card-dark bg-info-gradient">
 							<div class="card-body pb-0">
-								<div class="h5 fw-bold float-right"><span id="ratio_year"></span></div>
+								<div class="h5 fw-semibold float-end"><span id="ratio_year"></span></div>
 								<h2 id="cases_current_year" class="mb-2">0</h2>
 								<p>Current year </p>
 								<div class="pull-in sparkline-fix chart-as-background">
@@ -74,7 +74,7 @@
 					<div class="col-md-2">
 						<div class="card card-dark bg-info-gradient">
 							<div class="card-body pb-0">
-								<div class="h3 fw-bold float-right"></div>
+								<div class="h3 fw-semibold float-end"></div>
 								<h2 id="cases_last_year" class="mb-2">0</h2>
 								<p>Last year (<span id="last_year"></span>)</p>
 								<div class="pull-in sparkline-fix chart-as-background">
@@ -86,7 +86,7 @@
 					<div class="col-md-2">
 						<div class="card card-dark bg-close-gradient">
 							<div class="card-body pb-0">
-								<div class="h1 fw-bold float-right"></div>
+								<div class="h1 fw-semibold float-end"></div>
 								<h2 id="cases_total" class="mb-2">0</h2>
 								<p>Total</p>
 								<div class="pull-in sparkline-fix chart-as-background">
@@ -129,8 +129,8 @@
 								<div class="row">
 									<div class="col-12">
 										<div class="row">
-											<h3><strong><i class="ml-1 fa-regular fa-address-book mr-1"></i> Contacts</strong>{{ help_tip('customer.contacts') }}</h3>
-											<button class="btn btn-light btn-sm ml-auto" onclick="add_new_contact({{ customer.customer_id }});">Add Contact</button>
+											<h3><strong><i class="ms-1 fa-regular fa-address-book me-1"></i> Contacts</strong>{{ help_tip('customer.contacts') }}</h3>
+											<button class="btn btn-light btn-sm ms-auto" onclick="add_new_contact({{ customer.customer_id }});">Add Contact</button>
 										</div>
 									</div>
 								</div>
@@ -140,9 +140,9 @@
 									{% for contact in contacts %}
 									<div class="contact-list-item">
 										<div class="contact-list-detail">
-											<span class="date float-right"><button class="btn btn-light btn-sm" onclick="edit_contact('{{ contact.id }}','{{ customer.customer_id }}');">Edit</button></span>
+											<span class="date float-end"><button class="btn btn-light btn-sm" onclick="edit_contact('{{ contact.id }}','{{ customer.customer_id }}');">Edit</button></span>
 											<span class="h4">{{ contact.contact_name }}</span>
-											<p class="ml-2">
+											<p class="ms-2">
 											{% if contact.contact_role %}
 												<b>Role: </b>{{ contact.contact_role }}<br/>
 											{% endif %}
@@ -174,11 +174,11 @@
 									<div class="col-12">
 										<div class="row">
 											<div class="col col-heading collapsed" href="#collapse_client_users_view" title="Click to unfold"  data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_client_users_view">
-												<span class="accicon float-left mr-3"><i class="fas fa-angle-right rotate-icon"></i></span>
+												<span class="accicon float-start me-3"><i class="fas fa-angle-right rotate-icon"></i></span>
 												<div class="card-title">Associated Users {{ help_tip('user.customers') }}</div>
 											</div>
 											<div class="col">
-												<a class="btn btn-light btn-sm float-right" href="/manage/access-control">Manage</a>
+												<a class="btn btn-light btn-sm float-end" href="/manage/access-control">Manage</a>
 											</div>
 										</div>
 									</div>
@@ -224,7 +224,7 @@
 									<div class="col-12">
 										<div class="row">
 											<div class="col col-heading collapsed" href="#collapse_client_cases_view" title="Click to unfold"  data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_client_cases_view">
-												<span class="accicon float-left mr-3"><i class="fas fa-angle-right rotate-icon"></i></span>
+												<span class="accicon float-start me-3"><i class="fas fa-angle-right rotate-icon"></i></span>
 												<div class="card-title">Cases</div>
 											</div>
 										</div>
@@ -266,7 +266,7 @@
 									<div class="col-12">
 										<div class="row">
 											<div class="col col-heading collapsed" href="#collapse_client_assets_view" title="Click to unfold"  data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_client_assets_view">
-												<span class="accicon float-left mr-3"><i class="fas fa-angle-right rotate-icon"></i></span>
+												<span class="accicon float-start me-3"><i class="fas fa-angle-right rotate-icon"></i></span>
 												<div class="card-title">Assets</div>
 											</div>
 										</div>

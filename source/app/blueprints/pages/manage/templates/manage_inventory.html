@@ -72,11 +72,9 @@
               <div class="input-group input-group-lg" style="max-width: 640px;">
                 <input type="text" class="form-control" id="iris-inv-scan" autocomplete="off"
                        placeholder="Scan barcode, or type a case name / number / customer and press Enter">
-                <div class="input-group-append">
-                  <button class="btn btn-primary" type="button" onclick="iris_inventory_lookup();">
-                    <i class="fas fa-search mr-1"></i> Look up
-                  </button>
-                </div>
+                <button class="btn btn-primary" type="button" onclick="iris_inventory_lookup();">
+                  <i class="fas fa-search me-1"></i> Look up
+                </button>
               </div>
               <div id="iris-inv-lookup-msg" class="mt-2 small"></div>
               <div id="iris-inv-lookup-result" class="mt-3" style="display:none;"></div>
@@ -125,7 +123,7 @@
                 </div>
               </div>
               <div id="iris-inv-overdue-alert" style="display:none;margin-top:12px;padding:8px 12px;background:rgba(255,166,0,0.08);border:1px solid rgba(255,166,0,0.3);border-radius:6px;color:#ffad46;font-size:12px;">
-                <i class="fas fa-exclamation-triangle mr-1"></i>
+                <i class="fas fa-exclamation-triangle me-1"></i>
                 <span id="iris-inv-overdue-count"></span> drive(s) have exceeded the configured retention period — consider wiping and rotating them.{{ help_tip('inventory.overdue') }}
               </div>
             </div>
@@ -162,9 +160,9 @@
           <div class="card card-round">
             <div class="card-header d-flex align-items-center">
               <h4 class="card-title mb-0">Drive inventory <span class="text-muted" id="iris-di-count" style="font-size:0.85rem;"></span></h4>
-              <div class="ml-auto d-flex align-items-center" style="gap:6px;">
+              <div class="ms-auto d-flex align-items-center" style="gap:6px;">
                 <button class="btn btn-sm btn-primary" type="button" onclick="iris_inventory_open_register();">
-                  <i class="fas fa-plus mr-1"></i> Register drive
+                  <i class="fas fa-plus me-1"></i> Register drive
                 </button>
                 <button class="btn btn-sm btn-light" type="button" onclick="iris_inventory_load_drives();" title="Refresh">
                   <i class="fas fa-sync"></i>
@@ -271,7 +269,7 @@
           <div class="modal-footer">
             {# The wrap is what shows / hides (edit mode only), so the (i)
                beside the button goes with it. #}
-            <span class="mr-auto" id="iris-inv-wipe-wrap" style="display:none;">
+            <span class="me-auto" id="iris-inv-wipe-wrap" style="display:none;">
               <button type="button" class="btn btn-outline-danger" id="iris-inv-wipe-btn"
                       onclick="iris_inventory_wipe();">Wipe &amp; return to rotation</button>
               {{ help_tip('inventory.wipe') }}
@@ -305,12 +303,12 @@
             /* Maintainer vocabulary (2026-08-28): 'wiped' = in rotation
              * (green, like the donut has always coloured it); 'available' =
              * retention over, awaiting wipe (amber). */
-            var map = { available: 'badge-warning', in_use: 'badge-primary', wiped: 'badge-success', retired: 'badge-dark' };
+            var map = { available: 'text-bg-warning', in_use: 'text-bg-primary', wiped: 'text-bg-success', retired: 'text-bg-dark' };
             var label = { available: 'Available', in_use: 'In use', wiped: 'Wiped', retired: 'Retired' }[st] || iris_inv_esc(st);
             var tip = { available: 'Retention period over — wipe this drive to return it to rotation',
                         wiped: 'Wiped and back in rotation — ready for a new case',
                         in_use: 'Assigned to a case', retired: 'Out of service' }[st] || '';
-            return '<span class="badge ' + (map[st] || 'badge-light') + '" title="' + tip + '">' + label + '</span>';
+            return '<span class="badge ' + (map[st] || 'text-bg-light') + '" title="' + tip + '">' + label + '</span>';
         }
 
         function iris_inventory_on_show() {
@@ -399,12 +397,12 @@
             var evCount = m.evidences ? m.evidences.length : 0;
             return '<a href="javascript:void(0);" class="list-group-item list-group-item-action iris-inv-lu-pick" data-drive-id="' + parseInt(m.id, 10) + '">'
                 + '<code>' + iris_inv_esc(m.barcode) + '</code> '
-                + '<strong class="ml-1">' + iris_inv_esc(m.label || '') + '</strong> '
+                + '<strong class="ms-1">' + iris_inv_esc(m.label || '') + '</strong> '
                 + iris_inv_status_badge(m.status)
-                + ' <span class="text-muted small ml-2">'
+                + ' <span class="text-muted small ms-2">'
                 + (m.physical_location ? iris_inv_esc(m.physical_location) + ' · ' : '')
                 + caseTxt + '</span>'
-                + ' <span class="text-muted small float-right">' + evCount + ' evidence item(s)</span>'
+                + ' <span class="text-muted small float-end">' + evCount + ' evidence item(s)</span>'
                 + '</a>';
         }
 
@@ -435,7 +433,7 @@
                 + '    <div class="d-flex align-items-center mb-2" style="gap:10px;">'
                 + '      <h4 class="mb-0">' + iris_inv_esc(d.label || d.barcode) + '</h4>'
                 + '      ' + iris_inv_status_badge(d.status)
-                + '      <button class="btn btn-sm btn-light ml-auto" onclick="iris_inventory_open_edit(' + d.id + ');"><i class="fas fa-pen mr-1"></i>Edit</button>'
+                + '      <button class="btn btn-sm btn-light ms-auto" onclick="iris_inventory_open_edit(' + d.id + ');"><i class="fas fa-pen me-1"></i>Edit</button>'
                 + '    </div>'
                 + '    <div class="row">'
                 + '      <div class="col-md-4"><small class="text-muted">Bar code</small><div><code>' + iris_inv_esc(d.barcode) + '</code></div></div>'
@@ -717,7 +715,7 @@
             rate.textContent = d.avg_cases_per_month + ' avg cases/month over ' + d.window_months + '-month window';
 
             if (isLow) {
-                order.innerHTML = '<i class="fas fa-cart-plus mr-1"></i>'
+                order.innerHTML = '<i class="fas fa-cart-plus me-1"></i>'
                     + ' Order approximately <b>' + d.order_quantity + ' drive(s)</b>'
                     + ' to restore a ' + d.target_runway_months + '-month runway.';
                 order.style.display = '';
@@ -931,17 +929,17 @@
             ? ('#' + d.case_id + (d.case_name ? ' - ' + iris_inv_esc(d.case_name) : ''))
             : '—';
         var customerTxt = d.client_name
-            ? '<span><i class="fas fa-building mr-1"></i>' + iris_inv_esc(d.client_name) + '</span>'
+            ? '<span><i class="fas fa-building me-1"></i>' + iris_inv_esc(d.client_name) + '</span>'
             : '';
         return '<div class="' + cls + '" data-id="' + d.id + '">'
             + '<div class="d-flex align-items-center" style="gap:8px; flex-wrap:wrap;">'
             + '<span class="iris-di-bc">' + iris_inv_esc(d.barcode) + '</span>'
             + '<span class="iris-di-name">' + iris_inv_esc(d.label || '(no label)') + '</span>'
-            + '<span class="ml-auto">' + iris_inv_status_badge(d.status)
+            + '<span class="ms-auto">' + iris_inv_status_badge(d.status)
             + (d.overdue ? ' <span class="iris-inv-overdue-badge" title="Its case closed longer ago than the configured retention period"><i class="fas fa-exclamation-triangle"></i> Overdue</span>' : '')
             + '</span></div>'
             + '<div class="iris-di-meta">'
-            + (d.physical_location ? '<span><i class="fas fa-map-marker-alt mr-1"></i>' + iris_inv_esc(d.physical_location) + '</span>' : '')
+            + (d.physical_location ? '<span><i class="fas fa-map-marker-alt me-1"></i>' + iris_inv_esc(d.physical_location) + '</span>' : '')
             + (d.capacity ? '<span>' + iris_inv_esc(d.capacity) + '</span>' : '')
             + '<span>Case: ' + caseTxt + '</span>'
             + customerTxt
@@ -991,11 +989,11 @@
             + '<div class="iris-di-dh">'
             + '<h4>' + iris_inv_esc(d.label || d.barcode) + '</h4>'
             + iris_inv_status_badge(d.status)
-            + '<span class="ml-auto">'
-            + '<button class="btn btn-sm btn-light" onclick="iris_inventory_open_edit(' + d.id + ');"><i class="fas fa-pen mr-1"></i>Edit</button> '
-            + '<button class="btn btn-sm btn-danger" onclick="iris_inventory_delete(' + d.id + ');"><i class="fas fa-trash mr-1"></i>Delete</button>'
+            + '<span class="ms-auto">'
+            + '<button class="btn btn-sm btn-light" onclick="iris_inventory_open_edit(' + d.id + ');"><i class="fas fa-pen me-1"></i>Edit</button> '
+            + '<button class="btn btn-sm btn-danger" onclick="iris_inventory_delete(' + d.id + ');"><i class="fas fa-trash me-1"></i>Delete</button>'
             + '</span></div>'
-            + (d.overdue ? '<div class="iris-di-overdue-note"><i class="fas fa-exclamation-triangle mr-1"></i>Its case closed longer ago than the configured retention period.'
+            + (d.overdue ? '<div class="iris-di-overdue-note"><i class="fas fa-exclamation-triangle me-1"></i>Its case closed longer ago than the configured retention period.'
                 + IrisHelp.icon('inventory.overdue') + '</div>' : '')
             + iris_di_field('Bar code', '<span class="iris-di-bc">' + iris_inv_esc(d.barcode) + '</span>')
             + iris_di_field('Serial number', d.serial_number ? iris_inv_esc(d.serial_number) : '<span class="text-muted">—</span>')

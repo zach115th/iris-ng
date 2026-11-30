@@ -17,14 +17,14 @@
                     <div class="row">
                         <div class="col col-heading" href="#collapse_skill_coverage" data-bs-toggle="collapse"
                              role="button" aria-expanded="true" aria-controls="collapse_skill_coverage">
-                            <span class="accicon float-left mr-3"><i class="fas fa-angle-right rotate-icon"></i></span>
+                            <span class="accicon float-start me-3"><i class="fas fa-angle-right rotate-icon"></i></span>
                             <div class="card-title">
-                                <i class="fas fa-users-cog mr-2" style="color:#a78bfa;"></i>
+                                <i class="fas fa-users-cog me-2" style="color:#a78bfa;"></i>
                                 Analyst Skill Coverage {{ help_tip('team.skill_coverage') }}
                             </div>
                         </div>
                         <div class="col">
-                            <button type="button" class="btn btn-sm btn-dark float-right ml-2"
+                            <button type="button" class="btn btn-sm btn-dark float-end ms-2"
                                     onclick="irisTeamsRefreshCoverage();">Refresh</button>
                         </div>
                     </div>
@@ -60,14 +60,14 @@
                     <div class="row">
                         <div class="col col-heading" href="#collapse_case_teams" data-bs-toggle="collapse"
                              role="button" aria-expanded="true" aria-controls="collapse_case_teams">
-                            <span class="accicon float-left mr-3"><i class="fas fa-angle-right rotate-icon"></i></span>
+                            <span class="accicon float-start me-3"><i class="fas fa-angle-right rotate-icon"></i></span>
                             <div class="card-title">
-                                <i class="fa-solid fa-folder-open mr-2" style="color:#a78bfa;"></i>
+                                <i class="fa-solid fa-folder-open me-2" style="color:#a78bfa;"></i>
                                 Active Cases with Team Assignments {{ help_tip('team.case_teams') }}
                             </div>
                         </div>
                         <div class="col">
-                            <button type="button" class="btn btn-sm btn-dark float-right ml-2"
+                            <button type="button" class="btn btn-sm btn-dark float-end ms-2"
                                     onclick="irisTeamsRefreshCases();">Refresh</button>
                         </div>
                     </div>
@@ -139,7 +139,7 @@
                 var chips = skillIds.map(function (sid) {
                     var s = _skillMap[sid];
                     if (!s) { return ''; }
-                    return '<span class="badge badge-pill mr-1 mb-1" style="background:rgba(139,92,246,0.18);color:#d4c4ff;border:1px solid rgba(139,92,246,0.35);">' +
+                    return '<span class="badge rounded-pill me-1 mb-1" style="background:rgba(139,92,246,0.18);color:#d4c4ff;border:1px solid rgba(139,92,246,0.35);">' +
                            $('<span>').text(s.skill_name).html() + '</span>';
                 }).join('');
                 var cats = {};

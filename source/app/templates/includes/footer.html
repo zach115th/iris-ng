@@ -26,8 +26,8 @@
                       </div>
                      <div class="row mt-4">
                          <div class="col-12 d-flex">
-                             <button type="button" class="btn btn-default mr-auto" data-bs-dismiss="modal">Close</button>
-                             <button type="button" class="btn btn-outline-success ml-auto" id="submit_set_context">Switch</button>
+                             <button type="button" class="btn btn-default me-auto" data-bs-dismiss="modal">Close</button>
+                             <button type="button" class="btn btn-outline-success ms-auto" id="submit_set_context">Switch</button>
                          </div>
                      </div>
                   </div>
@@ -55,13 +55,13 @@
             <div class="modal-body">
               <div class="row mb-2">
                   <div class="col-12">
-                    <p class="ml-2">Add a task log that will be registered under activities </p>
+                    <p class="ms-2">Add a task log that will be registered under activities </p>
                       <textarea class="form-control" placeholder="Log content" id="log_content" name="log_content" rows="3" ></textarea>
                   </div>
               </div>
               <div class="row mt-4">
                  <div class="col-12 d-flex">
-                    <button type="submit" class="btn btn-outline-success ml-auto" id="submit_new_tasklog">Submit</button>
+                    <button type="submit" class="btn btn-outline-success ms-auto" id="submit_new_tasklog">Submit</button>
                  </div>
              </div>
             </div>
@@ -75,7 +75,7 @@
       <div class="modal-lg modal-dialog" role="document">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title"><i class="fa-regular fa-clock mr-2"></i>Log time on this case {{ help_tip('time.tracking') }}</h5>
+            <h5 class="modal-title"><i class="fa-regular fa-clock me-2"></i>Log time on this case {{ help_tip('time.tracking') }}</h5>
             <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
           </div>
           <div class="modal-body">
@@ -122,8 +122,8 @@
                    swap and fires ALONGSIDE the rebound handler — which created a
                    duplicate entry on every edit (issue #41). The handler is bound in
                    case.time.js via iris_timelog_reset_add_button(). #}
-                <button class="btn btn-primary btn-block" id="iris-timelog-add">
-                  <i class="fa-solid fa-plus mr-1"></i>Log
+                <button class="btn btn-primary d-block w-100" id="iris-timelog-add">
+                  <i class="fa-solid fa-plus me-1"></i>Log
                 </button>
               </div>
             </div>
@@ -131,7 +131,7 @@
             <hr>
             <div class="d-flex justify-content-between align-items-center mb-2">
               <span class="text-muted text-sm">Entries on this case</span>
-              <span class="badge badge-primary" id="iris-timelog-total">Total: 0:00</span>
+              <span class="badge text-bg-primary" id="iris-timelog-total">Total: 0:00</span>
             </div>
             <div class="table-responsive">
               <table class="table table-sm table-hover" id="iris-timelog-table">
@@ -161,13 +161,13 @@
             <div class="modal-body">
               <div class="row mb-2">
                   <div class="col-12">
-                    <p class="ml-2">Input the folder name below</p>
+                    <p class="ms-2">Input the folder name below</p>
                       <input class="form-control" placeholder="Folder name" id="ds_mod_folder_name" name="ds_folder_name">
                   </div>
               </div>
               <div class="row mt-4">
                  <div class="col-12 d-flex">
-                    <button class="btn btn-outline-success ml-auto" onclick="save_ds_mod_folder();return false;">Submit</button>
+                    <button class="btn btn-outline-success ms-auto" onclick="save_ds_mod_folder();return false;">Submit</button>
                  </div>
              </div>
             </div>

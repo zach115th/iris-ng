@@ -69,7 +69,7 @@ function iris_flw_load() {
                 + '<td>' + (f.steps || []).length + '</td>'
                 + '<td style="font-family: monospace; font-size: 0.78rem;">' + conds + '</td>'
                 + '<td>' + (f.enabled ? 'yes' : '<span class="text-muted">no</span>') + '</td>'
-                + '<td class="text-right">'
+                + '<td class="text-end">'
                 + '<button type="button" class="btn btn-xs btn-outline-secondary '
                 + 'iris-flw-edit" data-flow-id="' + f.id + '">Edit</button> '
                 + '<button type="button" class="btn btn-xs btn-outline-danger '

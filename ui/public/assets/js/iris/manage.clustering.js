@@ -79,7 +79,7 @@ function iris_clu_rules_load() {
                 + iris_clu_esc((r.correlation_keys || []).join(', ')) + '</td>'
                 + '<td>' + iris_clu_esc(r.window_minutes) + '</td>'
                 + '<td>' + (r.enabled ? 'yes' : '<span class="text-muted">no</span>') + '</td>'
-                + '<td class="text-right">'
+                + '<td class="text-end">'
                 + '<button type="button" class="btn btn-xs btn-outline-secondary '
                 + 'iris-clu-rule-edit" data-rule-id="' + r.id + '">Edit</button> '
                 + '<button type="button" class="btn btn-xs btn-outline-secondary '

@@ -1,6 +1,8 @@
-/* IRIS's Bootstrap defaults (IRIS-NG-v2.33.0): Bootstrap 5.3's script runs on Bootstrap 4.6.2's stylesheet (backlog #44
- * Phase 5 slice 5.2a; slice 5.2b moves the stylesheet). Loaded right after js/core/bootstrap.bundle.min.js, before any
- * page script, so every tooltip, popover and dropdown is drawn where Bootstrap 4's script drew it.
+/* IRIS's Bootstrap defaults (IRIS-NG-v2.33.0): Bootstrap 5.3's script, as Bootstrap 4's script placed things (backlog
+ * #44 Phase 5 slice 5.2a, on Bootstrap 4.6.2's stylesheet; since slice 5.2b on Bootstrap 5.3's, where
+ * css/bootstrap_compat.css restates 4.6.2's rules this file relies on: the side-only tooltip padding, a right-aligned
+ * menu's right: 0, the theme's margins). Loaded right after js/core/bootstrap.bundle.min.js, before any page script,
+ * so every tooltip, popover and dropdown is drawn where Bootstrap 4's script drew it.
  *
  * - Popper 2 (inside Bootstrap 5's bundle) writes margin: 0 on every element it places, so the 4.6.2 stylesheet's and
  *   the theme's margins no longer make the gap between a popover and its anchor (Popper 1 counted them): the gap is
@@ -38,7 +40,7 @@
     // offsetHeight (whole pixels) where Popper 2 takes its box (fractions): the place is moved by the difference where
     // the size decides it (the side away from the anchor, the centre, an -end alignment; not where it was slid
     // against the near edge). Placed from the top left, the element also needs 4.6.2's [x-placement] { right: auto;
-    // bottom: auto } - set, as Popper 1 set x-placement, before it is first measured: a .dropdown-menu-right's right: 0
+    // bottom: auto } - set, as Popper 1 set x-placement, before it is first measured: a right-aligned menu's right: 0
     // squeezed the menu's width, a .dropup's bottom: 100% its height - and a tooltip or a popover is measured with its
     // side marked, as Bootstrap 4 marked it (with its class) before Popper 1 measured it; Bootstrap 5 marks it only
     // after Popper 2 has measured it (without the side's padding: a tooltip 13px short - the place is put right

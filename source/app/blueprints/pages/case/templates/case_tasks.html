@@ -301,9 +301,9 @@
                        !important-vs-inline trap) — no rule targets the plain
                        tables_button id, so hiding it actually hides it. #}
                     <div id="tables_button" style="display:none;"></div>
-					<ul class="navbar-nav topbar-nav ml-md-auto align-items-center page-navigation page-navigation-style-2 page-navigation-secondary">
-                        <li class="nav-item ml-2">
-                            <span class="text-white text-sm mr-2" id="last_resfresh">Loading</span>
+					<ul class="navbar-nav topbar-nav ms-md-auto align-items-center page-navigation page-navigation-style-2 page-navigation-secondary">
+                        <li class="nav-item ms-2">
+                            <span class="text-white text-sm me-2" id="last_resfresh">Loading</span>
                         </li>
                         {# AI task suggester: proposes next tasks from the case data;
                            nothing is created until the analyst accepts. Same icon-button
@@ -312,7 +312,7 @@
                             <button type="button" class="iris-cshell-iconbtn" id="iris-tsg-open"
                                     onclick="irisTaskSuggestOpen({{ case.case_id }});" title="Suggest tasks (AI)">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>
-                            </button>{{ help_tip('task.suggester', cls='ml-1 mr-2') }}
+                            </button>{{ help_tip('task.suggester', cls='ms-1 me-2') }}
                         </li>
                         {# iris-next: Refresh is the Assets tab's icon button —
                            same glyph, same class (styled by the shell include). #}
@@ -341,7 +341,7 @@
                                         onclick="set_task_view('tree');" title="Dependency tree view — blocks / depends on">
                                     <i class="fa-solid fa-sitemap"></i>
                                 </button>
-                            </div>{{ help_tip('task.views', cls='ml-1') }}
+                            </div>{{ help_tip('task.views', cls='ms-1') }}
                         </li>
                         {# iris-next: Add task moved into the case shell header
                            (between Follow and +) — no toolbar duplicate. #}
@@ -424,16 +424,16 @@
                                 <div class="iris-tree-graphs">
                                     <div class="iris-tree-graph">
                                         <div class="iris-tree-graph-head">
-                                            <i class="fa-solid fa-ban text-warning mr-1"></i>Blocks
-                                            <small class="text-muted ml-1">— parent must finish before its children can start</small>
-                                            {{ help_tip('task.links', cls='ml-1') }}
+                                            <i class="fa-solid fa-ban text-warning me-1"></i>Blocks
+                                            <small class="text-muted ms-1">— parent must finish before its children can start</small>
+                                            {{ help_tip('task.links', cls='ms-1') }}
                                         </div>
                                         <div id="iris-task-tree-blocks" class="iris-tree-body"></div>
                                     </div>
                                     <div class="iris-tree-graph">
                                         <div class="iris-tree-graph-head">
-                                            <i class="fa-solid fa-link text-info mr-1"></i>Depends on
-                                            <small class="text-muted ml-1">— parent depends on its children</small>
+                                            <i class="fa-solid fa-link text-info me-1"></i>Depends on
+                                            <small class="text-muted ms-1">— parent depends on its children</small>
                                         </div>
                                         <div id="iris-task-tree-depends" class="iris-tree-body"></div>
                                     </div>

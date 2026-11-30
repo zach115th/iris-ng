@@ -44,10 +44,10 @@
                             </div>
 
                         {% elif attributes[ca][cle]["type"] == "input_select" %}
-                            <div class="form-inline">
+                            <div class="d-flex flex-wrap align-items-center">
 
-                                  <label class="my-1 mr-2" for="inpselect_{{page_uid}}{{ loop.index }}_{{ tag_id }}">{{ cle }}</label>
-                                  <select class="custom-select my-1 mr-sm-2" id="inpselect_{{page_uid}}{{ loop.index }}_{{ tag_id }}"
+                                  <label class="d-sm-flex align-items-center justify-content-center mt-1 mb-0 me-2" for="inpselect_{{page_uid}}{{ loop.index }}_{{ tag_id }}">{{ cle }}</label>
+                                  <select class="form-select w-auto my-1 me-sm-2" id="inpselect_{{page_uid}}{{ loop.index }}_{{ tag_id }}"
                                   data-attr-for="{{cle}}" data-ref-tab="{{ca}}">
                                   {% for opt in attributes[ca][cle]['options'] %}
                                     <option {% if opt == attributes[ca][cle]['value'] %} selected {% endif %}>{{ opt }}</option>
@@ -57,7 +57,7 @@
 
                         {% elif attributes[ca][cle]["type"] == "input_date" %}
                             <div class="form-input">
-                                  <label class="my-1 mr-2" for="inpstd_{{page_uid}}{{ loop.index }}_{{ tag_id }}">{{ cle }} {% if attributes[ca][cle]['mandatory'] %} * {% endif %}</label>
+                                  <label class="my-1 me-2" for="inpstd_{{page_uid}}{{ loop.index }}_{{ tag_id }}">{{ cle }} {% if attributes[ca][cle]['mandatory'] %} * {% endif %}</label>
                                   <input type="date" data-attr-for="{{cle}}" data-ref-tab="{{ca}}"
                                     id="inpstd_{{page_uid}}{{ loop.index }}_{{ tag_id }}" value="{{ attributes[ca][cle]['value'] }}"
                                   {% if attributes[ca][cle]['mandatory'] %} required {% endif %} >
@@ -65,7 +65,7 @@
 
                         {% elif attributes[ca][cle]["type"] == "input_datetime" %}
                             <div class="form-input">
-                                  <label class="my-1 mr-2" for="inpstd_{{page_uid}}{{ loop.index }}_{{ tag_id }}">{{ cle }} {% if attributes[ca][cle]['mandatory'] %} * {% endif %}</label>
+                                  <label class="my-1 me-2" for="inpstd_{{page_uid}}{{ loop.index }}_{{ tag_id }}">{{ cle }} {% if attributes[ca][cle]['mandatory'] %} * {% endif %}</label>
                                   <input type="datetime-local" data-attr-for="{{cle}}" data-ref-tab="{{ca}}"
                                     id="inpstd_{{page_uid}}{{ loop.index }}_{{ tag_id }}" value="{{ attributes[ca][cle]['value'] }}"
                                     {% if attributes[ca][cle]['mandatory'] %} required {% endif %}

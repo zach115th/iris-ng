@@ -25,23 +25,23 @@
                                     <tr>
                                         <td>
                                         {% if access_audit[user_id].user_effective_access_list|length == 0 %}
-                                            <i class="mr-2 fa-solid text-danger fa-circle-xmark" title="No access"></i>
+                                            <i class="me-2 fa-solid text-danger fa-circle-xmark" title="No access"></i>
                                         {% elif access_audit[user_id].user_effective_access_list|length == 1 %}
-                                            <i class="mr-2 fa-solid text-warning fa-circle-minus" title="Partial access"></i>
+                                            <i class="me-2 fa-solid text-warning fa-circle-minus" title="Partial access"></i>
                                         {% else %}
-                                            <i class="mr-2 fa-solid fa-circle-check text-success" title="All access"></i>
+                                            <i class="me-2 fa-solid fa-circle-check text-success" title="All access"></i>
                                         {% endif %}
                                             {{ user_id }}
                                         </td>
                                         <td>{{ access_audit[user_id].user_info.user_name }}</td>
                                         <td>{{ access_audit[user_id].user_info.user_uuid }}</td>
                                         <td>{% if access_audit[user_id].user_effective_access_list|length == 0 %}
-                                            <span class="badge badge-pill badge-light" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}">No access</span>
+                                            <span class="badge rounded-pill text-bg-light" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}">No access</span>
                                         {% else %}
                                             {% for uac in access_audit[user_id].user_effective_access_list %}
-                                            <span class="badge badge-pill badge-light" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}">{{ uac }}</span>
+                                            <span class="badge rounded-pill text-bg-light" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}">{{ uac }}</span>
                                             {% endfor %}
-                                            <i class="fa-solid fa-eye ml-2" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}"></i>
+                                            <i class="fa-solid fa-eye ms-2" title="Click to show trace"  href="#collapse_cac_{{user_id}}" style="cursor:pointer;" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="collapse_cac_{{user_id}}"></i>
                                         {% endif %}
                                             <ol class="activity-feed collapse" id="collapse_cac_{{user_id}}">
                                                 {% if access_audit[user_id].user_effective_access_list|length == 0 %}
@@ -49,7 +49,7 @@
                                                 {% endif %}
                                                 {% for uac in access_audit[user_id].access_trace %}
                                                 <li class="feed-item {% if uac.state == 'Effective' %} feed-item-success {% else %} feed-item-danger {% endif %}" title="{{ uac.state }}">
-                                                    <span class="text"><span class="badge badge-pill badge-light">{{ uac.name }}</span> ({{ uac.state }})</span><br />
+                                                    <span class="text"><span class="badge rounded-pill text-bg-light">{{ uac.name }}</span> ({{ uac.state }})</span><br />
                                                     <span class="text">Inherited from {{ uac.inherited_from.object_type }} <i class="fa-solid fa-right-long"></i> {{ uac.inherited_from.object_name }} (ID {{ uac.inherited_from.object_id }} :: UUID {{ uac.inherited_from.object_uuid }})</span>
                                                 </li>
                                                 {% endfor %}

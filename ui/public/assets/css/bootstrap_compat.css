@@ -1,14 +1,1623 @@
-/* IRIS-NG (backlog #44 slice 3.6b): Bootstrap 4.1.3's look on top of Bootstrap 4.6.2.
+/* IRIS-NG (backlog #44 Phase 5 slice 5.2b): Bootstrap 4.1.3's look on top of Bootstrap 5.3.9's stylesheet.
  *
- * css/bootstrap.min.css is npm's Bootstrap 4.6.2 since slice 3.6b (a hand-copied 4.1.3 before it). This sheet is
- * linked right after it in every page that loads it - before iris-theme.css and dark-theme.css, so those override it
- * as they override Bootstrap - and restores 4.1.3's declarations where 4.6.2 changed what IRIS's pages show
- * (measured page by page, element by element, with scripts/_bs_look_probe.js against IRIS-NG-v2.25.0), and for the
- * same rules' states the probe cannot reach (focus, checked, open menus). 4.6.2's look is kept where 4.1.3 drew
- * nothing (spinner-border, custom-switch, modal-dialog-scrollable, text-wrap, text-decoration-none), for the hand
- * cursor 4.6.2 gives every enabled button and [role=button], and for a focused link-styled button's text colour
- * (4.1.3 let atlantis.css's a:focus colour win over the button's).
+ * css/bootstrap.min.css is npm's Bootstrap 5.3.9 since slice 5.2b (npm's 4.6.2 from slice 3.6b, a hand-copied 4.1.3
+ * before it). This sheet is linked right after it in every page that loads it - before iris-theme.css and
+ * dark-theme.css, so those override it as they override Bootstrap - and keeps what IRIS's pages showed before the
+ * move (4.6.2 with this sheet's 3.6b restatements of 4.1.3), measured page by page, element by element, with
+ * scripts/_bs_look_probe.js against IRIS-NG-v2.33.1. In order: Bootstrap 5.3's variables set to 4.x's values (the
+ * palette, the text, links, radii, the focus ring, the layers); the rules no variable reaches (the reboot, tables,
+ * forms, buttons, components); Bootstrap 4.6.2's grid and table rules, copied verbatim; then 4.1.3's look where 4.6.2
+ * had changed it, as before, for 5.3's class names. The markup speaks Bootstrap 5's class names (slice 5.2b's
+ * rename): nothing here gives a Bootstrap 4-only name a meaning again.
  */
+
+/* ---- Variables: 4.x's values for what 5.3 reads from them */
+:root {
+  --bs-blue: #007bff;
+  --bs-indigo: #6610f2;
+  --bs-purple: #6f42c1;
+  --bs-pink: #e83e8c;
+  --bs-green: #28a745;
+  --bs-cyan: #17a2b8;
+  --bs-primary: #007bff;
+  --bs-success: #28a745;
+  --bs-info: #17a2b8;
+  --bs-dark: #343a40;
+  --bs-primary-rgb: 0, 123, 255;
+  --bs-success-rgb: 40, 167, 69;
+  --bs-info-rgb: 23, 162, 184;
+  --bs-dark-rgb: 52, 58, 64;
+  --bs-font-sans-serif: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --bs-body-text-align: left;
+  --bs-secondary-color: #6c757d;
+  --bs-secondary-color-rgb: 108, 117, 125;
+  --bs-link-color: #007bff;
+  --bs-link-color-rgb: 0, 123, 255;
+  --bs-link-hover-color: #0056b3;
+  --bs-link-hover-color-rgb: 0, 86, 179;
+  --bs-code-color: #e83e8c;
+  --bs-border-radius: 0.25rem;
+  --bs-border-radius-sm: 0.2rem;
+  --bs-border-radius-lg: 0.3rem;
+  --bs-focus-ring-width: 0.2rem;
+  --bs-focus-ring-color: rgba(0, 123, 255, 0.25);
+  --bs-form-valid-color: #28a745;
+  --bs-form-valid-border-color: #28a745;
+}
+
+/* ---- Reboot: what 5.3 adds or changes that 4.x left to the browser */
+@media (prefers-reduced-motion: no-preference) {
+  :root { scroll-behavior: auto; }
+}
+a { text-decoration: none; }
+a:hover { text-decoration: underline; }
+/* a table's parts take the browser's borders again (5.3 gives them a solid style and an inherited colour) */
+thead, tbody, tfoot, tr, td, th { border-color: revert; border-style: revert; border-width: revert; }
+hr { box-sizing: content-box; height: 0; overflow: visible; color: revert; border-top: 1px solid rgba(0, 0, 0, 0.1); opacity: revert; margin-left: revert; margin-right: revert; }
+legend { float: none; max-width: 100%; font-size: 1.5rem; color: inherit; white-space: normal; }
+legend + * { clear: none; }
+label { margin-bottom: 0.5rem; }
+h1, .h1 { font-size: 2.5rem; }
+h2, .h2 { font-size: 2rem; }
+h3, .h3 { font-size: 1.75rem; }
+h4, .h4 { font-size: 1.5rem; }
+caption { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+kbd { padding: 0.2rem 0.4rem; border-radius: 0.2rem; }
+/* a colour field's swatch keeps the browser's inset (5.3 zeroes it, which moves the field's baseline) */
+::-webkit-color-swatch-wrapper { padding: revert; }
+
+/* ---- Grid: 5.3's gutters zeroed - its .row > * pads every child with them - so 4.6.2's rows and columns below
+   set the gutters; a row's other children keep their own width and shrink, as in 4.x (5.3 makes them full width) */
+.row { --bs-gutter-x: 0; --bs-gutter-y: 0; }
+.container, .container-fluid, .container-sm, .container-md, .container-lg, .container-xl, .container-xxl { --bs-gutter-x: 0; --bs-gutter-y: 0; }
+.row > :where(:not(.col, [class^="col-"], [class*=" col-"], .form-control, .form-select, .input-group, .table)) { flex-shrink: 1; width: auto; max-width: none; }
+/* (a field, a group or a table keeps 4.x's width: 100% - its own rule - but neither 5.3's max-width nor its flex-shrink) */
+.row > :where(.form-control, .form-select, .input-group, .table):where(:not(.col, [class^="col-"], [class*=" col-"])) { flex-shrink: 1; max-width: none; }
+
+/* ---- Tables: 5.3 colours, fills and shades every cell through its variables (stripes and hover as an inset shadow);
+   4.x left a cell's colour and background to its row - those cleared here, 4.6.2's table rules follow verbatim */
+.table, .table > thead, .table > tbody, .table > tfoot { vertical-align: revert; }
+.table { border-color: revert; }
+.table > :not(caption) > * > * { color: inherit; background-color: transparent; border-bottom-width: 0; box-shadow: none; }
+
+/* ---- Components whose text colour 5.3 sets from the body's (4.x let it inherit) */
+.card { color: inherit; }
+.list-group { --bs-list-group-color: ; }
+/* a card's spacing and border, 4.x's */
+.card {
+  --bs-card-spacer-y: 1.25rem;
+  --bs-card-spacer-x: 1.25rem;
+  --bs-card-cap-padding-y: 0.75rem;
+  --bs-card-cap-padding-x: 1.25rem;
+  --bs-card-border-color: rgba(0, 0, 0, 0.125);
+  --bs-card-cap-bg: rgba(0, 0, 0, 0.03);
+}
+
+/* ---- Buttons: 4.x's colours for every variant (5.3 writes each as variables), its 0.2rem focus ring */
+/* (a .btn with no variant: 5.3 leaves its active border colour undefined, so an open or pressed one drew its border in
+   its text colour; 4.x kept it transparent - each variant below states its own) */
+.btn { --bs-btn-focus-box-shadow: 0 0 0 0.2rem rgba(var(--bs-btn-focus-shadow-rgb), .5); --bs-btn-active-border-color: transparent; }
+.btn-primary { --bs-btn-color: #fff; --bs-btn-bg: #007bff; --bs-btn-border-color: #007bff; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #0069d9; --bs-btn-hover-border-color: #0062cc; --bs-btn-focus-shadow-rgb: 38, 143, 255; --bs-btn-active-color: #fff; --bs-btn-active-bg: #0062cc; --bs-btn-active-border-color: #005cbf; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #007bff; --bs-btn-disabled-border-color: #007bff; }
+.btn-secondary { --bs-btn-color: #fff; --bs-btn-bg: #6c757d; --bs-btn-border-color: #6c757d; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #5a6268; --bs-btn-hover-border-color: #545b62; --bs-btn-focus-shadow-rgb: 130, 138, 145; --bs-btn-active-color: #fff; --bs-btn-active-bg: #545b62; --bs-btn-active-border-color: #4e555b; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #6c757d; --bs-btn-disabled-border-color: #6c757d; }
+.btn-success { --bs-btn-color: #fff; --bs-btn-bg: #28a745; --bs-btn-border-color: #28a745; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #218838; --bs-btn-hover-border-color: #1e7e34; --bs-btn-focus-shadow-rgb: 72, 180, 97; --bs-btn-active-color: #fff; --bs-btn-active-bg: #1e7e34; --bs-btn-active-border-color: #1c7430; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #28a745; --bs-btn-disabled-border-color: #28a745; }
+.btn-info { --bs-btn-color: #fff; --bs-btn-bg: #17a2b8; --bs-btn-border-color: #17a2b8; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #138496; --bs-btn-hover-border-color: #117a8b; --bs-btn-focus-shadow-rgb: 58, 176, 195; --bs-btn-active-color: #fff; --bs-btn-active-bg: #117a8b; --bs-btn-active-border-color: #10707f; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #17a2b8; --bs-btn-disabled-border-color: #17a2b8; }
+.btn-warning { --bs-btn-color: #212529; --bs-btn-bg: #ffc107; --bs-btn-border-color: #ffc107; --bs-btn-hover-color: #212529; --bs-btn-hover-bg: #e0a800; --bs-btn-hover-border-color: #d39e00; --bs-btn-focus-shadow-rgb: 222, 170, 12; --bs-btn-active-color: #212529; --bs-btn-active-bg: #d39e00; --bs-btn-active-border-color: #c69500; --bs-btn-disabled-color: #212529; --bs-btn-disabled-bg: #ffc107; --bs-btn-disabled-border-color: #ffc107; }
+.btn-danger { --bs-btn-color: #fff; --bs-btn-bg: #dc3545; --bs-btn-border-color: #dc3545; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #c82333; --bs-btn-hover-border-color: #bd2130; --bs-btn-focus-shadow-rgb: 225, 83, 97; --bs-btn-active-color: #fff; --bs-btn-active-bg: #bd2130; --bs-btn-active-border-color: #b21f2d; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #dc3545; --bs-btn-disabled-border-color: #dc3545; }
+.btn-light { --bs-btn-color: #212529; --bs-btn-bg: #f8f9fa; --bs-btn-border-color: #f8f9fa; --bs-btn-hover-color: #212529; --bs-btn-hover-bg: #e2e6ea; --bs-btn-hover-border-color: #dae0e5; --bs-btn-focus-shadow-rgb: 216, 217, 219; --bs-btn-active-color: #212529; --bs-btn-active-bg: #dae0e5; --bs-btn-active-border-color: #d3d9df; --bs-btn-disabled-color: #212529; --bs-btn-disabled-bg: #f8f9fa; --bs-btn-disabled-border-color: #f8f9fa; }
+.btn-dark { --bs-btn-color: #fff; --bs-btn-bg: #343a40; --bs-btn-border-color: #343a40; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #23272b; --bs-btn-hover-border-color: #1d2124; --bs-btn-focus-shadow-rgb: 82, 88, 93; --bs-btn-active-color: #fff; --bs-btn-active-bg: #1d2124; --bs-btn-active-border-color: #171a1d; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #343a40; --bs-btn-disabled-border-color: #343a40; }
+.btn-outline-primary { --bs-btn-color: #007bff; --bs-btn-border-color: #007bff; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #007bff; --bs-btn-hover-border-color: #007bff; --bs-btn-focus-shadow-rgb: 0, 123, 255; --bs-btn-active-color: #fff; --bs-btn-active-bg: #007bff; --bs-btn-active-border-color: #007bff; --bs-btn-disabled-color: #007bff; --bs-btn-disabled-border-color: #007bff; }
+.btn-outline-secondary { --bs-btn-color: #6c757d; --bs-btn-border-color: #6c757d; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #6c757d; --bs-btn-hover-border-color: #6c757d; --bs-btn-focus-shadow-rgb: 108, 117, 125; --bs-btn-active-color: #fff; --bs-btn-active-bg: #6c757d; --bs-btn-active-border-color: #6c757d; --bs-btn-disabled-color: #6c757d; --bs-btn-disabled-border-color: #6c757d; }
+.btn-outline-success { --bs-btn-color: #28a745; --bs-btn-border-color: #28a745; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #28a745; --bs-btn-hover-border-color: #28a745; --bs-btn-focus-shadow-rgb: 40, 167, 69; --bs-btn-active-color: #fff; --bs-btn-active-bg: #28a745; --bs-btn-active-border-color: #28a745; --bs-btn-disabled-color: #28a745; --bs-btn-disabled-border-color: #28a745; }
+.btn-outline-info { --bs-btn-color: #17a2b8; --bs-btn-border-color: #17a2b8; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #17a2b8; --bs-btn-hover-border-color: #17a2b8; --bs-btn-focus-shadow-rgb: 23, 162, 184; --bs-btn-active-color: #fff; --bs-btn-active-bg: #17a2b8; --bs-btn-active-border-color: #17a2b8; --bs-btn-disabled-color: #17a2b8; --bs-btn-disabled-border-color: #17a2b8; }
+.btn-outline-warning { --bs-btn-color: #ffc107; --bs-btn-border-color: #ffc107; --bs-btn-hover-color: #212529; --bs-btn-hover-bg: #ffc107; --bs-btn-hover-border-color: #ffc107; --bs-btn-focus-shadow-rgb: 255, 193, 7; --bs-btn-active-color: #212529; --bs-btn-active-bg: #ffc107; --bs-btn-active-border-color: #ffc107; --bs-btn-disabled-color: #ffc107; --bs-btn-disabled-border-color: #ffc107; }
+.btn-outline-danger { --bs-btn-color: #dc3545; --bs-btn-border-color: #dc3545; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #dc3545; --bs-btn-hover-border-color: #dc3545; --bs-btn-focus-shadow-rgb: 220, 53, 69; --bs-btn-active-color: #fff; --bs-btn-active-bg: #dc3545; --bs-btn-active-border-color: #dc3545; --bs-btn-disabled-color: #dc3545; --bs-btn-disabled-border-color: #dc3545; }
+.btn-outline-light { --bs-btn-color: #f8f9fa; --bs-btn-border-color: #f8f9fa; --bs-btn-hover-color: #212529; --bs-btn-hover-bg: #f8f9fa; --bs-btn-hover-border-color: #f8f9fa; --bs-btn-focus-shadow-rgb: 248, 249, 250; --bs-btn-active-color: #212529; --bs-btn-active-bg: #f8f9fa; --bs-btn-active-border-color: #f8f9fa; --bs-btn-disabled-color: #f8f9fa; --bs-btn-disabled-border-color: #f8f9fa; }
+.btn-outline-dark { --bs-btn-color: #343a40; --bs-btn-border-color: #343a40; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #343a40; --bs-btn-hover-border-color: #343a40; --bs-btn-focus-shadow-rgb: 52, 58, 64; --bs-btn-active-color: #fff; --bs-btn-active-bg: #343a40; --bs-btn-active-border-color: #343a40; --bs-btn-disabled-color: #343a40; --bs-btn-disabled-border-color: #343a40; }
+.btn-link { --bs-btn-color: #007bff; --bs-btn-hover-color: #0056b3; --bs-btn-active-color: #007bff; --bs-btn-disabled-color: #6c757d; }
+
+/* ---- Menus, dialogs, pagination: 4.x's spacing and colours */
+.dropdown-menu {
+  --bs-dropdown-item-padding-x: 1.5rem;
+  --bs-dropdown-header-padding-x: 1.5rem;
+  --bs-dropdown-border-color: rgba(0, 0, 0, 0.15);
+  --bs-dropdown-divider-bg: #e9ecef;
+  --bs-dropdown-link-hover-color: #16181b;
+  --bs-dropdown-link-active-bg: #007bff;
+  --bs-dropdown-link-disabled-color: #6c757d;
+}
+.modal { --bs-modal-color: ; --bs-modal-border-color: rgba(0, 0, 0, 0.2); }
+.pagination {
+  --bs-pagination-padding-y: 0.5rem;
+  --bs-pagination-hover-bg: #e9ecef;
+  --bs-pagination-focus-bg: #fff;
+  --bs-pagination-focus-color: #0056b3;
+  --bs-pagination-focus-box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+  --bs-pagination-active-bg: #007bff;
+  --bs-pagination-active-border-color: #007bff;
+  --bs-pagination-disabled-color: #6c757d;
+  --bs-pagination-disabled-bg: #fff;
+}
+
+/* ---- Navs: 4.x's tab and pill colours */
+.nav-tabs {
+  --bs-nav-tabs-border-color: #dee2e6;
+  --bs-nav-tabs-link-hover-border-color: #e9ecef #e9ecef #dee2e6;
+  --bs-nav-tabs-link-active-color: #495057;
+  --bs-nav-tabs-link-active-bg: #fff;
+  --bs-nav-tabs-link-active-border-color: #dee2e6 #dee2e6 #fff;
+}
+.nav-pills { --bs-nav-pills-link-active-bg: #007bff; }
+
+/* ---- Alerts: 4.x's padding and colours */
+.alert { --bs-alert-padding-x: 1.25rem; --bs-alert-padding-y: 0.75rem; }
+.alert-primary { --bs-alert-color: #004085; --bs-alert-bg: #cce5ff; --bs-alert-border-color: #b8daff; --bs-alert-link-color: #002752; }
+.alert-secondary { --bs-alert-color: #383d41; --bs-alert-bg: #e2e3e5; --bs-alert-border-color: #d6d8db; --bs-alert-link-color: #202326; }
+.alert-success { --bs-alert-color: #155724; --bs-alert-bg: #d4edda; --bs-alert-border-color: #c3e6cb; --bs-alert-link-color: #0b2e13; }
+.alert-info { --bs-alert-color: #0c5460; --bs-alert-bg: #d1ecf1; --bs-alert-border-color: #bee5eb; --bs-alert-link-color: #062c33; }
+.alert-warning { --bs-alert-color: #856404; --bs-alert-bg: #fff3cd; --bs-alert-border-color: #ffeeba; --bs-alert-link-color: #533f03; }
+.alert-danger { --bs-alert-color: #721c24; --bs-alert-bg: #f8d7da; --bs-alert-border-color: #f5c6cb; --bs-alert-link-color: #491217; }
+.alert-light { --bs-alert-color: #818182; --bs-alert-bg: #fefefe; --bs-alert-border-color: #fdfdfe; --bs-alert-link-color: #686868; }
+.alert-dark { --bs-alert-color: #1b1e21; --bs-alert-bg: #d6d8d9; --bs-alert-border-color: #c6c8ca; --bs-alert-link-color: #040505; }
+
+/* ---- Popovers: 4.x's border, arrow, header and padding */
+.popover {
+  --bs-popover-border-color: rgba(0, 0, 0, 0.2);
+  --bs-popover-border-radius: 0.3rem;
+  --bs-popover-inner-border-radius: calc(0.3rem - 1px);
+  --bs-popover-arrow-border: rgba(0, 0, 0, 0.25);
+  --bs-popover-header-padding-x: 0.75rem;
+  --bs-popover-header-bg: #f7f7f7;
+  --bs-popover-body-padding-x: 0.75rem;
+  --bs-popover-body-padding-y: 0.5rem;
+  --bs-popover-body-color: #212529;
+}
+.popover-header { border-bottom-color: #ebebeb; }
+
+/* ---- Layers: 4.x's z-indexes (the war room's and the tutorials' layers sit between them) */
+.modal { --bs-modal-zindex: 1050; }
+.modal-backdrop { --bs-backdrop-zindex: 1040; }
+.popover { --bs-popover-zindex: 1060; }
+.tooltip { --bs-tooltip-zindex: 1070; }
+
+/* ---- Bootstrap 4.6.2's grid, verbatim (its -ms- prefixes and .no-gutters left out): containers without 5.3's
+   xxl width, rows and columns with 4.x's 15 px gutters, order and offsets. 5.3's .row > * gutter is zeroed above. */
+.container,
+.container-fluid,
+.container-sm,
+.container-md,
+.container-lg,
+.container-xl {
+  width: 100%;
+  padding-right: 15px;
+  padding-left: 15px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+@media (min-width: 576px) {
+  .container, .container-sm {
+    max-width: 540px;
+  }
+}
+
+@media (min-width: 768px) {
+  .container, .container-sm, .container-md {
+    max-width: 720px;
+  }
+}
+
+@media (min-width: 992px) {
+  .container, .container-sm, .container-md, .container-lg {
+    max-width: 960px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .container, .container-sm, .container-md, .container-lg, .container-xl {
+    max-width: 1140px;
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  margin-right: -15px;
+  margin-left: -15px;
+}
+
+
+
+.col-1, .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8, .col-9, .col-10, .col-11, .col-12, .col,
+.col-auto, .col-sm-1, .col-sm-2, .col-sm-3, .col-sm-4, .col-sm-5, .col-sm-6, .col-sm-7, .col-sm-8, .col-sm-9, .col-sm-10, .col-sm-11, .col-sm-12, .col-sm,
+.col-sm-auto, .col-md-1, .col-md-2, .col-md-3, .col-md-4, .col-md-5, .col-md-6, .col-md-7, .col-md-8, .col-md-9, .col-md-10, .col-md-11, .col-md-12, .col-md,
+.col-md-auto, .col-lg-1, .col-lg-2, .col-lg-3, .col-lg-4, .col-lg-5, .col-lg-6, .col-lg-7, .col-lg-8, .col-lg-9, .col-lg-10, .col-lg-11, .col-lg-12, .col-lg,
+.col-lg-auto, .col-xl-1, .col-xl-2, .col-xl-3, .col-xl-4, .col-xl-5, .col-xl-6, .col-xl-7, .col-xl-8, .col-xl-9, .col-xl-10, .col-xl-11, .col-xl-12, .col-xl,
+.col-xl-auto {
+  position: relative;
+  width: 100%;
+  padding-right: 15px;
+  padding-left: 15px;
+  flex-shrink: 1;
+}
+
+.col {
+  flex-basis: 0;
+  flex-grow: 1;
+  max-width: 100%;
+}
+
+.row-cols-1 > * {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+
+.row-cols-2 > * {
+  flex: 0 0 50%;
+  max-width: 50%;
+}
+
+.row-cols-3 > * {
+  flex: 0 0 33.333333%;
+  max-width: 33.333333%;
+}
+
+.row-cols-4 > * {
+  flex: 0 0 25%;
+  max-width: 25%;
+}
+
+.row-cols-5 > * {
+  flex: 0 0 20%;
+  max-width: 20%;
+}
+
+.row-cols-6 > * {
+  flex: 0 0 16.666667%;
+  max-width: 16.666667%;
+}
+
+.col-auto {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+}
+
+.col-1 {
+  flex: 0 0 8.333333%;
+  max-width: 8.333333%;
+}
+
+.col-2 {
+  flex: 0 0 16.666667%;
+  max-width: 16.666667%;
+}
+
+.col-3 {
+  flex: 0 0 25%;
+  max-width: 25%;
+}
+
+.col-4 {
+  flex: 0 0 33.333333%;
+  max-width: 33.333333%;
+}
+
+.col-5 {
+  flex: 0 0 41.666667%;
+  max-width: 41.666667%;
+}
+
+.col-6 {
+  flex: 0 0 50%;
+  max-width: 50%;
+}
+
+.col-7 {
+  flex: 0 0 58.333333%;
+  max-width: 58.333333%;
+}
+
+.col-8 {
+  flex: 0 0 66.666667%;
+  max-width: 66.666667%;
+}
+
+.col-9 {
+  flex: 0 0 75%;
+  max-width: 75%;
+}
+
+.col-10 {
+  flex: 0 0 83.333333%;
+  max-width: 83.333333%;
+}
+
+.col-11 {
+  flex: 0 0 91.666667%;
+  max-width: 91.666667%;
+}
+
+.col-12 {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+
+.order-first {
+  order: -1;
+}
+
+.order-last {
+  order: 13;
+}
+
+.order-0 {
+  order: 0;
+}
+
+.order-1 {
+  order: 1;
+}
+
+.order-2 {
+  order: 2;
+}
+
+.order-3 {
+  order: 3;
+}
+
+.order-4 {
+  order: 4;
+}
+
+.order-5 {
+  order: 5;
+}
+
+.order-6 {
+  order: 6;
+}
+
+.order-7 {
+  order: 7;
+}
+
+.order-8 {
+  order: 8;
+}
+
+.order-9 {
+  order: 9;
+}
+
+.order-10 {
+  order: 10;
+}
+
+.order-11 {
+  order: 11;
+}
+
+.order-12 {
+  order: 12;
+}
+
+.offset-1 {
+  margin-left: 8.333333%;
+}
+
+.offset-2 {
+  margin-left: 16.666667%;
+}
+
+.offset-3 {
+  margin-left: 25%;
+}
+
+.offset-4 {
+  margin-left: 33.333333%;
+}
+
+.offset-5 {
+  margin-left: 41.666667%;
+}
+
+.offset-6 {
+  margin-left: 50%;
+}
+
+.offset-7 {
+  margin-left: 58.333333%;
+}
+
+.offset-8 {
+  margin-left: 66.666667%;
+}
+
+.offset-9 {
+  margin-left: 75%;
+}
+
+.offset-10 {
+  margin-left: 83.333333%;
+}
+
+.offset-11 {
+  margin-left: 91.666667%;
+}
+
+@media (min-width: 576px) {
+  .col-sm {
+    flex-basis: 0;
+    flex-grow: 1;
+    max-width: 100%;
+  }
+  .row-cols-sm-1 > * {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .row-cols-sm-2 > * {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .row-cols-sm-3 > * {
+    flex: 0 0 33.333333%;
+    max-width: 33.333333%;
+  }
+  .row-cols-sm-4 > * {
+    flex: 0 0 25%;
+    max-width: 25%;
+  }
+  .row-cols-sm-5 > * {
+    flex: 0 0 20%;
+    max-width: 20%;
+  }
+  .row-cols-sm-6 > * {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+  .col-sm-auto {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 100%;
+  }
+  .col-sm-1 {
+    flex: 0 0 8.333333%;
+    max-width: 8.333333%;
+  }
+  .col-sm-2 {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+  .col-sm-3 {
+    flex: 0 0 25%;
+    max-width: 25%;
+  }
+  .col-sm-4 {
+    flex: 0 0 33.333333%;
+    max-width: 33.333333%;
+  }
+  .col-sm-5 {
+    flex: 0 0 41.666667%;
+    max-width: 41.666667%;
+  }
+  .col-sm-6 {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .col-sm-7 {
+    flex: 0 0 58.333333%;
+    max-width: 58.333333%;
+  }
+  .col-sm-8 {
+    flex: 0 0 66.666667%;
+    max-width: 66.666667%;
+  }
+  .col-sm-9 {
+    flex: 0 0 75%;
+    max-width: 75%;
+  }
+  .col-sm-10 {
+    flex: 0 0 83.333333%;
+    max-width: 83.333333%;
+  }
+  .col-sm-11 {
+    flex: 0 0 91.666667%;
+    max-width: 91.666667%;
+  }
+  .col-sm-12 {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .order-sm-first {
+    order: -1;
+  }
+  .order-sm-last {
+    order: 13;
+  }
+  .order-sm-0 {
+    order: 0;
+  }
+  .order-sm-1 {
+    order: 1;
+  }
+  .order-sm-2 {
+    order: 2;
+  }
+  .order-sm-3 {
+    order: 3;
+  }
+  .order-sm-4 {
+    order: 4;
+  }
+  .order-sm-5 {
+    order: 5;
+  }
+  .order-sm-6 {
+    order: 6;
+  }
+  .order-sm-7 {
+    order: 7;
+  }
+  .order-sm-8 {
+    order: 8;
+  }
+  .order-sm-9 {
+    order: 9;
+  }
+  .order-sm-10 {
+    order: 10;
+  }
+  .order-sm-11 {
+    order: 11;
+  }
+  .order-sm-12 {
+    order: 12;
+  }
+  .offset-sm-0 {
+    margin-left: 0;
+  }
+  .offset-sm-1 {
+    margin-left: 8.333333%;
+  }
+  .offset-sm-2 {
+    margin-left: 16.666667%;
+  }
+  .offset-sm-3 {
+    margin-left: 25%;
+  }
+  .offset-sm-4 {
+    margin-left: 33.333333%;
+  }
+  .offset-sm-5 {
+    margin-left: 41.666667%;
+  }
+  .offset-sm-6 {
+    margin-left: 50%;
+  }
+  .offset-sm-7 {
+    margin-left: 58.333333%;
+  }
+  .offset-sm-8 {
+    margin-left: 66.666667%;
+  }
+  .offset-sm-9 {
+    margin-left: 75%;
+  }
+  .offset-sm-10 {
+    margin-left: 83.333333%;
+  }
+  .offset-sm-11 {
+    margin-left: 91.666667%;
+  }
+}
+
+@media (min-width: 768px) {
+  .col-md {
+    flex-basis: 0;
+    flex-grow: 1;
+    max-width: 100%;
+  }
+  .row-cols-md-1 > * {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .row-cols-md-2 > * {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .row-cols-md-3 > * {
+    flex: 0 0 33.333333%;
+    max-width: 33.333333%;
+  }
+  .row-cols-md-4 > * {
+    flex: 0 0 25%;
+    max-width: 25%;
+  }
+  .row-cols-md-5 > * {
+    flex: 0 0 20%;
+    max-width: 20%;
+  }
+  .row-cols-md-6 > * {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+  .col-md-auto {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 100%;
+  }
+  .col-md-1 {
+    flex: 0 0 8.333333%;
+    max-width: 8.333333%;
+  }
+  .col-md-2 {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+  .col-md-3 {
+    flex: 0 0 25%;
+    max-width: 25%;
+  }
+  .col-md-4 {
+    flex: 0 0 33.333333%;
+    max-width: 33.333333%;
+  }
+  .col-md-5 {
+    flex: 0 0 41.666667%;
+    max-width: 41.666667%;
+  }
+  .col-md-6 {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .col-md-7 {
+    flex: 0 0 58.333333%;
+    max-width: 58.333333%;
+  }
+  .col-md-8 {
+    flex: 0 0 66.666667%;
+    max-width: 66.666667%;
+  }
+  .col-md-9 {
+    flex: 0 0 75%;
+    max-width: 75%;
+  }
+  .col-md-10 {
+    flex: 0 0 83.333333%;
+    max-width: 83.333333%;
+  }
+  .col-md-11 {
+    flex: 0 0 91.666667%;
+    max-width: 91.666667%;
+  }
+  .col-md-12 {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .order-md-first {
+    order: -1;
+  }
+  .order-md-last {
+    order: 13;
+  }
+  .order-md-0 {
+    order: 0;
+  }
+  .order-md-1 {
+    order: 1;
+  }
+  .order-md-2 {
+    order: 2;
+  }
+  .order-md-3 {
+    order: 3;
+  }
+  .order-md-4 {
+    order: 4;
+  }
+  .order-md-5 {
+    order: 5;
+  }
+  .order-md-6 {
+    order: 6;
+  }
+  .order-md-7 {
+    order: 7;
+  }
+  .order-md-8 {
+    order: 8;
+  }
+  .order-md-9 {
+    order: 9;
+  }
+  .order-md-10 {
+    order: 10;
+  }
+  .order-md-11 {
+    order: 11;
+  }
+  .order-md-12 {
+    order: 12;
+  }
+  .offset-md-0 {
+    margin-left: 0;
+  }
+  .offset-md-1 {
+    margin-left: 8.333333%;
+  }
+  .offset-md-2 {
+    margin-left: 16.666667%;
+  }
+  .offset-md-3 {
+    margin-left: 25%;
+  }
+  .offset-md-4 {
+    margin-left: 33.333333%;
+  }
+  .offset-md-5 {
+    margin-left: 41.666667%;
+  }
+  .offset-md-6 {
+    margin-left: 50%;
+  }
+  .offset-md-7 {
+    margin-left: 58.333333%;
+  }
+  .offset-md-8 {
+    margin-left: 66.666667%;
+  }
+  .offset-md-9 {
+    margin-left: 75%;
+  }
+  .offset-md-10 {
+    margin-left: 83.333333%;
+  }
+  .offset-md-11 {
+    margin-left: 91.666667%;
+  }
+}
+
+@media (min-width: 992px) {
+  .col-lg {
+    flex-basis: 0;
+    flex-grow: 1;
+    max-width: 100%;
+  }
+  .row-cols-lg-1 > * {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .row-cols-lg-2 > * {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .row-cols-lg-3 > * {
+    flex: 0 0 33.333333%;
+    max-width: 33.333333%;
+  }
+  .row-cols-lg-4 > * {
+    flex: 0 0 25%;
+    max-width: 25%;
+  }
+  .row-cols-lg-5 > * {
+    flex: 0 0 20%;
+    max-width: 20%;
+  }
+  .row-cols-lg-6 > * {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+  .col-lg-auto {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 100%;
+  }
+  .col-lg-1 {
+    flex: 0 0 8.333333%;
+    max-width: 8.333333%;
+  }
+  .col-lg-2 {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+  .col-lg-3 {
+    flex: 0 0 25%;
+    max-width: 25%;
+  }
+  .col-lg-4 {
+    flex: 0 0 33.333333%;
+    max-width: 33.333333%;
+  }
+  .col-lg-5 {
+    flex: 0 0 41.666667%;
+    max-width: 41.666667%;
+  }
+  .col-lg-6 {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .col-lg-7 {
+    flex: 0 0 58.333333%;
+    max-width: 58.333333%;
+  }
+  .col-lg-8 {
+    flex: 0 0 66.666667%;
+    max-width: 66.666667%;
+  }
+  .col-lg-9 {
+    flex: 0 0 75%;
+    max-width: 75%;
+  }
+  .col-lg-10 {
+    flex: 0 0 83.333333%;
+    max-width: 83.333333%;
+  }
+  .col-lg-11 {
+    flex: 0 0 91.666667%;
+    max-width: 91.666667%;
+  }
+  .col-lg-12 {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .order-lg-first {
+    order: -1;
+  }
+  .order-lg-last {
+    order: 13;
+  }
+  .order-lg-0 {
+    order: 0;
+  }
+  .order-lg-1 {
+    order: 1;
+  }
+  .order-lg-2 {
+    order: 2;
+  }
+  .order-lg-3 {
+    order: 3;
+  }
+  .order-lg-4 {
+    order: 4;
+  }
+  .order-lg-5 {
+    order: 5;
+  }
+  .order-lg-6 {
+    order: 6;
+  }
+  .order-lg-7 {
+    order: 7;
+  }
+  .order-lg-8 {
+    order: 8;
+  }
+  .order-lg-9 {
+    order: 9;
+  }
+  .order-lg-10 {
+    order: 10;
+  }
+  .order-lg-11 {
+    order: 11;
+  }
+  .order-lg-12 {
+    order: 12;
+  }
+  .offset-lg-0 {
+    margin-left: 0;
+  }
+  .offset-lg-1 {
+    margin-left: 8.333333%;
+  }
+  .offset-lg-2 {
+    margin-left: 16.666667%;
+  }
+  .offset-lg-3 {
+    margin-left: 25%;
+  }
+  .offset-lg-4 {
+    margin-left: 33.333333%;
+  }
+  .offset-lg-5 {
+    margin-left: 41.666667%;
+  }
+  .offset-lg-6 {
+    margin-left: 50%;
+  }
+  .offset-lg-7 {
+    margin-left: 58.333333%;
+  }
+  .offset-lg-8 {
+    margin-left: 66.666667%;
+  }
+  .offset-lg-9 {
+    margin-left: 75%;
+  }
+  .offset-lg-10 {
+    margin-left: 83.333333%;
+  }
+  .offset-lg-11 {
+    margin-left: 91.666667%;
+  }
+}
+
+@media (min-width: 1200px) {
+  .col-xl {
+    flex-basis: 0;
+    flex-grow: 1;
+    max-width: 100%;
+  }
+  .row-cols-xl-1 > * {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .row-cols-xl-2 > * {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .row-cols-xl-3 > * {
+    flex: 0 0 33.333333%;
+    max-width: 33.333333%;
+  }
+  .row-cols-xl-4 > * {
+    flex: 0 0 25%;
+    max-width: 25%;
+  }
+  .row-cols-xl-5 > * {
+    flex: 0 0 20%;
+    max-width: 20%;
+  }
+  .row-cols-xl-6 > * {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+  .col-xl-auto {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 100%;
+  }
+  .col-xl-1 {
+    flex: 0 0 8.333333%;
+    max-width: 8.333333%;
+  }
+  .col-xl-2 {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+  .col-xl-3 {
+    flex: 0 0 25%;
+    max-width: 25%;
+  }
+  .col-xl-4 {
+    flex: 0 0 33.333333%;
+    max-width: 33.333333%;
+  }
+  .col-xl-5 {
+    flex: 0 0 41.666667%;
+    max-width: 41.666667%;
+  }
+  .col-xl-6 {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .col-xl-7 {
+    flex: 0 0 58.333333%;
+    max-width: 58.333333%;
+  }
+  .col-xl-8 {
+    flex: 0 0 66.666667%;
+    max-width: 66.666667%;
+  }
+  .col-xl-9 {
+    flex: 0 0 75%;
+    max-width: 75%;
+  }
+  .col-xl-10 {
+    flex: 0 0 83.333333%;
+    max-width: 83.333333%;
+  }
+  .col-xl-11 {
+    flex: 0 0 91.666667%;
+    max-width: 91.666667%;
+  }
+  .col-xl-12 {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .order-xl-first {
+    order: -1;
+  }
+  .order-xl-last {
+    order: 13;
+  }
+  .order-xl-0 {
+    order: 0;
+  }
+  .order-xl-1 {
+    order: 1;
+  }
+  .order-xl-2 {
+    order: 2;
+  }
+  .order-xl-3 {
+    order: 3;
+  }
+  .order-xl-4 {
+    order: 4;
+  }
+  .order-xl-5 {
+    order: 5;
+  }
+  .order-xl-6 {
+    order: 6;
+  }
+  .order-xl-7 {
+    order: 7;
+  }
+  .order-xl-8 {
+    order: 8;
+  }
+  .order-xl-9 {
+    order: 9;
+  }
+  .order-xl-10 {
+    order: 10;
+  }
+  .order-xl-11 {
+    order: 11;
+  }
+  .order-xl-12 {
+    order: 12;
+  }
+  .offset-xl-0 {
+    margin-left: 0;
+  }
+  .offset-xl-1 {
+    margin-left: 8.333333%;
+  }
+  .offset-xl-2 {
+    margin-left: 16.666667%;
+  }
+  .offset-xl-3 {
+    margin-left: 25%;
+  }
+  .offset-xl-4 {
+    margin-left: 33.333333%;
+  }
+  .offset-xl-5 {
+    margin-left: 41.666667%;
+  }
+  .offset-xl-6 {
+    margin-left: 50%;
+  }
+  .offset-xl-7 {
+    margin-left: 58.333333%;
+  }
+  .offset-xl-8 {
+    margin-left: 66.666667%;
+  }
+  .offset-xl-9 {
+    margin-left: 75%;
+  }
+  .offset-xl-10 {
+    margin-left: 83.333333%;
+  }
+  .offset-xl-11 {
+    margin-left: 91.666667%;
+  }
+}
+
+/* ---- Bootstrap 4.6.2's table rules, verbatim (.thead-dark / .thead-light left out) */
+.table {
+  width: 100%;
+  margin-bottom: 1rem;
+  color: #212529;
+}
+
+.table th,
+.table td {
+  padding: 0.75rem;
+  vertical-align: top;
+  border-top: 1px solid #dee2e6;
+}
+
+.table thead th {
+  vertical-align: bottom;
+  border-bottom: 2px solid #dee2e6;
+}
+
+.table tbody + tbody {
+  border-top: 2px solid #dee2e6;
+}
+
+.table-sm th,
+.table-sm td {
+  padding: 0.3rem;
+}
+
+.table-bordered {
+  border: 1px solid #dee2e6;
+}
+
+.table-bordered th,
+.table-bordered td {
+  border: 1px solid #dee2e6;
+}
+
+.table-bordered thead th,
+.table-bordered thead td {
+  border-bottom-width: 2px;
+}
+
+.table-borderless th,
+.table-borderless td,
+.table-borderless thead th,
+.table-borderless tbody + tbody {
+  border: 0;
+}
+
+.table-striped tbody tr:nth-of-type(odd) {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.table-hover tbody tr:hover {
+  color: #212529;
+  background-color: rgba(0, 0, 0, 0.075);
+}
+
+.table-primary,
+.table-primary > th,
+.table-primary > td {
+  background-color: #b8daff;
+}
+
+.table-primary th,
+.table-primary td,
+.table-primary thead th,
+.table-primary tbody + tbody {
+  border-color: #7abaff;
+}
+
+.table-hover .table-primary:hover {
+  background-color: #9fcdff;
+}
+
+.table-hover .table-primary:hover > td,
+.table-hover .table-primary:hover > th {
+  background-color: #9fcdff;
+}
+
+.table-secondary,
+.table-secondary > th,
+.table-secondary > td {
+  background-color: #d6d8db;
+}
+
+.table-secondary th,
+.table-secondary td,
+.table-secondary thead th,
+.table-secondary tbody + tbody {
+  border-color: #b3b7bb;
+}
+
+.table-hover .table-secondary:hover {
+  background-color: #c8cbcf;
+}
+
+.table-hover .table-secondary:hover > td,
+.table-hover .table-secondary:hover > th {
+  background-color: #c8cbcf;
+}
+
+.table-success,
+.table-success > th,
+.table-success > td {
+  background-color: #c3e6cb;
+}
+
+.table-success th,
+.table-success td,
+.table-success thead th,
+.table-success tbody + tbody {
+  border-color: #8fd19e;
+}
+
+.table-hover .table-success:hover {
+  background-color: #b1dfbb;
+}
+
+.table-hover .table-success:hover > td,
+.table-hover .table-success:hover > th {
+  background-color: #b1dfbb;
+}
+
+.table-info,
+.table-info > th,
+.table-info > td {
+  background-color: #bee5eb;
+}
+
+.table-info th,
+.table-info td,
+.table-info thead th,
+.table-info tbody + tbody {
+  border-color: #86cfda;
+}
+
+.table-hover .table-info:hover {
+  background-color: #abdde5;
+}
+
+.table-hover .table-info:hover > td,
+.table-hover .table-info:hover > th {
+  background-color: #abdde5;
+}
+
+.table-warning,
+.table-warning > th,
+.table-warning > td {
+  background-color: #ffeeba;
+}
+
+.table-warning th,
+.table-warning td,
+.table-warning thead th,
+.table-warning tbody + tbody {
+  border-color: #ffdf7e;
+}
+
+.table-hover .table-warning:hover {
+  background-color: #ffe8a1;
+}
+
+.table-hover .table-warning:hover > td,
+.table-hover .table-warning:hover > th {
+  background-color: #ffe8a1;
+}
+
+.table-danger,
+.table-danger > th,
+.table-danger > td {
+  background-color: #f5c6cb;
+}
+
+.table-danger th,
+.table-danger td,
+.table-danger thead th,
+.table-danger tbody + tbody {
+  border-color: #ed969e;
+}
+
+.table-hover .table-danger:hover {
+  background-color: #f1b0b7;
+}
+
+.table-hover .table-danger:hover > td,
+.table-hover .table-danger:hover > th {
+  background-color: #f1b0b7;
+}
+
+.table-light,
+.table-light > th,
+.table-light > td {
+  background-color: #fdfdfe;
+}
+
+.table-light th,
+.table-light td,
+.table-light thead th,
+.table-light tbody + tbody {
+  border-color: #fbfcfc;
+}
+
+.table-hover .table-light:hover {
+  background-color: #ececf6;
+}
+
+.table-hover .table-light:hover > td,
+.table-hover .table-light:hover > th {
+  background-color: #ececf6;
+}
+
+.table-dark,
+.table-dark > th,
+.table-dark > td {
+  background-color: #c6c8ca;
+}
+
+.table-dark th,
+.table-dark td,
+.table-dark thead th,
+.table-dark tbody + tbody {
+  border-color: #95999c;
+}
+
+.table-hover .table-dark:hover {
+  background-color: #b9bbbe;
+}
+
+.table-hover .table-dark:hover > td,
+.table-hover .table-dark:hover > th {
+  background-color: #b9bbbe;
+}
+
+.table-active,
+.table-active > th,
+.table-active > td {
+  background-color: rgba(0, 0, 0, 0.075);
+}
+
+.table-hover .table-active:hover {
+  background-color: rgba(0, 0, 0, 0.075);
+}
+
+.table-hover .table-active:hover > td,
+.table-hover .table-active:hover > th {
+  background-color: rgba(0, 0, 0, 0.075);
+}
+
+
+
+.table-dark {
+  color: #fff;
+  background-color: #343a40;
+}
+
+.table-dark th,
+.table-dark td,
+.table-dark thead th {
+  border-color: #454d55;
+}
+
+.table-dark.table-bordered {
+  border: 0;
+}
+
+.table-dark.table-striped tbody tr:nth-of-type(odd) {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.table-dark.table-hover tbody tr:hover {
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.075);
+}
+
+@media (max-width: 575.98px) {
+  .table-responsive-sm {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table-responsive-sm > .table-bordered {
+    border: 0;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .table-responsive-md {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table-responsive-md > .table-bordered {
+    border: 0;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .table-responsive-lg {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table-responsive-lg > .table-bordered {
+    border: 0;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .table-responsive-xl {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table-responsive-xl > .table-bordered {
+    border: 0;
+  }
+}
+
+.table-responsive {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-responsive > .table-bordered {
+  border: 0;
+}
+
+/* 4.x's .form-row, which the markup writes as Bootstrap 5's .row.gx-2 since slice 5.2b: a 10 px gutter */
+.row.gx-2 {
+  margin-right: -5px;
+  margin-left: -5px;
+}
+
+.row.gx-2 > .col,
+.row.gx-2 > [class*="col-"] {
+  padding-right: 5px;
+  padding-left: 5px;
+}
+
+
+/* ---- What 5.3 adds to a component that no variable reaches */
+.nav-link { transition: revert; background: revert; }
+.nav-link:hover, .nav-link:focus { text-decoration: none; }
+/* lists keep the browser's indent (5.3 sets 2rem) */
+ol, ul { padding-left: revert; }
+/* a button group has no radius of its own (5.3 gives it one), its small and large buttons 4.x's sizes (5.3 sets
+   them as variables, which the theme's .btn padding then overrides) */
+.btn-group, .btn-group-vertical { border-radius: revert; }
+.btn-group-sm > .btn { padding: 0.25rem 0.5rem; font-size: 0.875rem; line-height: 1.5; border-radius: 0.2rem; }
+.btn-group-lg > .btn { padding: 0.5rem 1rem; font-size: 1.25rem; line-height: 1.5; border-radius: 0.3rem; }
+/* a field's help text is a block in the text size around it (5.3: .875em) - a small one 80%, as small is */
+.form-text { display: block; font-size: inherit; }
+/* a link-styled button and a pager link are not underlined on hover */
+.btn:hover, .page-link:hover { text-decoration: none; }
+/* an active button keeps its active colours at 4.x's weight (an IRIS rule of fewer classes does not repaint it) */
+.btn:not(.btn-link):not(:disabled):not(.disabled):active, .btn:not(.btn-link):not(:disabled):not(.disabled).active { color: var(--bs-btn-active-color); background-color: var(--bs-btn-active-bg); border-color: var(--bs-btn-active-border-color); }
+/* ... and an open menu's toggle its variant's active colours at 4.6.2's (0,3,0) (5.3's .btn.show is (0,2,0), under the
+   theme's .btn-light:focus) */
+.show > .btn-primary.dropdown-toggle, .show > .btn-secondary.dropdown-toggle, .show > .btn-success.dropdown-toggle,
+.show > .btn-info.dropdown-toggle, .show > .btn-warning.dropdown-toggle, .show > .btn-danger.dropdown-toggle,
+.show > .btn-light.dropdown-toggle, .show > .btn-dark.dropdown-toggle, .show > .btn-outline-primary.dropdown-toggle,
+.show > .btn-outline-secondary.dropdown-toggle, .show > .btn-outline-success.dropdown-toggle,
+.show > .btn-outline-info.dropdown-toggle, .show > .btn-outline-warning.dropdown-toggle,
+.show > .btn-outline-danger.dropdown-toggle, .show > .btn-outline-light.dropdown-toggle,
+.show > .btn-outline-dark.dropdown-toggle { color: var(--bs-btn-active-color); background-color: var(--bs-btn-active-bg); border-color: var(--bs-btn-active-border-color); }
+/* a link button has no active colours in 4.x: under the mouse it is its hover colour, open or pressed */
+.btn-link:hover, .btn-link:active:hover { color: var(--bs-btn-hover-color); }
+/* a disabled button keeps the pointer and its tooltips (5.3 sets pointer-events: none); a disabled link does not */
+.btn:disabled, .btn.disabled, fieldset:disabled .btn { cursor: revert; pointer-events: revert; }
+a.btn.disabled, fieldset:disabled a.btn { pointer-events: none; }
+/* the pager: the text size around it (5.3: 1rem), no transition; 4.x's first, active and disabled items at its
+   three-class weight (the theme's pager rules sit below it) */
+.pagination { --bs-pagination-font-size: ; }
+.pagination-sm { --bs-pagination-font-size: 0.875rem; }
+.pagination-lg { --bs-pagination-font-size: 1.25rem; }
+.pagination-sm .page-link, .pagination-lg .page-link { line-height: 1.5; }
+.page-link { transition: revert; }
+.page-item:first-child .page-link { margin-left: 0; border-top-left-radius: 0.25rem; border-bottom-left-radius: 0.25rem; }
+.page-item:last-child .page-link { border-top-right-radius: 0.25rem; border-bottom-right-radius: 0.25rem; }
+.page-item.active .page-link { z-index: 3; color: #fff; background-color: #007bff; border-color: #007bff; }
+.page-item.disabled .page-link { color: #6c757d; pointer-events: none; cursor: auto; background-color: #fff; border-color: #dee2e6; }
+/* fields: 4.x's text and border colours, its focus; a select's 4.x arrow and padding (Bootstrap 4's .custom-select) */
+.form-control { color: #495057; border-color: #ced4da; }
+.form-select { color: #495057; border-color: #ced4da; padding-right: 1.75rem; background-size: 8px 10px;
+  --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3e%3cpath fill='%23343a40' d='M2 0L0 2h4zm0 5L0 3h4z'/%3e%3c/svg%3e"); }
+.form-select:disabled { color: #6c757d; }
+/* ... in the middle of its line as 4.6.2's .custom-select, its one image (5.3 adds a second layer, none, for the
+   validation icon - a marked field keeps both, as 4.6.2's did) */
+.form-select { vertical-align: middle; }
+.form-select:where(:not(.is-invalid, .is-valid, .was-validated :invalid, .was-validated :valid)) { background-image: var(--bs-form-select-bg-img); }
+.form-control:focus, .form-select:focus { color: #495057; border-color: #80bdff; box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25); }
+textarea { overflow: auto; }
+/* a file field and the date fields' parts as the browser draws them (5.3 restyles them; its list, part for part - a
+   part name it lacks is padded as 5.3 pads it, the minute's narrowed every time field's text) */
+.form-control[type="file"] { overflow: revert; }
+.form-control[type="file"]:not(:disabled):not([readonly]) { cursor: revert; }
+::-webkit-datetime-edit-fields-wrapper, ::-webkit-datetime-edit-text, ::-webkit-datetime-edit-minute-field,
+::-webkit-datetime-edit-hour-field, ::-webkit-datetime-edit-day-field, ::-webkit-datetime-edit-month-field,
+::-webkit-datetime-edit-year-field { padding: revert; }
+::-webkit-inner-spin-button { height: revert; }
+.form-control::-webkit-date-and-time-value { min-width: revert; height: revert; margin: revert; }
+.form-control::-webkit-datetime-edit { display: revert; padding: revert; }
+.btn-link { text-decoration: none; }
+.btn-link:hover, .btn-link:focus { text-decoration: underline; }
+/* an outline or link button keyboard-focused keeps its own colours (4.x gave only a solid button its hover colours
+   on focus; 5.3 gives every button them) */
+.btn-outline-primary:focus-visible:where(:not(:hover)), .btn-outline-secondary:focus-visible:where(:not(:hover)),
+.btn-outline-success:focus-visible:where(:not(:hover)), .btn-outline-info:focus-visible:where(:not(:hover)),
+.btn-outline-warning:focus-visible:where(:not(:hover)), .btn-outline-danger:focus-visible:where(:not(:hover)),
+.btn-outline-light:focus-visible:where(:not(:hover)), .btn-outline-dark:focus-visible:where(:not(:hover)),
+.btn-link:focus-visible:where(:not(:hover)) { color: var(--bs-btn-color); background-color: var(--bs-btn-bg); border-color: var(--bs-btn-border-color); }
+/* a button that is an input group's own child sits a layer up, as one in 4.x's .input-group-append / -prepend did -
+   any other button inside a group (a picker's toggle) does not; a focused field two layers up, as in 4.x */
+.input-group .btn, .input-group .btn:focus { z-index: auto; }
+.input-group > .btn { z-index: 2; }
+.input-group > .btn:focus { z-index: 2; }
+.input-group > .form-control:focus, .input-group > .form-select:focus { z-index: 3; }
+/* a button that is also an icon (simple-line-icons' icon-*) keeps the icon font (5.3's .btn sets its own) */
+.btn[class^="icon-"], .btn[class*=" icon-"] { font-family: 'simple-line-icons'; }
+/* a scrollable dialog: 4.6.2's */
+.modal-dialog-scrollable { display: flex; height: auto; max-height: calc(100% - 1rem); }
+.modal-dialog-scrollable .modal-content { max-height: calc(100vh - 1rem); overflow: hidden; }
+.modal-dialog-scrollable .modal-header, .modal-dialog-scrollable .modal-footer { flex-shrink: 0; }
+.modal-dialog-scrollable .modal-body { overflow-y: auto; }
+.modal-dialog-centered.modal-dialog-scrollable { flex-direction: column; justify-content: center; height: 100%; }
+.modal-dialog-centered.modal-dialog-scrollable .modal-content { max-height: none; }
+@media (min-width: 576px) {
+  .modal-dialog-scrollable { max-height: calc(100% - 3.5rem); }
+  .modal-dialog-scrollable .modal-content { max-height: calc(100vh - 3.5rem); }
+}
+/* a nav list has no indent, a column class on it too (4.x's navs came after its grid; here the grid is above) */
+.navbar-nav, .nav { padding-left: 0; }
+.pagination { border-radius: 0.25rem; }
+.page-link { line-height: 1.25; }
+/* fields: the browser's own drawing (5.3 sets appearance: none - a select loses its arrow) and no minimum height;
+   a search field keeps 4.x's reboot (no appearance) */
+input.form-control:not([type="file"]):not([type="search"]):not([type="date"]):not([type="time"]):not([type="datetime-local"]):not([type="month"]),
+select.form-control, textarea.form-control { -webkit-appearance: auto; -moz-appearance: auto; appearance: auto; }
+input[type="search"] { -webkit-appearance: none; appearance: none; }
+.form-control, .form-control-sm, .form-control-lg, textarea.form-control, textarea.form-control-sm, textarea.form-control-lg { min-height: revert; }
+/* a menu nothing positions sits under its toggle, as in 4.x (5.3 places only a menu marked data-bs-popper) */
+.dropdown-menu { top: 100%; left: 0; float: left; }
+.dropdown-menu-end { right: 0; left: auto; }
+.dropup .dropdown-menu { top: auto; bottom: 100%; margin-top: 0; margin-bottom: 0.125rem; }
+.dropend .dropdown-menu { top: 0; right: auto; left: 100%; margin-top: 0; margin-left: 0.125rem; }
+.dropstart .dropdown-menu { top: 0; right: 100%; left: auto; margin-top: 0; margin-right: 0.125rem; }
+/* a dialog's header and footer may shrink, the header's close button sits at its end */
+.modal-header { flex-shrink: 1; align-items: flex-start; justify-content: space-between; }
+.modal-footer { flex-shrink: 1; }
+/* a toggler outside a .navbar (the sidebar's) has none of the navbar's variables in 5.3: 4.x's look, stated */
+.navbar-toggler { padding: 0.25rem 0.75rem; font-size: 1.25rem; line-height: 1; color: revert; background-color: transparent; border: 1px solid transparent; border-radius: 0.25rem; transition: revert; }
+.navbar-light .navbar-toggler { color: rgba(0, 0, 0, 0.5); border-color: rgba(0, 0, 0, 0.1); }
+.navbar-dark .navbar-toggler { color: rgba(255, 255, 255, 0.5); border-color: rgba(255, 255, 255, 0.1); }
+.navbar-toggler-icon { content: ""; background-position: 50%; background-size: 100% 100%; }
+/* .placeholder is IRIS's (the case pages' empty states): 5.3's loading placeholder of that name undone */
+.placeholder { display: revert; min-height: revert; vertical-align: revert; cursor: revert; background-color: revert; opacity: revert; }
+label.placeholder { display: inline-block; }
+
+/* ---- Checkboxes and radios: 4.x's native ones (5.3 draws every .form-check-input itself) - but IRIS's custom
+   checkbox and switch (.iris-check, Bootstrap 4's .custom-control) keep 5.3's drawn input, placed and coloured below */
+.form-check { position: relative; min-height: revert; }
+.form-check-input:not(.iris-check > *) { flex-shrink: 1; width: auto; height: auto; vertical-align: baseline; -webkit-appearance: auto; -moz-appearance: auto; appearance: auto; background: revert; border: revert; border-radius: revert; print-color-adjust: revert; float: none; margin-left: -1.25rem; filter: none; opacity: revert; pointer-events: revert; }
+.form-check-input:not(.iris-check > *):disabled ~ .form-check-label, .form-check-input:not(.iris-check > *)[disabled] ~ .form-check-label { color: #6c757d; opacity: revert; cursor: revert; }
+.form-check-label { margin-bottom: 0; }
+.form-check-inline { display: inline-flex; align-items: center; padding-left: 0; margin-right: 0.75rem; }
+.form-check-inline .form-check-input:not(.iris-check > *) { position: static; margin-top: 0; margin-right: 0.3125rem; margin-left: 0; }
+
+/* IRIS's custom checkbox: 4.1.3's grey 1rem box with no border where its label's ::before was, its check mark. Every
+   background part is !important at (0,2,0) or more: dark-theme.css's `body input { background: ... !important }`
+   (0,0,2) would wipe it - 4.x drew the box on the label, which that rule never reached. iris-theme.css's checked
+   colour (#05316a) is !important at the same weight and later, so it still wins */
+.iris-check { position: relative; z-index: auto; display: block; min-height: 1.5rem; padding-left: 1.5rem; }
+.iris-check > .form-check-label { position: relative; margin-bottom: 0; margin-right: 0; vertical-align: top; }
+.iris-check > .form-check-input { position: absolute; top: auto; left: auto; width: 1rem; height: 1rem; margin: 0.25rem 0 0 -1.5rem; float: none; border: 0; border-radius: 0.25rem; user-select: none;
+  background-color: #dee2e6 !important; background-image: none !important; background-repeat: no-repeat !important;
+  background-position: center !important; background-size: 50% 50% !important; background-origin: padding-box !important; }
+.iris-check:not(.form-switch) > .form-check-input:checked { background-color: #007bff !important;
+  background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23fff' d='M6.564.75l-3.59 3.612-1.538-1.55L0 4.26 2.974 7.25 8 2.193z'/%3E%3C/svg%3E") !important; }
+/* its focus is the box's shadow, on a click as on a key (4.x's :focus on the label's box): !important over Atlantis's
+   `*:focus { box-shadow: none !important }`, and without the theme's keyboard ring, which 4.x's invisible input
+   (opacity 0) never showed */
+.iris-check > .form-check-input:focus { box-shadow: 0 0 0 1px #fff, 0 0 0 0.2rem rgba(0, 123, 255, 0.25) !important; }
+.iris-check > .form-check-input:focus-visible { outline: 0 !important; }
+/* ... and its switch: 4.6.2's track and knob (4.1.3 drew none) */
+.iris-check.form-switch { padding-left: 2.25rem; }
+.iris-check.form-switch > .form-check-input { margin-left: -2.25rem; width: 1.75rem; height: 1rem; border: 1px solid #adb5bd; border-radius: 0.5rem;
+  background-color: #fff !important; background-image: var(--bs-form-switch-bg) !important; background-origin: border-box !important;
+  background-size: auto 100% !important; background-position: left center !important;
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23adb5bd'/%3e%3c/svg%3e"); }
+.iris-check.form-switch > .form-check-input:checked { background-color: #007bff !important; border-color: #007bff; background-position: right center !important;
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e"); }
+.iris-check.form-switch > .form-check-input:focus { box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25) !important; }
+.iris-check.form-switch > .form-check-input:focus:not(:checked) { border-color: #80bdff; }
+/* ... their disabled and pressed states as 4.6.2's (the box not dimmed: 5.3 sets the input's opacity .5, its label's
+   .5; at (0,5,0) a disabled checked box beats the theme's checked colour, as 4.6.2's (0,5,1) did) */
+.iris-check > .form-check-input:disabled { background-color: #e9ecef !important; opacity: 1; pointer-events: revert; }
+.iris-check:not(.form-switch) > .form-check-input:disabled:checked, .iris-check.form-switch > .form-check-input:disabled:checked { background-color: rgba(0, 123, 255, 0.5) !important; }
+.iris-check > .form-check-input:disabled ~ .form-check-label, .iris-check > .form-check-input[disabled] ~ .form-check-label { opacity: revert; cursor: revert; }
+.iris-check > .form-check-input:not(:disabled):active { background-color: #b3d7ff !important; border-color: #b3d7ff; }
+
+/* ---- Bootstrap 4.1.3's look where 4.6.2 had changed it (slice 3.6b), for 5.3's class names */
 
 /* Reboot: a link with no href keeps the colour around it (4.6.2 matches only class-less links) */
 a:not([href]):not([tabindex]),
@@ -16,17 +1625,16 @@ a:not([href]):not([tabindex]):hover,
 a:not([href]):not([tabindex]):focus { color: inherit; text-decoration: none; }
 a:not([href]):not([tabindex]):focus { outline: 0; }
 
-small, .small { font-size: 80%; }
+small, .small { font-size: 80%; font-weight: 400; }
 
 /* Inline code breaks inside long words, so a table column holding it can be narrow (4.6.2 uses word-wrap) */
 code { word-break: break-word; overflow-wrap: inherit; }
 /* A select and its options wrap as the text around them does (4.6.2 sets select { word-wrap: normal }) */
 select { overflow-wrap: inherit; }
-/* Date and time fields keep the browser's listbox look (4.6.2 dropped the rule and turns it off on .form-control) */
+/* Date and time fields keep the browser's listbox look */
 input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"],
 input[type="date"].form-control, input[type="time"].form-control, input[type="datetime-local"].form-control,
 input[type="month"].form-control { -webkit-appearance: listbox; -moz-appearance: listbox; appearance: listbox; }
-button.close { -webkit-appearance: none; }
 
 /* Grid: every column keeps a 1px minimum height (4.6.2 dropped it) */
 .col-1, .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8, .col-9, .col-10,
@@ -39,36 +1647,28 @@ button.close { -webkit-appearance: none; }
 
 /* Tables inherit the text colour (4.6.2 sets #212529, dark on the dark theme); .table-dark keeps its own */
 .table:where(:not(.table-dark)) { color: inherit; }
-.table .thead-dark th { background-color: #212529; border-color: #32383e; }
 
-/* Forms: 4.1.3's control heights (38 px at 16 px rem; 4.6.2 derives them from the font size) */
-.form-control, .custom-select { height: calc(2.25rem + 2px); }
-.form-control-sm, .custom-select-sm { height: calc(1.8125rem + 2px); }
-.form-control-lg, .custom-select-lg { height: calc(2.875rem + 2px); }
-/* .custom-select takes the text size around it, as reboot gives every select (4.6.2 sets 1rem on it) - before the
-   -sm / -lg sizes, which set their own */
-.custom-select { font-size: inherit; }
-.custom-select-sm { padding-top: 0.375rem; padding-bottom: 0.375rem; padding-left: 0.75rem; font-size: 75%; }
-.custom-select-lg { padding-top: 0.375rem; padding-bottom: 0.375rem; padding-left: 0.75rem; font-size: 125%; }
-.input-group-sm > .form-control,
-.input-group-sm > .input-group-prepend > .input-group-text,
-.input-group-sm > .input-group-append > .input-group-text,
-.input-group-sm > .input-group-prepend > .btn,
-.input-group-sm > .input-group-append > .btn { height: calc(1.8125rem + 2px); }
-.input-group-lg > .form-control,
-.input-group-lg > .input-group-prepend > .input-group-text,
-.input-group-lg > .input-group-append > .input-group-text,
-.input-group-lg > .input-group-prepend > .btn,
-.input-group-lg > .input-group-append > .btn { height: calc(2.875rem + 2px); }
-.input-group > .form-control, .input-group > .custom-select, .input-group > .custom-file { min-width: auto; }
+/* Forms: 4.1.3's control heights (38 px at 16 px rem; 4.6.2 and 5.3 derive them from the font size) */
+.form-control, .form-select { height: calc(2.25rem + 2px); }
+.form-control-sm, .form-select-sm { height: calc(1.8125rem + 2px); }
+.form-control-lg, .form-select-lg { height: calc(2.875rem + 2px); }
+textarea.form-control, select.form-control[multiple], select.form-control[size],
+.form-select[multiple], .form-select[size]:not([size="1"]) { height: auto; }
+/* .form-select takes the text size around it, as reboot gives every select - before the -sm / -lg sizes */
+.form-select { font-size: inherit; }
+.form-select-sm { padding-top: 0.375rem; padding-bottom: 0.375rem; padding-left: 0.75rem; font-size: 75%; }
+.form-select-lg { padding-top: 0.375rem; padding-bottom: 0.375rem; padding-left: 0.75rem; font-size: 125%; }
+.input-group-sm > .form-control, .input-group-sm > .input-group-text, .input-group-sm > .btn { height: calc(1.8125rem + 2px); }
+.input-group-lg > .form-control, .input-group-lg > .input-group-text, .input-group-lg > .btn { height: calc(2.875rem + 2px); }
+.input-group > .form-control, .input-group > .form-select { min-width: auto; }
 .invalid-feedback, .valid-feedback { font-size: 80%; }
 
 /* Validation states (backlog #57): a field marked .is-invalid or .is-valid, or inside a .was-validated form, only
-   turns its border red or green, as in 4.1.3. 4.6.2 also draws an icon in it and widens its right padding with
-   !important, so the padding is restated with !important at the same or a higher weight, at the value 4.1.3's
-   cascade gave each kind of field (iris-theme.css's 1rem and .5rem for -sm, .custom-select's 1.75rem, the sign-in
-   form's 12px, none on a select bootstrap-select hides). The icon shows only on a textarea - dark-theme.css
-   clears every input's and select's background with !important - so a textarea's background is its own again */
+   turns its border red or green, as in 4.1.3 (4.6.2 and 5.3 also draw an icon in it and widen its right padding
+   with !important): the padding restated with !important at the value 4.1.3's cascade gave each kind of field
+   (iris-theme.css's 1rem and .5rem for -sm, .form-select's 1.75rem, the sign-in form's 12px, none on a select a
+   picker hides); the icon shows only on a textarea - dark-theme.css clears every input's and select's background
+   with !important - so a textarea's background is its own again */
 .form-control.is-invalid, .was-validated .form-control:invalid,
 .form-control.is-valid, .was-validated .form-control:valid { padding-right: 1rem !important; background-image: none;
   background-repeat: repeat; background-size: auto; }
@@ -80,46 +1680,28 @@ textarea.form-control.is-valid, .was-validated textarea.form-control:valid { pad
 .form-control-sm.form-control.is-valid, .was-validated .form-control-sm.form-control:valid,
 .input-group-sm > select.form-control.is-invalid, .was-validated .input-group-sm > select.form-control:invalid,
 .input-group-sm > select.form-control.is-valid, .was-validated .input-group-sm > select.form-control:valid { padding-right: .5rem !important; }
-.custom-select.is-invalid, .was-validated .custom-select:invalid,
-.custom-select.is-valid, .was-validated .custom-select:valid { padding-right: 1.75rem !important; }
-.custom-select[multiple].is-invalid, .custom-select[size]:not([size="1"]).is-invalid,
-.custom-select[multiple].is-valid, .custom-select[size]:not([size="1"]).is-valid,
-.was-validated .custom-select[multiple]:invalid, .was-validated .custom-select[size]:not([size="1"]):invalid,
-.was-validated .custom-select[multiple]:valid, .was-validated .custom-select[size]:not([size="1"]):valid { padding-right: .75rem !important; }
+.form-select.is-invalid, .was-validated .form-select:invalid,
+.form-select.is-valid, .was-validated .form-select:valid { padding-right: 1.75rem !important; }
+.form-select[multiple].is-invalid, .form-select[size]:not([size="1"]).is-invalid,
+.form-select[multiple].is-valid, .form-select[size]:not([size="1"]).is-valid,
+.was-validated .form-select[multiple]:invalid, .was-validated .form-select[size]:not([size="1"]):invalid,
+.was-validated .form-select[multiple]:valid, .was-validated .form-select[size]:not([size="1"]):valid { padding-right: .75rem !important; }
 .login__form input.form-control.is-invalid, .was-validated .login__form input.form-control:invalid,
 .login__form input.form-control.is-valid, .was-validated .login__form input.form-control:valid { padding-right: 12px !important; }
 .bootstrap-select > select.form-control.is-invalid, .was-validated .bootstrap-select > select.form-control:invalid,
 .bootstrap-select > select.form-control.is-valid, .was-validated .bootstrap-select > select.form-control:valid { padding-right: 0 !important; }
 
-/* Custom checkboxes and radios: 4.1.3's grey box with no border, its focus ring and check mark */
-.custom-control { z-index: auto; }
-.custom-control-input { left: auto; width: auto; height: auto; }
-.custom-control-label { vertical-align: baseline; }
-.custom-control-label::before { background-color: #dee2e6; border: 0; user-select: none; }
-.custom-control-input:checked ~ .custom-control-label::before { background-color: #007bff; }
-.custom-control-input:focus ~ .custom-control-label::before { box-shadow: 0 0 0 1px #fff, 0 0 0 0.2rem rgba(0, 123, 255, 0.25); }
-.custom-checkbox .custom-control-input:checked ~ .custom-control-label::after {
-    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23fff' d='M6.564.75l-3.59 3.612-1.538-1.55L0 4.26 2.974 7.25 8 2.193z'/%3E%3C/svg%3E");
-}
-/* ... but a switch (new in 4.6.2: 4.1.3 drew none) keeps 4.6.2's track */
-.custom-switch .custom-control-label::before { background-color: #fff; border: 1px solid #adb5bd; }
-.custom-switch .custom-control-input:checked ~ .custom-control-label::before { background-color: #007bff; border-color: #007bff; }
-.custom-switch .custom-control-input:focus ~ .custom-control-label::before { box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25); }
-
 /* Buttons: one line, and a .btn with no Bootstrap variant class (and not a link) keeps the browser's own colours */
 .btn { white-space: nowrap; }
 .btn:where(:not(a)):where(:not(.btn-primary):not(.btn-secondary):not(.btn-success):not(.btn-danger):not(.btn-warning):not(.btn-info):not(.btn-light):not(.btn-dark):not(.btn-link):not(.btn-outline-primary):not(.btn-outline-secondary):not(.btn-outline-success):not(.btn-outline-danger):not(.btn-outline-warning):not(.btn-outline-info):not(.btn-outline-light):not(.btn-outline-dark)) { color: revert; background-color: revert; }
-.btn:hover:where(:not(a)):where(:not(.btn-primary):not(.btn-secondary):not(.btn-success):not(.btn-danger):not(.btn-warning):not(.btn-info):not(.btn-light):not(.btn-dark):not(.btn-link):not(.btn-outline-primary):not(.btn-outline-secondary):not(.btn-outline-success):not(.btn-outline-danger):not(.btn-outline-warning):not(.btn-outline-info):not(.btn-outline-light):not(.btn-outline-dark)) { color: revert; }
+.btn:hover:where(:not(a)):where(:not(.btn-primary):not(.btn-secondary):not(.btn-success):not(.btn-danger):not(.btn-warning):not(.btn-info):not(.btn-light):not(.btn-dark):not(.btn-link):not(.btn-outline-primary):not(.btn-outline-secondary):not(.btn-outline-success):not(.btn-outline-danger):not(.btn-outline-warning):not(.btn-outline-info):not(.btn-outline-light):not(.btn-outline-dark)) { color: revert; background-color: revert; }
 .btn-group > .btn, .btn-group-vertical > .btn { flex: 0 1 auto; }
-.input-group-prepend .btn:focus, .input-group-append .btn:focus { z-index: 2; }
-.dropdown-toggle::after, .dropup .dropdown-toggle::after, .dropright .dropdown-toggle::after,
-.dropleft .dropdown-toggle::after, .dropleft .dropdown-toggle::before { width: 0; height: 0; }
+.dropdown-toggle::after, .dropup .dropdown-toggle::after, .dropend .dropdown-toggle::after,
+.dropstart .dropdown-toggle::after, .dropstart .dropdown-toggle::before { width: 0; height: 0; }
 .btn-dark:focus, .btn-dark.focus { background-color: #343a40; border-color: #343a40; box-shadow: 0 0 0 0.2rem rgba(52, 58, 64, 0.5); }
 .btn-link { background-color: transparent; }
 .btn-link:hover { background-color: transparent; border-color: transparent; }
 .btn-link:focus, .btn-link.focus { border-color: transparent; box-shadow: none; }
-.close:not(:disabled):not(.disabled):hover,
-.close:not(:disabled):not(.disabled):focus { color: #000; text-decoration: none; }
 a.text-primary:hover, a.text-primary:focus { color: #0062cc !important; }
 a.text-success:hover, a.text-success:focus { color: #1e7e34 !important; }
 a.text-info:hover, a.text-info:focus { color: #117a8b !important; }
@@ -138,10 +1720,10 @@ a.text-dark:hover, a.text-dark:focus { color: #1d2124 !important; }
 .nav-tabs .nav-item { margin-bottom: -1px; }
 .nav-tabs .nav-link { margin-bottom: 0; }
 
-/* A container nested deeper inside a navbar is a block (4.6.2 makes every one a flex row; the navbar's own
+/* A container nested deeper inside a navbar is a block (4.6.2 and 5.3 make every one a flex row; the navbar's own
    children keep Bootstrap's rules, the navbar-expand-* ones included) */
 .navbar * .container, .navbar * .container-fluid, .navbar * .container-sm, .navbar * .container-md,
-.navbar * .container-lg, .navbar * .container-xl { display: block; flex-wrap: nowrap; align-items: normal; justify-content: normal; }
+.navbar * .container-lg, .navbar * .container-xl, .navbar * .container-xxl { display: block; flex-wrap: nowrap; align-items: normal; justify-content: normal; }
 
 /* Cards */
 .card-body { min-height: auto; }
@@ -164,43 +1746,24 @@ a.text-dark:hover, a.text-dark:focus { color: #1d2124 !important; }
 .modal-footer > :not(:first-child) { margin-left: .25rem; }
 .modal-footer > :not(:last-child) { margin-right: .25rem; }
 
-/* Bootstrap 5's script on this stylesheet (slice 5.2a; slice 5.2b moves the stylesheet to 5.3 and drops this section).
- * Bootstrap 5 draws a tooltip's and a popover's arrow as .tooltip-arrow / .popover-arrow and marks the side with
- * data-popper-placement (Popper 2) on a .bs-<tooltip|popover>-auto element, where 4.6.2's rules read .arrow, the
- * bs-<tooltip|popover>-<side> class and x-placement (Popper 1): those rules, restated for Bootstrap 5's markup, so a
- * tooltip and a popover keep 4.6.2's look. The gap to the anchor is js/iris/bootstrap_defaults.js's offset, as Popper
- * 2 clears the popper's margins; 4.6.2's margins are left out here for that reason. */
-/* A right-aligned menu: Bootstrap 5.3 places it end-aligned when the menu's --bs-position is "end", which its own
-   stylesheet sets on .dropdown-menu-end (the class the menus carry beside 4.6.2's .dropdown-menu-right) */
-.dropdown-menu-end { --bs-position: end; }
-.tooltip .tooltip-arrow { position: absolute; display: block; width: 0.8rem; height: 0.4rem; }
-.tooltip .tooltip-arrow::before { position: absolute; content: ""; border-color: transparent; border-style: solid; }
-.bs-tooltip-auto[data-popper-placement^="top"] { padding: 0.4rem 0; }
+/* ---- The close button: IRIS's .close (Bootstrap 4's; 5.3 has .btn-close instead) keeps its x glyph and 4.6.2's look */
+.close { float: right; font-size: 1.5rem; font-weight: 700; line-height: 1; color: #000; text-shadow: 0 1px 0 #fff; opacity: .5; }
+.close:hover { color: #000; text-decoration: none; }
+.close:not(:disabled):not(.disabled):hover, .close:not(:disabled):not(.disabled):focus { opacity: .75; color: #000; text-decoration: none; }
+button.close { padding: 0; background-color: transparent; border: 0; -webkit-appearance: none; }
+a.close.disabled { pointer-events: none; }
+.modal-header .close { padding: 1rem 1rem; margin: -1rem -1rem -1rem auto; }
+.alert-dismissible .close { position: absolute; top: 0; right: 0; z-index: 2; padding: 0.75rem 1.25rem; color: inherit; }
+
+/* ---- Tooltips: 4.6.2 pads a tooltip on its arrow's side only (5.3 on every side) */
+.bs-tooltip-auto[data-popper-placement^="top"], .bs-tooltip-auto[data-popper-placement^="bottom"] { padding: 0.4rem 0; }
+.bs-tooltip-auto[data-popper-placement^="right"], .bs-tooltip-auto[data-popper-placement^="left"] { padding: 0 0.4rem; }
+/* ... so its arrow sits inside that padding, as 4.6.2's (5.3 hangs it outside the box, its triangle 1px further) */
 .bs-tooltip-auto[data-popper-placement^="top"] .tooltip-arrow { bottom: 0; }
-.bs-tooltip-auto[data-popper-placement^="top"] .tooltip-arrow::before { top: 0; border-width: 0.4rem 0.4rem 0; border-top-color: #000; }
-.bs-tooltip-auto[data-popper-placement^="right"] { padding: 0 0.4rem; }
-.bs-tooltip-auto[data-popper-placement^="right"] .tooltip-arrow { left: 0; width: 0.4rem; height: 0.8rem; }
-.bs-tooltip-auto[data-popper-placement^="right"] .tooltip-arrow::before { right: 0; border-width: 0.4rem 0.4rem 0.4rem 0; border-right-color: #000; }
-.bs-tooltip-auto[data-popper-placement^="bottom"] { padding: 0.4rem 0; }
+.bs-tooltip-auto[data-popper-placement^="top"] .tooltip-arrow::before { top: 0; }
+.bs-tooltip-auto[data-popper-placement^="right"] .tooltip-arrow { left: 0; }
+.bs-tooltip-auto[data-popper-placement^="right"] .tooltip-arrow::before { right: 0; }
 .bs-tooltip-auto[data-popper-placement^="bottom"] .tooltip-arrow { top: 0; }
-.bs-tooltip-auto[data-popper-placement^="bottom"] .tooltip-arrow::before { bottom: 0; border-width: 0 0.4rem 0.4rem; border-bottom-color: #000; }
-.bs-tooltip-auto[data-popper-placement^="left"] { padding: 0 0.4rem; }
-.bs-tooltip-auto[data-popper-placement^="left"] .tooltip-arrow { right: 0; width: 0.4rem; height: 0.8rem; }
-.bs-tooltip-auto[data-popper-placement^="left"] .tooltip-arrow::before { left: 0; border-width: 0.4rem 0 0.4rem 0.4rem; border-left-color: #000; }
-/* (4.6.2's .3rem arrow margins are left out too: Popper 1 counted them, and js/iris/bootstrap_defaults.js places the
-   arrow by its side with the .3rem already in it, which the margins would add to - measured 5px off on every popover) */
-.popover .popover-arrow { position: absolute; display: block; width: 1rem; height: 0.5rem; }
-.popover .popover-arrow::before, .popover .popover-arrow::after { position: absolute; display: block; content: ""; border-color: transparent; border-style: solid; }
-.bs-popover-auto[data-popper-placement^="top"] > .popover-arrow { bottom: calc(-0.5rem - 1px); }
-.bs-popover-auto[data-popper-placement^="top"] > .popover-arrow::before { bottom: 0; border-width: 0.5rem 0.5rem 0; border-top-color: rgba(0, 0, 0, 0.25); }
-.bs-popover-auto[data-popper-placement^="top"] > .popover-arrow::after { bottom: 1px; border-width: 0.5rem 0.5rem 0; border-top-color: #fff; }
-.bs-popover-auto[data-popper-placement^="right"] > .popover-arrow { left: calc(-0.5rem - 1px); width: 0.5rem; height: 1rem; }
-.bs-popover-auto[data-popper-placement^="right"] > .popover-arrow::before { left: 0; border-width: 0.5rem 0.5rem 0.5rem 0; border-right-color: rgba(0, 0, 0, 0.25); }
-.bs-popover-auto[data-popper-placement^="right"] > .popover-arrow::after { left: 1px; border-width: 0.5rem 0.5rem 0.5rem 0; border-right-color: #fff; }
-.bs-popover-auto[data-popper-placement^="bottom"] > .popover-arrow { top: calc(-0.5rem - 1px); }
-.bs-popover-auto[data-popper-placement^="bottom"] > .popover-arrow::before { top: 0; border-width: 0 0.5rem 0.5rem 0.5rem; border-bottom-color: rgba(0, 0, 0, 0.25); }
-.bs-popover-auto[data-popper-placement^="bottom"] > .popover-arrow::after { top: 1px; border-width: 0 0.5rem 0.5rem 0.5rem; border-bottom-color: #fff; }
-.bs-popover-auto[data-popper-placement^="bottom"] .popover-header::before { position: absolute; top: 0; left: 50%; display: block; width: 1rem; margin-left: -0.5rem; content: ""; border-bottom: 1px solid #f7f7f7; }
-.bs-popover-auto[data-popper-placement^="left"] > .popover-arrow { right: calc(-0.5rem - 1px); width: 0.5rem; height: 1rem; }
-.bs-popover-auto[data-popper-placement^="left"] > .popover-arrow::before { right: 0; border-width: 0.5rem 0 0.5rem 0.5rem; border-left-color: rgba(0, 0, 0, 0.25); }
-.bs-popover-auto[data-popper-placement^="left"] > .popover-arrow::after { right: 1px; border-width: 0.5rem 0 0.5rem 0.5rem; border-left-color: #fff; }
+.bs-tooltip-auto[data-popper-placement^="bottom"] .tooltip-arrow::before { bottom: 0; }
+.bs-tooltip-auto[data-popper-placement^="left"] .tooltip-arrow { right: 0; }
+.bs-tooltip-auto[data-popper-placement^="left"] .tooltip-arrow::before { left: 0; }

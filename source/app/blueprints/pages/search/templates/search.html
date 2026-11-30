@@ -3,7 +3,7 @@
 {% block title %} Search {% endblock title %}
 
 {% block stylesheets %}
-<link href="/static/assets/css/buttons.bootstrap4.min.css" rel="stylesheet">
+<link href="/static/assets/css/buttons.bootstrap5.min.css" rel="stylesheet">
 {% endblock stylesheets %}
 
 {% block content %}
@@ -21,12 +21,10 @@
                         {{ form.hidden_tag() }}
                         <div class="input-group">
                             {{ form.search_value(placeholder="Search term - You can use % as a wilcard.   Search is context-free." , class="form-control", type="text") }}
-                            <div class="input-group-append">
-                                <button type="button" class="btn btn-sm btn-outline-success" id="submit_search">Search</button>
-                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-success" id="submit_search">Search</button>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Set to search within</label>{{ help_tip('search.scope', cls='mr-3') }}
+                            <label class="form-label">Set to search within</label>{{ help_tip('search.scope', cls='me-3') }}
                             <div class="selectgroup selectgroup-pills">
                                 <label class="selectgroup-item">
                                     <input type="radio" name="search_type" value="ioc" class="selectgroup-input" checked="">

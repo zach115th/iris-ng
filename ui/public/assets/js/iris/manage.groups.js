@@ -35,7 +35,7 @@ manage_groups_table = $('#groups_table').dataTable( {
                     tags = "";
                     for (perm in data) {
                         permstr = sanitizeHTML(data[perm].name);
-                        tags += '<span class="badge badge-pill badge-light" title="Value 0x'+ data[perm].value.toString(16) +'">'+ permstr + '</span> ';
+                        tags += '<span class="badge rounded-pill text-bg-light" title="Value 0x'+ data[perm].value.toString(16) +'">'+ permstr + '</span> ';
                     }
                     return tags;
                 }

@@ -258,8 +258,8 @@
                         <div id="iris-ac-triage-panel" style="display: none;">
                             <div class="mb-1">
                                 <strong id="iris-ac-triage-name"></strong>
-                                <span id="iris-ac-triage-conf" class="ml-2"></span>{{ help_tip('ai.cached') }}
-                                <span id="iris-ac-triage-edited-badge" class="ml-2 text-warning" style="display: none;">edited{{ help_tip('ai.manual_edit') }}</span>
+                                <span id="iris-ac-triage-conf" class="ms-2"></span>{{ help_tip('ai.cached') }}
+                                <span id="iris-ac-triage-edited-badge" class="ms-2 text-warning" style="display: none;">edited{{ help_tip('ai.manual_edit') }}</span>
                             </div>
                             <div id="iris-ac-triage-narrative" class="mb-2"></div>
                             <div class="text-muted" style="font-size: 0.75rem;" id="iris-ac-triage-footer"></div>
@@ -363,7 +363,7 @@
                 <div id="iris-acd-comment-box">
                     {# data-iris-mention: mention_palette.js attaches the @-palette on first focus (#120) #}
                     <textarea id="iris-acd-comment-input" placeholder="Add a note or update on this alert cluster&hellip;" data-iris-mention="users"></textarea>
-                    <div class="text-right mt-2">
+                    <div class="text-end mt-2">
                         <button type="button" class="btn btn-sm btn-primary" id="iris-acd-comment-post">&#9655; Post</button>{{ help_tip('cluster.comments') }}
                     </div>
                     <div id="iris-acd-comments" class="mt-3 text-muted">Loading&hellip;</div>

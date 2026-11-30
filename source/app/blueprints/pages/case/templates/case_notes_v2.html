@@ -34,11 +34,9 @@
 							<div class="col">
 								<div class="input-group">
 									<input type="text" placeholder="Search in notes" class="form-control" id="search-input">
-									  <div class="input-group-append">
 										<button class="btn btn-sm btn-light" type="button" id="clear-search">
 										  &times;
 										</button>
-									  </div>
 								</div>
 							</div>
 						</div>
@@ -53,7 +51,7 @@
 								<button class="btn btn-light btn-sm" title="Refresh list" onclick="refresh_folders();return false;">
 									<i class="fa fa-refresh"></i>
 								</button>
-								{{ help_tip('note.folders', cls='ml-1') }}
+								{{ help_tip('note.folders', cls='ms-1') }}
 							</div>
 						</div>
 
@@ -72,29 +70,29 @@
 				{{ form.csrf_token }}
 				<div class="page-content" id="emptyNoteDisplay">
 					<div class="mt-4">
-						<h4 class="text-dark text-sm text-center ml-mr-auto">It looks pretty empty <i class="fa-solid fa-mug-hot ml-2"></i></h4>
+						<h4 class="text-dark text-sm text-center ml-mr-auto">It looks pretty empty <i class="fa-solid fa-mug-hot ms-2"></i></h4>
 						<h4 class="text-dark text-sm text-center ml-mr-auto"><a href="#" onclick="add_folder();return false;">Select a note on the left pane or click here to add a directory</a></h4>
 						<h4 class="text-dark text-sm text-center ml-mr-auto">Right-click on a directory to add a note</h4>
 
 					</div>
 				</div>
 				<div class="page-content note-content" id="currentNoteContent" style="display: none;">
-					<div class="mt-2 ml-2 mr-2 d-lg-flex d-block">
+					<div class="mt-2 ms-2 me-2 d-lg-flex d-block">
 						<div class="col">
 							<h4 class="page-title mb-0" id="currentNoteTitle"></h4>
 							<small>
 								<i class="text-muted" id="currentNoteIDLabel"></i>
-								<i class="fa fa-cloud-upload-alt ml-2" title="Auto saving enabled"></i>
-								<a class="bg-transparent" onclick="load_note_revisions()"><i class="fa-solid fa-clock-rotate-left ml-2 mt-2" style="cursor: pointer;" title="Modifications history"></i></a>
-								{{ help_tip('note.revisions', cls='ml-1') }}
+								<i class="fa fa-cloud-upload-alt ms-2" title="Auto saving enabled"></i>
+								<a class="bg-transparent" onclick="load_note_revisions()"><i class="fa-solid fa-clock-rotate-left ms-2 mt-2" style="cursor: pointer;" title="Modifications history"></i></a>
+								{{ help_tip('note.revisions', cls='ms-1') }}
 							</small>
 							{# iris-ng #129: note tags — manual (autocomplete from /manage/tags/suggest)
 							   + the AI tag suggester with object_type=note. The pill renders once with
 							   a placeholder id; case.notes.js rewrites data-iris-tagsuggest-id per note. #}
 							<div id="iris-nt-tagrow" class="mt-1 d-flex align-items-center flex-wrap">
-								<label for="note_tags" class="mb-0 text-muted" style="font-size: 11px;">Tags</label>{{ help_tip('note.tags', cls='ml-1 mr-2') }}
+								<label for="note_tags" class="mb-0 text-muted" style="font-size: 11px;">Tags</label>{{ help_tip('note.tags', cls='ms-1 me-2') }}
 								<input type="text" id="note_tags" name="note_tags" class="form-control form-control-sm" style="max-width: 520px;" placeholder="Add tags" autocomplete="off">
-								<span class="ml-2">
+								<span class="ms-2">
 								{% set tagsuggest_object_type = "note" %}
 								{% set tagsuggest_object_id = "pending" %}
 								{% set tagsuggest_target_input_id = "note_tags" %}
@@ -107,34 +105,34 @@
 							{% include 'case_tag_suggester.html' %}
 						</div>
 						<div class="col">
-							<div class="row float-right">
-								<span class="float-right mr-2 mt-1" id="content_typing"></span>
-								<span class="float-right mr-2 mt-2 pt-1" id="content_last_saved_by"></span>
-								<div class="avatar-group-note mt-1 mr-2 float-right" id="ppl_list_viewing">
+							<div class="row float-end">
+								<span class="float-end me-2 mt-1" id="content_typing"></span>
+								<span class="float-end me-2 mt-2 pt-1" id="content_last_saved_by"></span>
+								<div class="avatar-group-note mt-1 me-2 float-end" id="ppl_list_viewing">
 								</div>
 								  <button type="button" class="btn bg-transparent btn-xs" onclick="proxy_comment_element();" title="Comments">
 									<span class="btn-label">
-										<i class="fa-solid fa-comments mr-2"></i><span class="notification" id="object_comments_number"></span>
+										<i class="fa-solid fa-comments me-2"></i><span class="notification" id="object_comments_number"></span>
 									</span>
 								</button>
 								<button type="button" class="btn bg-transparent btn-xs" onclick="proxy_copy_object_link();return false;" title="Copy shared link">
 									<span class="btn-label">
-										<i class="fa fa-share mr-2"></i>
+										<i class="fa fa-share me-2"></i>
 									</span>
 								</button>
 								<button type="button" class="btn bg-transparent btn-xs" onclick="proxy_copy_object_link_md();return false;" title="Copy MD link">
 									<span class="btn-label">
-										<i class="fa-brands fa-markdown mr-2"></i>
+										<i class="fa-brands fa-markdown me-2"></i>
 									</span>
 								</button>
 								<button type="button" class="btn bg-transparent btn-xs" onclick="download_note();return false;" title="Download as MD">
 									<span class="btn-label">
-										<i class="fa-solid fa-download mr-2"></i>
+										<i class="fa-solid fa-download me-2"></i>
 									</span>
 								</button>
 								<button type="button" class="btn bg-transparent btn-xs" onclick="delete_note();return false;" title="Delete note">
 									<span class="btn-label">
-										<i class="fa-solid fa-trash mr-2 text-danger"></i>
+										<i class="fa-solid fa-trash me-2 text-danger"></i>
 									</span>
 								</button>
 								<div class="dropdown">
@@ -148,42 +146,42 @@
 						</div>
 					</div>
 					<div class="note-body">
-						<div class="row mb-1 mt-3 ml-2">
+						<div class="row mb-1 mt-3 ms-2">
 							<div class="col-10" id="notes_edition_btn">
-									<div class="btn btn-sm btn-light mr-1 " title="CTRL-S" id="last_saved" onclick="save_note();"><i class="fa-solid fa-file-circle-check"></i></div>
-									<div class="btn btn-sm btn-light mr-1 " title="CTRL-B" onclick="note_editor.insertSnippet('**${1:$SELECTION}**');note_editor.focus();"><i class="fa-solid fa-bold"></i></div>
-									<div class="btn btn-sm btn-light mr-1" title="CTRL-I" onclick="note_editor.insertSnippet('*${1:$SELECTION}*');note_editor.focus();"><i class="fa-solid fa-italic"></i></div>
-									<div class="btn btn-sm btn-light mr-1" title="CTRL-SHIFT-1" onclick="note_editor.insertSnippet('# ${1:$SELECTION}');note_editor.focus();">H1</div>
-									<div class="btn btn-sm btn-light mr-1" title="CTRL-SHIFT-2" onclick="note_editor.insertSnippet('## ${1:$SELECTION}');note_editor.focus();">H2</div>
-									<div class="btn btn-sm btn-light mr-1" title="CTRL-SHIFT-3" onclick="note_editor.insertSnippet('### ${1:$SELECTION}');note_editor.focus();">H3</div>
-									<div class="btn btn-sm btn-light mr-1" title="CTRL-SHIFT-4" onclick="note_editor.insertSnippet('#### ${1:$SELECTION}');note_editor.focus();">H4</div>
-									<div class="btn btn-sm btn-light mr-1" title="CTRL+\`" onclick="note_editor.insertSnippet('```${1:$SELECTION}```');note_editor.focus();"><i class="fa-solid fa-code"></i></div>
-									<div class="btn btn-sm btn-light mr-1" title="CTRL-K" onclick="note_editor.insertSnippet('[${1:$SELECTION}](url)');note_editor.focus();"><i class="fa-solid fa-link"></i></div>
-									<div class="btn btn-sm btn-light mr-1" title="Insert table" onclick="note_editor.insertSnippet('|\t|\t|\t|\n|--|--|--|\n|\t|\t|\t|\n|\t|\t|\t|');note_editor.focus();"><i class="fa-solid fa-table"></i></div>
-									<div class="btn btn-sm btn-light mr-1" title="Insert bullet list" onclick="note_editor.insertSnippet('\n- \n- \n- ');note_editor.focus();"><i class="fa-solid fa-list"></i></div>
-									<div class="btn btn-sm btn-light mr-1" title="Insert numbered list" onclick="note_editor.insertSnippet('\n1. a  \n2. b  \n3. c  ');note_editor.focus();"><i class="fa-solid fa-list-ol"></i></div>
-									<div class="btn btn-sm btn-light mr-1" title="Toggle editor expansion" onclick="toggle_max_editor();" id="btn_max_editor"><i class="fa-solid fa-maximize"></i></div>
-									<div class="btn btn-sm btn-transparent mr-1" title="Help" onclick="get_md_helper_modal();"><i class="fa-solid fa-question-circle"></i></div>
-									{{ help_tip('note.markdown', cls='mr-1') }}
+									<div class="btn btn-sm btn-light me-1 " title="CTRL-S" id="last_saved" onclick="save_note();"><i class="fa-solid fa-file-circle-check"></i></div>
+									<div class="btn btn-sm btn-light me-1 " title="CTRL-B" onclick="note_editor.insertSnippet('**${1:$SELECTION}**');note_editor.focus();"><i class="fa-solid fa-bold"></i></div>
+									<div class="btn btn-sm btn-light me-1" title="CTRL-I" onclick="note_editor.insertSnippet('*${1:$SELECTION}*');note_editor.focus();"><i class="fa-solid fa-italic"></i></div>
+									<div class="btn btn-sm btn-light me-1" title="CTRL-SHIFT-1" onclick="note_editor.insertSnippet('# ${1:$SELECTION}');note_editor.focus();">H1</div>
+									<div class="btn btn-sm btn-light me-1" title="CTRL-SHIFT-2" onclick="note_editor.insertSnippet('## ${1:$SELECTION}');note_editor.focus();">H2</div>
+									<div class="btn btn-sm btn-light me-1" title="CTRL-SHIFT-3" onclick="note_editor.insertSnippet('### ${1:$SELECTION}');note_editor.focus();">H3</div>
+									<div class="btn btn-sm btn-light me-1" title="CTRL-SHIFT-4" onclick="note_editor.insertSnippet('#### ${1:$SELECTION}');note_editor.focus();">H4</div>
+									<div class="btn btn-sm btn-light me-1" title="CTRL+\`" onclick="note_editor.insertSnippet('```${1:$SELECTION}```');note_editor.focus();"><i class="fa-solid fa-code"></i></div>
+									<div class="btn btn-sm btn-light me-1" title="CTRL-K" onclick="note_editor.insertSnippet('[${1:$SELECTION}](url)');note_editor.focus();"><i class="fa-solid fa-link"></i></div>
+									<div class="btn btn-sm btn-light me-1" title="Insert table" onclick="note_editor.insertSnippet('|\t|\t|\t|\n|--|--|--|\n|\t|\t|\t|\n|\t|\t|\t|');note_editor.focus();"><i class="fa-solid fa-table"></i></div>
+									<div class="btn btn-sm btn-light me-1" title="Insert bullet list" onclick="note_editor.insertSnippet('\n- \n- \n- ');note_editor.focus();"><i class="fa-solid fa-list"></i></div>
+									<div class="btn btn-sm btn-light me-1" title="Insert numbered list" onclick="note_editor.insertSnippet('\n1. a  \n2. b  \n3. c  ');note_editor.focus();"><i class="fa-solid fa-list-ol"></i></div>
+									<div class="btn btn-sm btn-light me-1" title="Toggle editor expansion" onclick="toggle_max_editor();" id="btn_max_editor"><i class="fa-solid fa-maximize"></i></div>
+									<div class="btn btn-sm btn-transparent me-1" title="Help" onclick="get_md_helper_modal();"><i class="fa-solid fa-question-circle"></i></div>
+									{{ help_tip('note.markdown', cls='me-1') }}
 									<button type="button" id="iris-ioc-extract-btn"
 										title="Extract IOCs from this note's text using AI"
 										style="background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(139, 92, 246, 0.45); color: #d4c4ff; font-size: 11px; line-height: 1; padding: 4px 10px; border-radius: 999px; cursor: pointer; margin-left: 4px;">
 										&#x2728; Extract IOCs
-									</button>{{ help_tip('note.ioc_extraction', cls='ml-1') }}
+									</button>{{ help_tip('note.ioc_extraction', cls='ms-1') }}
 									<span id="iris-ioc-extract-status" style="font-size: 11px; color: #9ca3af; margin-left: 6px;"></span>
 									{# iris-ng #130: link every case IOC mentioned in this note, no model call #}
 									<button type="button" id="iris-nil-link-btn"
 										title="Turn every mention of an IOC already in this case into a link to it (no AI call)"
 										style="background: rgba(139, 92, 246, 0.10); border: 1px solid rgba(139, 92, 246, 0.35); color: #d4c4ff; font-size: 11px; line-height: 1; padding: 4px 10px; border-radius: 999px; cursor: pointer; margin-left: 4px;">
 										<i class="fa-solid fa-link" style="font-size: 10px;"></i> Link known IOCs
-									</button>{{ help_tip('note.link_iocs', cls='ml-1') }}
+									</button>{{ help_tip('note.link_iocs', cls='ms-1') }}
 									<span id="iris-nil-link-status" style="font-size: 11px; color: #9ca3af; margin-left: 6px;"></span>
 							</div>
 							<div class="col">
-								<button type="button" class="float-right icon-note btn btn-light btn-circle btn-sm mr-2" onclick="edit_innote();"></button>
-								<button type="button" class="float-right btn btn-light btn-sm mr-2" onclick="save_note();return false;" title="Save note">
+								<button type="button" class="float-end icon-note btn btn-light btn-circle btn-sm me-2" onclick="edit_innote();"></button>
+								<button type="button" class="float-end btn btn-light btn-sm me-2" onclick="save_note();return false;" title="Save note">
 									<span class="btn-label">
-										<i class="fa fa-save mr-2"></i>Save note
+										<i class="fa fa-save me-2"></i>Save note
 									</span>
 								</button>
 							</div>
@@ -284,8 +282,8 @@
 					</div>
 					<div class="row mt-2">
 						<div class="col">
-							<button class="btn btn-light float-right" onclick="note_revision_revert();">Revert to this revision</button>
-							<button class="btn btn-outline-danger float-right mr-2" onclick="note_revision_delete();">Delete revision</button>
+							<button class="btn btn-light float-end" onclick="note_revision_revert();">Revert to this revision</button>
+							<button class="btn btn-outline-danger float-end me-2" onclick="note_revision_delete();">Delete revision</button>
 						</div>
 					</div>
 				</div>

@@ -541,7 +541,7 @@ function iris_ca_ev_tab_html(r) {
         '<div class="iris-cshell-menuwrap">' +
         '<button type="button" class="iris-cshell-btn" id="iris-ca-ev-linkbtn">&#128279; Link evidence &#9662;</button>' +
         menu + '</div>' +
-        IrisHelp.icon('asset.evidence_links', {cls: 'ml-0'}) + '</div>' +
+        IrisHelp.icon('asset.evidence_links', {cls: 'ms-0'}) + '</div>' +
         '<div id="iris-ca-ev-rows">' + iris_ca_ev_rows_html(r) + '</div>';
 }
 
@@ -1268,7 +1268,7 @@ function iris_ca_ioc_tab_html(r) {
         '<div class="iris-cshell-menuwrap">' +
         '<button type="button" class="iris-cshell-btn" id="iris-ca-ioc-linkbtn">&#128279; Link IOC &#9662;</button>' +
         menu + '</div>' +
-        IrisHelp.icon('asset.ioc_links', {cls: 'ml-0'}) + '</div>' +
+        IrisHelp.icon('asset.ioc_links', {cls: 'ms-0'}) + '</div>' +
         '<div id="iris-ca-ioc-rows">' + iris_ca_ioc_rows_html(r) + '</div>';
 }
 
@@ -1690,18 +1690,18 @@ function iris_ca_render_detail() {
         body += iris_ca_edit_form_html(r);
     } else {
         /* one (i) for IP and domain together, on whichever is shown first */
-        var netTip = IrisHelp.icon('asset.domain_ip', {cls: 'mr-1'});
+        var netTip = IrisHelp.icon('asset.domain_ip', {cls: 'me-1'});
         body +=
             '<div>' +
             /* the type name sits in its own span so the (i) can show the
                stored description of exactly this type */
             '<span class="iris-ca-field"><span class="lbl">Type</span>' +
             IrisHelp.icon('common.asset_type',
-                          {target: '#iris-ca-d-type', cls: 'mr-1'}) +
+                          {target: '#iris-ca-d-type', cls: 'me-1'}) +
             '<span id="iris-ca-d-type">' +
             iris_ca_esc(iris_ca_type_name(r)) + '</span></span>' +
             '<span class="iris-ca-field"><span class="lbl">Analysis</span>' +
-            IrisHelp.icon('common.analysis_status', {cls: 'mr-1'}) +
+            IrisHelp.icon('common.analysis_status', {cls: 'me-1'}) +
             iris_ca_esc(analysis) + '</span>' +
             (r.asset_ip
                 ? '<span class="iris-ca-field"><span class="lbl">IP</span>' +
@@ -1716,7 +1716,7 @@ function iris_ca_render_detail() {
             '<div id="iris-ca-flags-host"></div>' +
             (iris_ca_tags(r).length
                 ? '<div style="margin-top:6px;"><span class="lbl" style="color:#7a7a85; font-size:0.62rem; letter-spacing:0.08em; text-transform:uppercase; margin-right:5px;">Tags</span>' +
-                  IrisHelp.icon('common.tags', {cls: 'ml-0 mr-1'}) +
+                  IrisHelp.icon('common.tags', {cls: 'ms-0 me-1'}) +
                   iris_ca_tags(r).map(function (t) {
                       return '<span class="iris-ca-tag">' + iris_ca_esc(t) +
                           '</span>';

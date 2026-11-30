@@ -1,6 +1,6 @@
 <div class="modal-header">
-    <h4 class="modal-title mt-2 mr-4">Datastore File {{ file.file_original_name }}</h4>
-    <div class="row text-right">
+    <h4 class="modal-title mt-2 me-4">Datastore File {{ file.file_original_name }}</h4>
+    <div class="row text-end">
          <button type="button" class="pull-right btn bg-transparent" data-bs-dismiss="modal" aria-label="Close"><span
             aria-hidden="true"><i class="fa fa-times"></i></span></button>
     </div>
@@ -26,7 +26,7 @@
                 <dd class="col-sm-8">dsf-{{ file.file_id }}</dd>
 
                 <dt class="col-sm-3">Tags: </dt>
-                <dd class="col-sm-8">{% for tag in file.file_tags.split(',') %} <div class="badge badge-light">{{ tag }}</div> {% endfor %}</dd>
+                <dd class="col-sm-8">{% for tag in file.file_tags.split(',') %} <div class="badge text-bg-light">{{ tag }}</div> {% endfor %}</dd>
 
                 <dt class="col-sm-3">SHA256: </dt>
                 <dd class="col-sm-8">{{ file.file_sha256 }}</dd>
@@ -46,7 +46,7 @@
                 <dt class="col-sm-3">Password: </dt>
                 <dd class="col-sm-8">
                     <div class="row">
-                        <input class="form_control ml-3" style="border:none;" type="password" value="{{ file.file_password }}" id="ds_file_password" disabled>
+                        <input class="form_control ms-3" style="border:none;" type="password" value="{{ file.file_password }}" id="ds_file_password" disabled>
                         <div class="file_show_password" id="toggle_file_password"><i class="fa-solid fa-eye"></i></div>
                     </div>
                 </dd>

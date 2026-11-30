@@ -6,7 +6,7 @@
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h4 class="modal-title"><i class="fa-solid fa-lock mr-1"></i> Import case{{ help_tip('dashboard.import_case') }}</h4>
+                    <h4 class="modal-title"><i class="fa-solid fa-lock me-1"></i> Import case{{ help_tip('dashboard.import_case') }}</h4>
                     <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -21,12 +21,12 @@
                     </p>
                     <div class="form-group">
                         <label for="iris-import-case-file">Export file (.iris-case)</label>
-                        <input type="file" class="form-control-file" id="iris-import-case-file"
+                        <input type="file" class="d-block w-100" id="iris-import-case-file"
                                accept=".iris-case,.json,application/json,application/octet-stream">
                     </div>
                     <div class="form-group" id="iris-import-pw-group">
-                        <label for="iris-import-case-pw" class="small font-weight-bold">
-                            <i class="fa-solid fa-key mr-1"></i> Export password
+                        <label for="iris-import-case-pw" class="small fw-bold">
+                            <i class="fa-solid fa-key me-1"></i> Export password
                         </label>
                         <input type="password" class="form-control form-control-sm"
                                id="iris-import-case-pw" placeholder="Password used during export"
@@ -38,7 +38,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal" id="iris-import-case-cancel">Cancel</button>
                     <button type="button" class="btn btn-primary" id="iris-import-case-submit" onclick="submit_import_case();">
-                        <i class="fa fa-upload mr-1"></i> Import
+                        <i class="fa fa-upload me-1"></i> Import
                     </button>
                 </div>
             </div>

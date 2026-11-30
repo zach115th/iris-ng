@@ -14,7 +14,7 @@
 
 <div class="dropdown-menu" id="context-menu-relationships" style="display: none;">
     <a id="view-alert" class="dropdown-item" style="cursor: pointer;" onclick="viewAlertGraph();">
-        <i class="fas fa-eye mr-2"></i><span id="view-alert-text">View Alert</span></a>
+        <i class="fas fa-eye me-2"></i><span id="view-alert-text">View Alert</span></a>
 </div>
 
 <div class="modal" role="dialog" tabindex="-1" id="modal_comment" data-bs-backdrop="false">
@@ -33,16 +33,16 @@
   <div class="modal-dialog modal-xl" role="document">
     <div class="modal-content">
       <div class="modal-header">
-          <h5 class="modal-title" id="closeAlertModalLabel"></h5>{{ help_tip('alert.close_with_note', cls='ml-2') }}
+          <h5 class="modal-title" id="closeAlertModalLabel"></h5>{{ help_tip('alert.close_with_note', cls='ms-2') }}
         <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
       <div class="modal-body">
         <form>
-          <div class="form-group ml-auto mr-auto">
+          <div class="form-group ms-auto me-auto">
               <label class="form-label">Resolution status</label>{{ help_tip('common.alert_resolution') }}<br>
-              <div class="selectgroup ml-auto mr-auto">
+              <div class="selectgroup ms-auto me-auto">
                 <label class="selectgroup-item">
                   <input type="radio" name="resolutionStatus" value="not_applicable" class="selectgroup-input" checked="">
                   <span class="selectgroup-button">Not applicable</span>
@@ -91,8 +91,8 @@
             </select>
           </div>
           <div class="mt-4">
-            <button type="button" class="btn btn-primary float-right mr-2" id="confirmAlertEdition">Close Alert</button>
-            <button type="button" class="btn btn-dark float-right mr-2" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary float-end me-2" id="confirmAlertEdition">Close Alert</button>
+            <button type="button" class="btn btn-dark float-end me-2" data-bs-dismiss="modal">Cancel</button>
           </div>
       </div>
     </div>

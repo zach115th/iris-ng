@@ -52,8 +52,8 @@
         <hr/>
         <div class="form-group mt-3">
              <label>Configuration (click on a setting to edit)</label>{{ help_tip('module.configuration') }}
-            <button type="button" class="btn btn-sm btn-outline-dark float-right" onclick="export_mod_config('{{ data.id }}');">Export configuration</button>
-            <button type="button" class="btn btn-sm btn-outline-dark float-right mr-2" data-bs-toggle="modal" data-bs-target="#modal_input_config">Import configuration</button>
+            <button type="button" class="btn btn-sm btn-outline-dark float-end" onclick="export_mod_config('{{ data.id }}');">Export configuration</button>
+            <button type="button" class="btn btn-sm btn-outline-dark float-end me-2" data-bs-toggle="modal" data-bs-target="#modal_input_config">Import configuration</button>
         </div>
         <div class="form-group mt-3">
 
@@ -88,7 +88,7 @@
 </div>
 <div class="modal-footer">
     <button type="button" class="btn btn-outline-danger" onclick="remove_module('{{ data.id }}');">Remove module</button>
-    {{ help_tip('module.remove', cls='mr-auto') }}
+    {{ help_tip('module.remove', cls='me-auto') }}
     {% if is_configured and not data.is_active %}
     <button type="button" class="btn btn-outline-success" onclick="enable_module('{{ data.id }}');">Enable module</button>
     {{ help_tip('module.enable') }}
@@ -113,7 +113,7 @@
                     <p>Select a configuration file to upload. Existing configuration for this module will be overwritten.</p>
                     <label class="placeholder">Configuration file : </label>
                     <input id="input_configuration_file" type="file" accept="text/json">
-                    <button type="button" class="btn  btn-outline-success float-right mr-2" onclick="import_mod_config('{{ data.id }}');">Import</button>
+                    <button type="button" class="btn  btn-outline-success float-end me-2" onclick="import_mod_config('{{ data.id }}');">Import</button>
                 </div>
             </div>
         </div><!-- /.modal-content -->

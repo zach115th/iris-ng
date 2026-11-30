@@ -139,7 +139,7 @@
                     el('label', {cls: 'dash-field', 'for': 'de-range'}, [el('span', {cls: 'dash-label', text: 'Opens on'}), range])
                 ]),
                 el('div', {cls: 'de-check-row'}, [el('label', {cls: 'de-check', 'for': 'de-shared'}, [shared, ' Share with other users']),
-                                                  (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.sharing', {cls: 'ml-1'}) : null)]),
+                                                  (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.sharing', {cls: 'ms-1'}) : null)]),
                 bar,
                 E.key ? el('div', {cls: 'de-meta-foot'}, [el('button', {type: 'button', cls: 'dash-btn dash-btn--danger-ghost', id: 'de-delete',
                                                                         on: {click: confirmDelete}}, ['Delete dashboard'])]) : null
@@ -164,7 +164,7 @@
                 markDirty();
             }}}, [icon('plus'), 'Add filter']);
             box.appendChild(el('div', {cls: 'de-bar-head'}, [el('span', {cls: 'dash-label', text: 'Filter bar'}),
-                                                             (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.filter_bar', {cls: 'ml-1'}) : null),
+                                                             (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.filter_bar', {cls: 'ms-1'}) : null),
                                                              el('span', {cls: 'dash-spacer'}), free.length ? add : null, addBtn]));
             if (!defn.filter_bar.length) {
                 box.appendChild(el('p', {cls: 'dash-dim', text: 'No filter-bar entries: the dashboard offers its date range only.'}));
@@ -488,13 +488,13 @@
                         fb = sfb = null;
                         normaliseLocal(W);
                         draw();
-                    }), 'dw-source', (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.source', {cls: 'ml-1'}) : null)));
+                    }), 'dw-source', (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.source', {cls: 'ms-1'}) : null)));
                 out.appendChild(field('Measure', selectOf('dw-measure', E.vocab.measures, mt, function (v) {
                     if (!v) { return; }
                     if (W.measure.type === 'rows' && v !== 'rows') { W.chart = 'number'; }
                     W.measure.type = v;
                     redraw();
-                }), 'dw-measure', (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.measure', {cls: 'ml-1'}) : null)));
+                }), 'dw-measure', (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.measure', {cls: 'ms-1'}) : null)));
                 if (E.vocab.number_measures.indexOf(mt) !== -1 || mt === 'distinct') {
                     var choices = s.fields.filter(function (f) {
                         return mt === 'distinct' ? ['choice', 'text', 'bool'].indexOf(f.kind) !== -1 : f.kind === 'number';
@@ -543,7 +543,7 @@
                     var groupable = s.fields.filter(function (f) { return f.group; }).map(function (f) { return {key: f.key, label: f.label}; });
                     out.appendChild(field('Group by', selectOf('dw-group', [{key: null, label: '(choose a field)'}].concat(groupable), W.group_by,
                                                                function (v) { W.group_by = v; redraw(); }), 'dw-group',
-                                          (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.group_by', {cls: 'ml-1'}) : null)));
+                                          (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.group_by', {cls: 'ms-1'}) : null)));
                     var g = W.group_by ? fld(W.source, W.group_by) : null;
                     if (g && g.kind === 'date') {
                         out.appendChild(field('Time bucket', selectOf('dw-bucket', E.vocab.time_buckets.map(function (b) {
@@ -654,7 +654,7 @@
                         ]));
                     });
                     out.appendChild(el('div', {cls: 'dash-field'}, [
-                        el('div', {cls: 'de-bar-head'}, [el('span', {cls: 'dash-label', text: 'Thresholds'}), (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.thresholds', {cls: 'ml-1'}) : null),
+                        el('div', {cls: 'de-bar-head'}, [el('span', {cls: 'dash-label', text: 'Thresholds'}), (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.thresholds', {cls: 'ms-1'}) : null),
                             el('span', {cls: 'dash-spacer'}),
                             el('button', {type: 'button', cls: 'dash-btn dash-btn--sm', id: 'dw-t-add', disabled: ts.length >= E.vocab.limits.thresholds,
                                           on: {click: function () {
@@ -832,7 +832,7 @@
                 if (E.previewOpen) { renderPreview(); }
             }}});
             box.appendChild(el('div', {cls: 'de-preview-head'}, [
-                el('h2', {cls: 'de-card-title', text: 'Live preview'}), (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.scope', {cls: 'ml-1'}) : null),
+                el('h2', {cls: 'de-card-title', text: 'Live preview'}), (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.scope', {cls: 'ms-1'}) : null),
                 el('span', {cls: 'dash-spacer'}),
                 el('span', {cls: 'dash-dim', id: 'de-preview-status', 'aria-live': 'polite'}),
                 el('button', {type: 'button', cls: 'de-icon', id: 'de-preview-now', 'aria-label': 'Render the preview now',
@@ -933,7 +933,7 @@
             box.textContent = '';
             var holder = el('div', {id: 'de-ace', cls: 'de-ace'});
             box.appendChild(el('section', {cls: 'dash-card'}, [
-                el('div', {cls: 'de-bar-head'}, [el('h2', {cls: 'de-card-title', text: 'Definition (JSON)'}), (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.json', {cls: 'ml-1'}) : null),
+                el('div', {cls: 'de-bar-head'}, [el('h2', {cls: 'de-card-title', text: 'Definition (JSON)'}), (window.IrisHelp ? window.IrisHelp.el('custom_dashboards.json', {cls: 'ms-1'}) : null),
                     el('span', {cls: 'dash-spacer'}),
                     el('span', {cls: 'de-pill', id: 'de-json-pill', 'aria-live': 'polite'}),
                     el('button', {type: 'button', cls: 'dash-btn dash-btn--sm', id: 'de-json-format', on: {click: function () {

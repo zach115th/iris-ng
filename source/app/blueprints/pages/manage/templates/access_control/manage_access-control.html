@@ -22,13 +22,13 @@
                 <div class="card-header">
                     <div class="row">
                         <div class="col col-heading" href="#collapse_user_mgmt" title="Click to unfold"  data-bs-toggle="collapse" role="button" aria-expanded="true" aria-controls="collapse_user_mgmt">
-                            <span class="accicon float-left mr-3"><i class="fas fa-angle-right rotate-icon"></i></span>
+                            <span class="accicon float-start me-3"><i class="fas fa-angle-right rotate-icon"></i></span>
                             <div class="card-title">Users</div>
                         </div>
                         <div class="col">
-                            <button type="button" class="btn btn-sm btn-dark float-right ml-2" onclick="refresh_users(true);">Refresh</button>
-                            <a class="btn btn-sm btn-dark float-right ml-2" href="access-control/audit/users?cid={{ session['current_case'].case_id }}">Audit users</a>
-                            <button class="btn btn-sm btn-dark float-right ml-2" onclick="add_user();">Add user</button>
+                            <button type="button" class="btn btn-sm btn-dark float-end ms-2" onclick="refresh_users(true);">Refresh</button>
+                            <a class="btn btn-sm btn-dark float-end ms-2" href="access-control/audit/users?cid={{ session['current_case'].case_id }}">Audit users</a>
+                            <button class="btn btn-sm btn-dark float-end ms-2" onclick="add_user();">Add user</button>
                         </div>
                     </div>
                 </div>
@@ -68,12 +68,12 @@
                 <div class="card-header">
                     <div class="row">
                         <div class="col col-heading" href="#collapse_groups_mgmt" title="Click to unfold"  data-bs-toggle="collapse" role="button" aria-expanded="true" aria-controls="collapse_groups_mgmt">
-                            <span class="accicon float-left mr-3"><i class="fas fa-angle-right rotate-icon"></i></span>
+                            <span class="accicon float-start me-3"><i class="fas fa-angle-right rotate-icon"></i></span>
                             <div class="card-title">Groups {{ help_tip('group.group') }}</div>
                         </div>
                         <div class="col">
-                            <button type="button" class="btn btn-sm btn-dark float-right ml-2" onclick="refresh_groups(true);">Refresh</button>
-                            <button class="btn btn-sm btn-dark float-right" onclick="add_group();">Add group</button>
+                            <button type="button" class="btn btn-sm btn-dark float-end ms-2" onclick="refresh_groups(true);">Refresh</button>
+                            <button class="btn btn-sm btn-dark float-end" onclick="add_group();">Add group</button>
                         </div>
                     </div>
                 </div>

@@ -33,7 +33,7 @@
                     {% endfor %}
                       <form method="POST" action="">
                         <div class="col-md-12 col-lg-12 col-sm-12">
-                          <div class="form-row ml-2">
+                          <div class="row gx-2 ms-2">
                             <div class="form-group col-12">
                                 {{ form.hidden_tag() }}
                                 {{ form.mfa_secret(size=32, class="hidden", style="display:None;") }}
@@ -44,7 +44,7 @@
                                 {{ form.token(size=32, class="form-control") }}
                             </div>
                           </div>
-                          <div class="form-row ml-2">
+                          <div class="row gx-2 ms-2">
                              <div class="form-group col-6">
                                <button type="submit" class="btn btn-primary">Submit</button>
                              </div>

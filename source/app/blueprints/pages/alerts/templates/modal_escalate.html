@@ -17,7 +17,7 @@
 
             <div class="form-group">
               <label class="form-label">Merge options</label>{{ help_tip('alert.escalate_merge') }}<br/>
-              <div class="selectgroup ml-auto mr-auto">
+              <div class="selectgroup ms-auto me-auto">
 
                 <label class="selectgroup-item">
                   <input type="radio" name="mergeOption" value="new_case" class="selectgroup-input" checked>
@@ -57,12 +57,12 @@
           </div>
           <div class="form-group mt-4" id="ioc-container" style="display:none;">
             <label>IOCs to import</label>{{ help_tip('alert.import_iocs_assets') }}
-            <button type="button" class="btn btn-sm btn-light ml-2 float-right" id="toggle-iocs">Deselect All</button>
+            <button type="button" class="btn btn-sm btn-light ms-2 float-end" id="toggle-iocs">Deselect All</button>
             <div class="form-control" id="ioCsList" style="height: auto; overflow-y: scroll; max-height: 150px;"></div>
           </div>
           <div class="form-group mt-4" id="asset-container" style="display:none;">
             <label>Assets to import</label>
-            <button type="button" class="btn btn-sm btn-light ml-2 float-right" id="toggle-assets">Deselect All</button>
+            <button type="button" class="btn btn-sm btn-light ms-2 float-end" id="toggle-assets">Deselect All</button>
             <div class="form-control" id="assetsList" style="height: auto; overflow-y: scroll; max-height: 150px;"></div>
           </div>
           <div class="form-group mt-4">

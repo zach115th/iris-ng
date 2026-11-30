@@ -5,7 +5,7 @@
 				<div class="sidebar-content">
 					{% if current_user.is_authenticated %}
 					<div class="user">
-						<div class="avatar-sm float-left mr-2">
+						<div class="avatar-sm float-start me-2">
 							<img src="/static/assets/img/profile.jpg" alt="..." class="avatar-img rounded-circle">
 						</div>
 						<div class="info">
@@ -236,15 +236,15 @@
 					</ul>
 				</div>
 				<div class="mt--2">
-					<div class="row ml-2 mr-2">
-						<span class="text-dark text-center ml-auto mr-auto">{{ organisation_name }}</span>
+					<div class="row ms-2 me-2">
+						<span class="text-dark text-center ms-auto me-auto">{{ organisation_name }}</span>
 					</div>
-					<div class="row ml-2 mr-2">
-						<span class="text-dark text-center ml-auto mr-auto"><a href="https://github.com/zach115th/iris-ng" target="_blank" rel="noopener">{{ iris_version }}</a> {% if has_updates %}
+					<div class="row ms-2 me-2">
+						<span class="text-dark text-center ms-auto me-auto"><a href="https://github.com/zach115th/iris-ng" target="_blank" rel="noopener">{{ iris_version }}</a> {% if has_updates %}
 								{# Update available (issue #111): the icon is for everyone, the link
 								   only for those who can act on it. iris_update_url is validated
 								   server-side to be a GitHub URL. #}
-								{% if user_has_perm(std_permissions.server_administrator) and iris_update_url %}<a id="iris-sidebar-update" href="{{ iris_update_url }}" target="_blank" rel="noopener"><i class="ml-1 text-warning fas fa-arrow-circle-up" title="Update available: {{ iris_update_version }}"></i></a>{% else %}<i id="iris-sidebar-update" class="ml-1 text-warning fas fa-arrow-circle-up" title="Update available: {{ iris_update_version }}"></i>{% endif %}{% endif %}
+								{% if user_has_perm(std_permissions.server_administrator) and iris_update_url %}<a id="iris-sidebar-update" href="{{ iris_update_url }}" target="_blank" rel="noopener"><i class="ms-1 text-warning fas fa-arrow-circle-up" title="Update available: {{ iris_update_version }}"></i></a>{% else %}<i id="iris-sidebar-update" class="ms-1 text-warning fas fa-arrow-circle-up" title="Update available: {{ iris_update_version }}"></i>{% endif %}{% endif %}
 						</span>
 					</div>
 				</div>

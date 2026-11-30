@@ -250,7 +250,7 @@
                 box.appendChild(section('Context', el('div', {cls: 'ad-context'}, Object.keys(ctxObj).reduce(function (acc, k) {
                     acc.push(el('div', {cls: 'ad-context-key', text: k}), el('div', {cls: 'ad-context-val', text: plain(ctxObj[k])}));
                     return acc;
-                }, [])), helpIf(window.IrisHelp && window.IrisHelp.el('alert.context', {cls: 'ml-1'}))));
+                }, [])), helpIf(window.IrisHelp && window.IrisHelp.el('alert.context', {cls: 'ms-1'}))));
             }
             if (!any) { box.appendChild(empty('No overview data for this alert.')); }
             return box;
@@ -320,7 +320,7 @@
             var data = alert.alert_source_content;
             if (data === null || data === undefined || (typeof data === 'object' && !Object.keys(data).length)) { return empty('No raw event payload was stored with this alert.'); }
             return section('Raw event', el('pre', {cls: 'ad-raw', tabindex: '0', text: typeof data === 'string' ? data : JSON.stringify(data, null, 2)}),
-                           helpIf(window.IrisHelp && window.IrisHelp.el('alert.raw_alert', {cls: 'ml-1'})));
+                           helpIf(window.IrisHelp && window.IrisHelp.el('alert.raw_alert', {cls: 'ms-1'})));
         }
 
         function timeline() {
@@ -374,7 +374,7 @@
             };
             var box = el('div', {cls: 'ad-graph'}, [
                 el('p', {cls: 'ad-note'}, ['Relationships are worked out from the alert\'s IOCs and assets. They are an indication only.',
-                                           helpIf(window.IrisHelp && window.IrisHelp.el('alert.relationships', {cls: 'ml-1'}))]),
+                                           helpIf(window.IrisHelp && window.IrisHelp.el('alert.relationships', {cls: 'ms-1'}))]),
                 el('div', {cls: 'ad-bar'}, [pill('open_alerts', 'Show open alerts', true), pill('closed_alerts', 'Show closed alerts', false),
                                             pill('open_cases', 'Show open cases', false), pill('closed_cases', 'Show closed cases', false)]),
                 el('div', {cls: 'ad-bar'}, [

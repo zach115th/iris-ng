@@ -153,22 +153,12 @@ select.selectpicker {
   float: none;
   z-index: auto;
 }
-.form-inline .bootstrap-select,
-.form-inline .bootstrap-select.form-control:not([class*="col-"]) {
-  width: auto;
-}
 .bootstrap-select:not(.input-group-btn),
 .bootstrap-select[class*="col-"] {
   float: none;
   display: inline-block;
   margin-left: 0;
 }
-.bootstrap-select.dropdown-menu-right,
-.bootstrap-select[class*="col-"].dropdown-menu-right,
-.row .bootstrap-select[class*="col-"].dropdown-menu-right {
-  float: right;
-}
-.form-inline .bootstrap-select,
 .form-horizontal .bootstrap-select,
 .form-group .bootstrap-select {
   margin-bottom: 0;
@@ -195,9 +185,6 @@ select.selectpicker {
 }
 .bootstrap-select.form-control-lg .dropdown-toggle {
   padding: 0.5rem 1rem;
-}
-.form-inline .bootstrap-select .form-control {
-  width: 100%;
 }
 .bootstrap-select.disabled,
 .bootstrap-select > .disabled {
@@ -488,8 +475,9 @@ select.selectpicker {
     cursor: pointer;
 }
 
-/* ... and a disabled button's look: Bootstrap's .custom-select:disabled, the browser's default cursor */
-.multiselect-native-select > .btn-group > .multiselect.dropdown-toggle.custom-select.disabled {
+/* ... and a disabled button's look: Bootstrap 4's .custom-select:disabled (the button is Bootstrap 5's .form-select
+   since slice 5.2b), the browser's default cursor */
+.multiselect-native-select > .btn-group > .multiselect.dropdown-toggle.form-select.disabled {
     color: #6c757d;
     background-color: #e9ecef;
     cursor: default;

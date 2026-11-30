@@ -85,10 +85,10 @@ export default defineConfig(({ mode }) => {
                         dest: 'assets/js/core',
                     },
                     {
-                        // Bootstrap 4.6.2's stylesheet, from the npm alias bootstrap4 while Bootstrap 5's script runs
-                        // on it (slice 5.2a; 5.2b moves the stylesheet to 5.3); npm's since slice 3.6b (a hand-copied
-                        // 4.1.3 before it); css/bootstrap_compat.css, linked right after it, keeps 4.1.3's look
-                        src: 'node_modules/bootstrap4/dist/css/bootstrap.min.css',
+                        // Bootstrap 5.3's stylesheet since slice 5.2b (4.6.2's, from npm, since slice 3.6b; a
+                        // hand-copied 4.1.3 before it); css/bootstrap_compat.css, linked right after it, keeps
+                        // 4.1.3's look
+                        src: 'node_modules/bootstrap/dist/css/bootstrap.min.css',
                         dest: 'assets/css',
                     },
                     {
@@ -139,7 +139,7 @@ export default defineConfig(({ mode }) => {
                         dest: 'assets/js/plugin/datatables/',
                     },
                     {
-                        src: 'node_modules/datatables.net-bs4/js/dataTables.bootstrap4.min.js',
+                        src: 'node_modules/datatables.net-bs5/js/dataTables.bootstrap5.min.js',
                         dest: 'assets/js/plugin/datatables/',
                     },
                     {
@@ -160,7 +160,7 @@ export default defineConfig(({ mode }) => {
                         dest: 'assets/js/plugin/datatables/',
                     },
                     {
-                        src: 'node_modules/datatables.net-buttons-bs4/css/buttons.bootstrap4.min.css',
+                        src: 'node_modules/datatables.net-buttons-bs5/css/buttons.bootstrap5.min.css',
                         dest: 'assets/css/',
                     },
                     {

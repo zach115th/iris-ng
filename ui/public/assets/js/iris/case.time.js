@@ -90,10 +90,10 @@ function iris_timelog_refresh() {
             $tr.append($('<td>').text(iris_fmt_minutes(e.minutes)));
             $tr.append($('<td>').text(e.note || ''));
 
-            var $actions = $('<td>').addClass('text-right');
+            var $actions = $('<td>').addClass('text-end');
             // Only show edit/delete for your own entries, and only while open.
             if (mine && g_timelog_is_open) {
-                $('<a>').attr('href', '#').addClass('text-muted mr-2').attr('title', 'Edit')
+                $('<a>').attr('href', '#').addClass('text-muted me-2').attr('title', 'Edit')
                     .html('<i class="fa-solid fa-pen"></i>')
                     .on('click', function (ev) { ev.preventDefault(); iris_timelog_edit(e); })
                     .appendTo($actions);
@@ -163,7 +163,7 @@ function iris_timelog_edit(entry) {
     $('#iris-timelog-note').val(entry.note || '');
 
     var $btn = $('#iris-timelog-add');
-    $btn.html('<i class="fa-solid fa-check mr-1"></i>Save')
+    $btn.html('<i class="fa-solid fa-check me-1"></i>Save')
         .off('click').on('click', function (e) {
             e.preventDefault();
             iris_timelog_save_edit(entry.id);
@@ -172,7 +172,7 @@ function iris_timelog_edit(entry) {
 }
 
 function iris_timelog_reset_add_button() {
-    $('#iris-timelog-add').html('<i class="fa-solid fa-plus mr-1"></i>Log')
+    $('#iris-timelog-add').html('<i class="fa-solid fa-plus me-1"></i>Log')
         .off('click').on('click', function (e) {
             e.preventDefault();
             iris_timelog_submit();

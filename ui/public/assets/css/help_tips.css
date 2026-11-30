@@ -33,6 +33,13 @@ button.iris-help, [type="button"].iris-help { cursor: help; }
 .iris-help:focus { outline: none; }
 .iris-help:focus-visible { outline: 2px solid #7f96ff; outline-offset: 1px; }
 th .iris-help { vertical-align: -3px; }
+/* an icon inside an input group keeps its own left margin and round shape: Bootstrap 5.3's group rules reach every
+   child after the first or before the last at (0,6,0) - a -1px margin and squared corners - where Bootstrap 4 named
+   only the group's own items (fields, selects, texts, buttons). A spacing utility on the icon still wins (!important). */
+.input-group > .iris-help:not(.dropdown-menu):not(.valid-tooltip):not(.valid-feedback):not(.invalid-tooltip):not(.invalid-feedback) {
+    margin-left: 5px;
+    border-radius: 50%;
+}
 
 .iris-help-pop {
     position: fixed;

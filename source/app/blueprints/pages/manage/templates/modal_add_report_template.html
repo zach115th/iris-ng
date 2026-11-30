@@ -18,14 +18,14 @@
                         <div class="col-md-6">
                             <div class="form-group">
                             <label for="report_type">Template type
-                            </label>{{ help_tip('tpl.report_type', cls='mr-4') }}
+                            </label>{{ help_tip('tpl.report_type', cls='me-4') }}
                             {{ form.report_type(class='form-control',  autocomplete="off") }}
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
                             <label for="report_language">Template language
-                            </label>{{ help_tip('tpl.language', cls='mr-4') }}
+                            </label>{{ help_tip('tpl.language', cls='me-4') }}
                             {{ form.report_language(class="selectpicker pl--6 col-md-12") }}
                             </div>
                         </div>
@@ -60,12 +60,12 @@
             {% if report_template.asset_id %}
                 <button type="button" class="btn btn-outline-danger mt-5"
                 onclick="delete_report_template('{{ assettype.asset_id }}');">Delete</button>
-                <button type="button" class="btn btn-outline-success ml-4 mt-5 float-right"
+                <button type="button" class="btn btn-outline-success ms-4 mt-5 float-end"
                 id="submit_new_report_template">Update</button>
 
             {% else %}
 
-                <button type="submit" class="btn btn-outline-success ml-4 mt-5 float-right"
+                <button type="submit" class="btn btn-outline-success ms-4 mt-5 float-end"
                 id="submit_new_report_template">Save</button>
 
             {% endif %}

@@ -251,9 +251,9 @@
         D.el = el;
         el.innerHTML =
             '<div class="d-flex flex-wrap align-items-center mb-2" style="gap:6px;">' +
-            '<h2 class="h6 mb-0 mr-1">Decisions</h2>' + IrisHelp.icon('room.decisions') +
+            '<h2 class="h6 mb-0 me-1">Decisions</h2>' + IrisHelp.icon('room.decisions') +
             '<span class="iris-rb-muted" data-rb="total"></span>' +
-            '<span class="ml-auto"></span>' +
+            '<span class="ms-auto"></span>' +
             '<button type="button" class="btn btn-sm btn-outline-secondary" data-rb="fromchat" style="display:none;">From chat</button>' +
             '<button type="button" class="btn btn-sm btn-primary" data-rb="propose" style="display:none;">+ Propose</button></div>' +
             '<div class="iris-rb-fchips" role="group" aria-label="Filter by status">' + CHIPS.map(function (c) {
@@ -261,8 +261,8 @@
                     '" aria-pressed="' + (c[0] ? 'false' : 'true') + '">' + c[1] + ' <b data-rb-count="' + c[2] + '">&ndash;</b></button>';
             }).join('') + '</div>' +
             '<div class="d-flex flex-wrap align-items-center mb-2" style="gap:6px;">' +
-            '<label class="sr-only" for="iris-rb-dcase">Case</label><select id="iris-rb-dcase" class="form-control form-control-sm" style="max-width:190px;"><option value="">All cases</option></select>' +
-            '<label class="sr-only" for="iris-rb-dq">Search decisions</label><input type="text" id="iris-rb-dq" class="form-control form-control-sm" style="max-width:220px;" placeholder="Search D-n, title, owner…"></div>' +
+            '<label class="visually-hidden" for="iris-rb-dcase">Case</label><select id="iris-rb-dcase" class="form-control form-control-sm" style="max-width:190px;"><option value="">All cases</option></select>' +
+            '<label class="visually-hidden" for="iris-rb-dq">Search decisions</label><input type="text" id="iris-rb-dq" class="form-control form-control-sm" style="max-width:220px;" placeholder="Search D-n, title, owner…"></div>' +
             '<div class="iris-rb-split"><div class="iris-rb-left"><ul class="iris-rb-list" data-rb="list" aria-label="Decision register"><li class="p-3 iris-rb-muted">Loading…</li></ul></div>' +
             '<div class="iris-rb-right" data-rb="detail"></div></div>';
         setChips();
@@ -310,7 +310,7 @@
             '<div class="h6 mb-1">No decisions yet</div>' +
             '<div class="iris-rb-muted mb-3">Record the calls the room makes: isolate a site, reset credentials, accept a risk. ' +
             'Each one gets a D-number, an owner, a target date and time, and optional approvers who vote on it.</div>' +
-            (D.canPropose ? '<button type="button" class="btn btn-sm btn-primary mr-1" data-rb="propose">+ Propose a decision</button>' +
+            (D.canPropose ? '<button type="button" class="btn btn-sm btn-primary me-1" data-rb="propose">+ Propose a decision</button>' +
                 '<button type="button" class="btn btn-sm btn-outline-secondary" data-rb="fromchat">Promote from chat</button>' : '') + '</div>';
     }
     function loadMembers() {
@@ -407,7 +407,7 @@
             (d.supersedes ? '<div class="iris-rb-sec">Supersedes</div><div><button type="button" class="iris-rb-linkbtn" data-rb="goto" data-id="' + id(d.supersedes.decision_id) + '">' +
                 esc(d.supersedes.ref) + ' ' + esc(d.supersedes.title) + '</button></div>' : '') +
             (d.superseded_by && d.superseded_by.length ? '<div class="iris-rb-sec">Superseded by</div><div>' + d.superseded_by.map(function (x) {
-                return '<button type="button" class="iris-rb-linkbtn mr-2" data-rb="goto" data-id="' + id(x.decision_id) + '">' + esc(x.ref) + '</button>' + statusBadge(x.status);
+                return '<button type="button" class="iris-rb-linkbtn me-2" data-rb="goto" data-id="' + id(x.decision_id) + '">' + esc(x.ref) + '</button>' + statusBadge(x.status);
             }).join(' ') + '</div>' : '') +
             (d.cited_by_flags || d.cited_by_findings ? '<div class="iris-rb-sec">Cited by</div><div>' + [
                 d.cited_by_flags ? Number(d.cited_by_flags) + ' asset flag' + (Number(d.cited_by_flags) === 1 ? '' : 's') : '',
@@ -478,7 +478,7 @@
                 '<input type="text" class="form-control" id="rb-title" maxlength="256" value="' + esc(title) + '" placeholder="e.g. Keep the Lyon site offline overnight"></div>' +
                 '<div class="form-group"><label for="rb-rationale">Rationale <span class="iris-rb-muted">(Markdown)</span></label>' +
                 '<textarea class="form-control" id="rb-rationale" rows="4">' + esc(d ? (d.rationale || '') : (o.chat ? o.chat.content : '')) + '</textarea></div>' +
-                '<div class="form-row"><div class="form-group col-md-6"><label for="rb-target">Target date &amp; time (UTC)</label>' + IrisHelp.icon('decision.target') +
+                '<div class="row gx-2"><div class="form-group col-md-6"><label for="rb-target">Target date &amp; time (UTC)</label>' + IrisHelp.icon('decision.target') +
                 '<input type="datetime-local" class="form-control" id="rb-target" value="' + esc(target) + '"></div>' +
                 (edit ? '' : '<div class="form-group col-md-6"><label for="rb-status">Status</label>' + IrisHelp.icon('decision.status') +
                     '<select class="form-control" id="rb-status"><option value="proposed" selected>Pending</option><option value="approved">Approved</option></select>' +
@@ -491,8 +491,8 @@
                 '<fieldset class="form-group"' + (proposed ? '' : ' disabled') + '><legend class="col-form-label pt-0" style="font-size:.88rem;">Approvers ' + IrisHelp.icon('decision.approvers') +
                 (proposed ? '' : ' <span class="iris-rb-muted">(fixed once decided)</span>') + '</legend>' +
                 (D.members.map(function (m) {
-                    return '<div class="custom-control custom-checkbox custom-control-inline"><input type="checkbox" class="custom-control-input" id="rb-ap-' + id(m.user_id) + '" value="' + id(m.user_id) + '"' +
-                        (approverIds.indexOf(m.user_id) >= 0 ? ' checked' : '') + ' data-rb="approver"><label class="custom-control-label" for="rb-ap-' + id(m.user_id) + '">' +
+                    return '<div class="iris-check form-check-inline"><input type="checkbox" class="form-check-input" id="rb-ap-' + id(m.user_id) + '" value="' + id(m.user_id) + '"' +
+                        (approverIds.indexOf(m.user_id) >= 0 ? ' checked' : '') + ' data-rb="approver"><label class="form-check-label" for="rb-ap-' + id(m.user_id) + '">' +
                         esc(m.user_name || m.name || ('#' + m.user_id)) + '</label></div>';
                 }).join('') || '<div class="iris-rb-muted">No war-room members.</div>') + '</fieldset>' +
                 '<fieldset class="form-group"' + (proposed ? '' : ' disabled') + '><legend class="col-form-label pt-0" style="font-size:.88rem;">Applies to ' + IrisHelp.icon('decision.applies_to') +
@@ -504,7 +504,7 @@
                         esc(c2.case_name || c2.name || ('Case #' + c2.case_id)) + '</button>';
                 }).join('') || '<span class="iris-rb-muted">No case attached to this war room.</span>') + '</div>' +
                 '<div class="iris-rb-muted mt-2 mb-1">Assets</div>' +
-                '<label class="sr-only" for="rb-asset-q">Search assets</label><input type="text" class="form-control form-control-sm" id="rb-asset-q" placeholder="Search assets of attached cases…">' +
+                '<label class="visually-hidden" for="rb-asset-q">Search assets</label><input type="text" class="form-control form-control-sm" id="rb-asset-q" placeholder="Search assets of attached cases…">' +
                 '<div data-rb="asset-results" class="mt-1"></div><div data-rb="assets" class="mt-1"></div></fieldset>';
             var $m = modal({title: edit ? 'Edit ' + esc(d.ref) : (o.supersedes ? 'Supersede ' + esc(o.supersedes.ref) : o.chat ? 'Register a /decision message' : 'Propose a decision'),
                 subtitle: edit ? 'Changes are recorded on the decision and visible to the whole war room.'
@@ -541,7 +541,7 @@
                     api('/decisions/assets?q=' + encodeURIComponent(v)).then(function (res) {
                         var rows = res.ok && Array.isArray(res.j) ? res.j : [];
                         $m.find('[data-rb="asset-results"]').data('rows', rows).html(rows.length ? rows.map(function (a, i) {
-                            return '<button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1" data-rb="addasset" data-i="' + i + '">' + esc(a.asset_name) +
+                            return '<button type="button" class="btn btn-sm btn-outline-secondary me-1 mb-1" data-rb="addasset" data-i="' + i + '">' + esc(a.asset_name) +
                                 ' <span class="iris-rb-muted">(' + esc(a.case_name || '') + ')</span></button>';
                         }).join('') : '<span class="iris-rb-muted">' + (res.ok ? 'No asset found.' : esc(errText(res))) + '</span>');
                     });
@@ -966,7 +966,7 @@
             .filter(Boolean).join(' &middot; ');
         return '<article class="iris-rb-case" data-case="' + Number(c.case_id) + '"><div class="iris-rb-case-h"><div class="iris-rb-min0 iris-rb-grow">' +
             (c.href ? '<a class="iris-rb-case-t" href="' + esc(c.href) + '">' + title + '</a>' : '<span class="iris-rb-case-t">' + title + '</span>') +
-            (meta ? '<div class="iris-rb-meta">' + meta + '</div>' : '') + '</div><div class="text-right">' +
+            (meta ? '<div class="iris-rb-meta">' + meta + '</div>' : '') + '</div><div class="text-end">' +
             (c.state_name ? '<span class="iris-rb-pill ' + (c.closed || /^closed$/i.test(c.state_name) ? 'iris-rb-pill-closed' : 'iris-rb-pill-open') + '">' + esc(c.state_name) + '</span>' : '') +
             (c.severity_name ? '<div class="iris-rb-meta">' + esc(c.severity_name) + '</div>' : '') + '</div></div>' +
             bar(c.done, c.assets_total, true) +
@@ -1083,7 +1083,7 @@
         var body = '<div class="form-group"><label for="wb-title">Title <span class="iris-rb-muted">(optional)</span></label>' +
             '<input type="text" class="form-control form-control-sm" id="wb-title" maxlength="80" placeholder="' + esc(t ? t.label : '') + '" value="' + esc(w.title || '') + '"></div>' +
             (panelZone ? '<fieldset class="form-group"><legend class="iris-rb-sec mt-0">Column</legend>' +
-                '<label class="mr-3"><input type="radio" name="wb-col" value="main"' + (w.column !== 'side' ? ' checked' : '') + '> Main <span class="iris-rb-muted">wide</span></label>' +
+                '<label class="me-3"><input type="radio" name="wb-col" value="main"' + (w.column !== 'side' ? ' checked' : '') + '> Main <span class="iris-rb-muted">wide</span></label>' +
                 '<label><input type="radio" name="wb-col" value="side"' + (w.column === 'side' ? ' checked' : '') + '> Side <span class="iris-rb-muted">narrow</span></label></fieldset>' : '') +
             (w.type === 'tasks' ? '<div class="form-group"><label class="mb-0"><input type="checkbox" id="wb-inprog"' + (o.in_progress_only ? ' checked' : '') + '> In progress only</label>' +
                 '<div class="iris-rb-muted">Leave out the open tasks not started yet.</div></div>' +
