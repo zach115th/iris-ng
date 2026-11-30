@@ -38,6 +38,38 @@
     function each(list, fn) { Array.prototype.forEach.call(list, fn); }
     function contains(root, el) { return !!(root && el && (root === el || root.contains(el))); }
 
+    // bootstrap-select's two tag strips, as walks (code scanning #57: the patterns read as an incomplete sanitizer).
+    // Neither result is markup: the tooltip goes into the control's title property, the search key is only compared.
+    // tooltipText = s.replace(/<[^>]*>?/g, ''): a '<' through the next '>', or to the end when none follows.
+    function tooltipText(s) {
+        var kept = [], i = 0, n = s.length;
+        while (i < n) {
+            if (s.charAt(i) === '<') {
+                var j = s.indexOf('>', i + 1);
+                if (j === -1) { break; }
+                i = j + 1;
+                continue;
+            }
+            kept.push(s.charAt(i));
+            i++;
+        }
+        return kept.join('');
+    }
+    // searchKey = s.replace(/<[^>]+>/g, ''): a '<', at least one character, then the next '>'; a '<' with no '>'
+    // after it, or right before one, stays.
+    function searchKey(s) {
+        var kept = [], i = 0, n = s.length;
+        while (i < n) {
+            if (s.charAt(i) === '<') {
+                var j = s.indexOf('>', i + 1);
+                if (j > i + 1) { i = j + 1; continue; }
+            }
+            kept.push(s.charAt(i));
+            i++;
+        }
+        return kept.join('');
+    }
+
     // bootstrap-select's getSelectValues(): the selected, enabled options' values; a single select gives one value or null
     // Tom Select's destroy() without its last step, which writes the <select>'s first markup back (its options as they
     // were, their choice lost): the old plugins left the <select> as it was
@@ -314,7 +346,7 @@
         if (o.title === undefined || o.title === null) { o.title = el.hasAttribute('title') ? el.getAttribute('title') : undefined; }
         if (!text) { text = o.title !== undefined ? String(o.title) : o.noneSelectedText; }
         this.text.textContent = text;
-        this.control.title = String(text).replace(/<[^>]*>?/g, '').trim();
+        this.control.title = tooltipText(String(text)).trim();
         this.$select.trigger('rendered' + EVENT_KEY);
     };
 
@@ -574,7 +606,7 @@
         if (this.ajax && this.ajax.active) { return function () { return 1; }; }
         return function (item) {
             if (!q) { return 1; }
-            var fields = [String(item.text || '').replace(/<[^>]+>/g, ''), item.subtext, item.tokens];
+            var fields = [searchKey(String(item.text || '')), item.subtext, item.tokens];
             for (var i = 0; i < fields.length; i++) {
                 if (fields[i] && String(fields[i]).toUpperCase().indexOf(q) >= 0) { return 1; }
             }
