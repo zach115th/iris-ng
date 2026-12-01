@@ -11,6 +11,47 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.35.0] — 2026-12-01
+
+jQuery is jQuery 4.1 instead of jQuery 3.8. Pages behave as before. **No migration** - the database head stays at
+`b3f7d1a9c5e2`. Only the app image changes; the nginx and database images and the guest-portal tunnel agent do not.
+
+### Changed
+- **jQuery 4.1.0** (was 3.8.0), still `js/core/jquery.min.js`. IRIS's calls to the helpers jQuery 4 removed are
+  rewritten (`$.trim()`, 19 calls), and the tables whose font size is set from script (the search's, Activities, DIM
+  Tasks, and the case's assets, IOC, evidence and task tables) keep their 12 px: jQuery 4 adds `px` to a bare number
+  only for sizes, margins, paddings, border widths and offsets.
+- The tag fields (cases, notes, IOCs, assets, tasks, vulnerabilities, alert escalation) work as before: the tag
+  widget called helpers jQuery 4 removed, sorting its suggestions among them, and is patched for jQuery 4.
+- jQuery 4 runs focus events in the browser's order (blur, focusout, focus, focusin); the saves made when a field
+  loses focus and the dialogs' focus handling behave as before.
+- The tag fields, the blur saves, the pickers in dialogs, the search and the tables' font sizes were compared with
+  2.34.1 with the requests each sends, IRIS's pages, their dialogs and those flows were run with jQuery Migrate to
+  find any removed helper still called (none), and the earlier libraries' comparisons were run again; screenshots of
+  the tag fields and the tables were reviewed side by side.
+- No Python requirement changes. npm: `jquery` 4.1.0, and `@types/jquery` 4.0.1 (a development dependency;
+  `@types/sizzle` is gone with it).
+
+### Compatibility
+- For a custom page, template or module: jQuery 4 removed `$.trim`, `$.isNumeric`, `$.isArray`, `$.parseJSON`,
+  `$.type`, `$.isFunction`, `$.isWindow`, `$.camelCase`, `$.nodeName`, `$.now` and `$.unique`, and `.push()`,
+  `.sort()` and `.splice()` on a jQuery object - a call throws (`String(x ?? '').trim()`, `Array.isArray()`,
+  `JSON.parse()`, `typeof`, `Date.now()`; sort with `$($x.get().sort(...))`).
+- `.css(property, number)` adds `px` only to widths and heights (with their min / max), margins, paddings, border
+  widths and `top` / `right` / `bottom` / `left`; give any other property its unit (`'12px'`).
+- `.attr(name, false)` removes the attribute (jQuery 3 wrote "false"): write the string to keep it.
+- Focus handlers run in the browser's order: blur, focusout, focus, focusin (jQuery 3 ran focusout before blur and
+  focusin before focus).
+- Deprecated in jQuery 4 but present, and still used by IRIS: the event shorthands (`.click(fn)`, `.submit()`, ...),
+  `.hover()`, `.bind()` and `$.proxy()`. jQuery's 4.0 upgrade guide lists the rest of its changes.
+- The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.35.0`, the 2.35.0 images, or chart 1.35.0. No migration. An install on an
+  earlier release also takes the changes of the entries below.
+
+---
+
 ## [IRIS-NG-v2.34.1] — 2026-11-30
 
 A dependency release. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app image changes; the
