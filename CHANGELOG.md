@@ -11,6 +11,29 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.37.0] — 2026-12-01
+
+The user interface is built with Node.js 26 instead of Node.js 24. **No migration** - the database head stays at
+`b3f7d1a9c5e2`. Node runs only while the app image is built - no image you run contains it - and the interface it
+builds is the same, file for file. Nothing changes for users, administrators or API clients.
+
+### Changed
+- **Node.js 26.13.1** (was 24, the floating `node:24-alpine`) builds the user interface in the app image's first
+  stage, named by its patch release on a named Alpine (`node:26.13.1-alpine3.24`), so a rebuild gets the same Node.
+  Node 26 is the active LTS line (supported until 2029-04-30); Node 24 is in maintenance.
+- The interface it builds is byte-identical to IRIS-NG-v2.36.0's: the same 689 files, compared on Node 24.22.3,
+  24.23.0 and 26.13.1, and for arm64 on 24.23.0 and 26.13.1. The Python packages, the code and every other file in
+  the image are unchanged.
+- The end-to-end tests' `@types/node` follows the build to 26 (`e2e/`); the development compose's `new-ui` service
+  and the end-to-end CI job (switched off) name Node 26 too.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.37.0`, the 2.37.0 images, or chart 1.37.0. No migration and no setting. A
+  build from source - `scripts/update.sh` builds on the host - pulls `node:26.13.1-alpine3.24`. An install on
+  2.35.1 or earlier also takes 2.36.0's changes (its entry below): read its *Compatibility* section first.
+
+---
+
 ## [IRIS-NG-v2.36.0] — 2026-12-01
 
 IRIS runs on Python 3.14 instead of Python 3.12. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only
