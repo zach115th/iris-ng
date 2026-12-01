@@ -212,11 +212,12 @@ updates:
         update-types: ["version-update:semver-major"]
       # Interpreter upgrade wearing a tag bump. This image carries the
       # vendored report stack and pinned wheels, and an import failure in them
-      # only surfaces at app boot - a green build proves nothing.
+      # only surfaces at app boot - a green build proves nothing. Patch
+      # updates still come through: both stages pin the same patch release.
       - dependency-name: "python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # The devcontainer must run the interpreter the app image ships
-      # (docker/webApp: python:3.12-slim); the header of .devcontainer/Dockerfile
+      # (docker/webApp: python:3.14.10); the header of .devcontainer/Dockerfile
       # says why. The "python" rule above does not match this image's name, so
       # Dependabot proposed 3.13 (#46) and 3.15 (#157) anyway. Move it by hand,
       # together with docker/webApp's python.

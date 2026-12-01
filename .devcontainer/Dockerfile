@@ -1,9 +1,10 @@
-# Must track the runtime in docker/webApp/Dockerfile (python:3.12-slim,
-# Debian trixie). A devcontainer on a different interpreter than the one
-# shipped is worse than none - it fails, or passes, for reasons production
-# will not reproduce. This sat on 3.9 long enough to stop importing the app
-# at all (PEP 604 unions in access_controls.py and 6 other modules).
-FROM mcr.microsoft.com/devcontainers/python:3.12-trixie
+# Must track the runtime in docker/webApp/Dockerfile (Python 3.14 on Debian
+# trixie; that file pins the patch, this image's tags name only the minor).
+# A devcontainer on a different interpreter than the one shipped is worse than
+# none - it fails, or passes, for reasons production will not reproduce. This
+# sat on 3.9 long enough to stop importing the app at all (PEP 604 unions in
+# access_controls.py and 6 other modules).
+FROM mcr.microsoft.com/devcontainers/python:3.14-trixie
 
 ENV PYTHONUNBUFFERED 1
 

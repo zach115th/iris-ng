@@ -1,17 +1,17 @@
 // For format details, see https://aka.ms/devcontainer.json. For config options, see the
-// README at: https://github.com/devcontainers/templates/tree/main/src/postgres
+// README at: https://github.com/devcontainers/templates/tree/main/src/python
 {
 	"name": "iris-web",
-	"dockerComposeFile": "docker-compose.yml",
-	"service": "devcontainer",
+	// Built from .devcontainer/Dockerfile: the interpreter the app image ships, with
+	// IRIS's requirements installed by post-create.sh. The app, its database and
+	// broker run from docker-compose.dev.yml.
+	"build": {
+		"dockerfile": "Dockerfile"
+	},
+	"workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/iris-web,type=bind",
 	"workspaceFolder": "/workspaces/iris-web",
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},
-	// forward web app & postgres to host
-	"forwardPorts": [
-		8000,
-		5432
-	],
 	// Configure tool-specific properties.
 	// "customizations": {},
 	// Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.

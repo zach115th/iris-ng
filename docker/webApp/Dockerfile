@@ -33,7 +33,11 @@ RUN npm run build
 #################
 # COMPILE IMAGE #
 #################
-FROM python:3.12 AS compile-image
+# Both Python stages name the same patch release: a minor tag such as
+# python:3.14 drifts (a local build keeps whatever it pulled first), and the
+# venv built here must run on the interpreter of the stage below. Move the two
+# together, with .devcontainer/Dockerfile.
+FROM python:3.14.10-trixie AS compile-image
 RUN apt-get update
 
 RUN python -m venv /opt/venv
@@ -48,7 +52,7 @@ RUN pip3 install -r requirements.txt
 ###############
 # BUILD IMAGE #
 ###############
-FROM python:3.12-slim AS iriswebapp
+FROM python:3.14.10-slim-trixie AS iriswebapp
 ENV PYTHONUNBUFFERED=1 DOCKERIZED=1
 
 COPY --from=compile-image /opt/venv /opt/venv

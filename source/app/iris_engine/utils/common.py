@@ -55,6 +55,13 @@ def build_upload_path(case_customer, case_name, module, create=False):
         return None
 
 
+# Formats that name no year are read with 1900 written in, the year strptime has
+# always assumed: the same answer on every Python version (3.13 and 3.14 warn about
+# a day of the month without a year, 3.15 refuses it). February 29 still reads as no
+# date, as before (1900 is not a leap year).
+_NO_YEAR_FORMATS = ('%b %d %H:%M:%S',)
+
+
 def parse_bf_date_format(input_str):
     date_value = input_str.strip()
 
@@ -105,7 +112,10 @@ def parse_bf_date_format(input_str):
 
             try:
 
-                date = datetime.strptime(date_value, fmt)
+                if fmt in _NO_YEAR_FORMATS:
+                    date = datetime.strptime(f'1900 {date_value}', f'%Y {fmt}')
+                else:
+                    date = datetime.strptime(date_value, fmt)
                 return date
 
             except ValueError:
