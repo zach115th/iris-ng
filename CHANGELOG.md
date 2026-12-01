@@ -11,6 +11,50 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.36.0] — 2026-12-01
+
+IRIS runs on Python 3.14 instead of Python 3.12. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only
+the app image changes (the app, the worker and the AI worker); the nginx and database images and the guest-portal
+tunnel agent do not. Python 3.13 and later check server certificates more strictly: read *Compatibility* before
+updating if IRIS reaches a mail server, MISP, an identity provider or an AI backend through a certificate authority
+of your own.
+
+### Changed
+- **Python 3.14.10** (was 3.12) in both stages of the app image, each named by its patch release
+  (`python:3.14.10-trixie` builds the Python environment, `python:3.14.10-slim-trixie` runs it), so a rebuild gets
+  the same interpreter. Every Python package stays at its version.
+- A date written without a year in the timeline and alert filters (`Mar 05 10:00:00`, the syslog form) is read as
+  before, in the year 1900, whatever the Python version (3.13 and 3.14 warn about such a date, 3.15 refuses it).
+  February 29 without a year is still no date.
+- The development container (`.devcontainer/`) runs Python 3.14 too, and starts again: it named a compose file that
+  is not in the repository, and is now built from its Dockerfile.
+- Compared with the same code on Python 3.12: the installed packages, the database migrations (from a 1.4 database
+  and from an empty one), the API's replies, the suites, the server-rendered pages, the `.docx` reports and the ICS
+  PDFs, the datastore's password zips, the mail IRIS sends and reads, and OpenID Connect sign-in.
+
+### Compatibility
+- **Certificates are checked against more of RFC 5280.** A certificate authority without a key usage extension or a
+  subject key identifier, one whose basic constraints are not marked critical, and a server certificate without an
+  authority key identifier are refused. This applies to outgoing mail (SMTP with TLS or STARTTLS) and to every
+  connection IRIS makes with certificate verification on: MISP, OpenID Connect, the AI backends, the CVE lookup and
+  the update check. Certificates from public authorities such as Let's Encrypt carry these extensions, and a
+  self-signed server certificate (one certificate, no authority) is accepted as before; an authority made by your own
+  tools may need new certificates. LDAP sign-in is not affected. Settings → Mail → *Test SMTP* shows Python's reason
+  (for example `CA cert does not include key usage extension`); a refused OpenID Connect sign-in is logged as
+  `discovery failed: SSLError`.
+- For a custom module: Python 3.13 removed old standard-library modules (PEP 594: `cgi`, `cgitb`, `crypt`, `imghdr`,
+  `mailcap`, `nntplib`, `pipes`, `telnetlib`, `uu`, `xdrlib`, among others) and `lib2to3`; Python 3.14 removed, among
+  others, `ast.Num` / `ast.Str`, `pkgutil.find_loader()` and `urllib.request.URLopener`. A module using them fails to
+  load. Python's *What's New* for 3.13 and 3.14 list the rest.
+- Settings → Mail → *Test IMAP* shows the mail server's text without the `b'...'` around it.
+- The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.36.0`, the 2.36.0 images, or chart 1.36.0. No migration. An install on 2.35.0
+  or earlier also takes 2.35.1's changes (its entry below).
+
+---
+
 ## [IRIS-NG-v2.35.1] — 2026-12-01
 
 A dependency release for the UI's linter. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app
