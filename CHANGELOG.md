@@ -11,6 +11,34 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.35.1] — 2026-12-01
+
+A dependency release for the UI's linter. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app
+image changes: no Python requirement changes, and the UI's built files are the same as 2.35.0's. The nginx and
+database images and the guest-portal tunnel agent do not change.
+
+### Changed
+- **cross-spawn 7.0.6 → 7.1.2** (Dependabot alert #175), which the UI's linter, ESLint, uses to start npm and npx. On
+  Windows, an argument passed to a batch file such as `npm.cmd` could break out of its quoting and run commands
+  (GHSA-ghv9-86vm-4v8m, fixed in 7.1.0), so could one passed to a command that was not a plain name
+  (GHSA-w3gc-668g-rf8f, fixed in 7.1.1), and backslashes before a double quote could split an argument
+  (GHSA-m6qr-m48x-3xhh). Other platforms were never affected. ESLint calls it only for `--init`, `--mcp`,
+  `--inspect-config` and `--env-info`, not for `npm run lint`.
+- **ESLint 10.15.0 → 10.16.0** (Dependabot #209), with @eslint/config-array 0.23.7 and brace-expansion 5.1.0, and
+  **minimatch 11.0.8 → 11.0.10**, past the 11.0.9 the PR proposed: an options object carrying a `__proto__` key could
+  poison minimatch's shared pattern cache for later callers (GHSA-3924-r96c-gp9w); ESLint never passes one. The lint
+  findings are the same.
+- All four are development dependencies (npm); building the UI does not run the linter.
+
+### Compatibility
+- Nothing to change. The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.35.1`, the 2.35.1 images, or chart 1.35.1. No migration. An install on 2.34.x or
+  earlier also takes 2.35.0's changes (its entry below).
+
+---
+
 ## [IRIS-NG-v2.35.0] — 2026-12-01
 
 jQuery is jQuery 4.1 instead of jQuery 3.8. Pages behave as before. **No migration** - the database head stays at
