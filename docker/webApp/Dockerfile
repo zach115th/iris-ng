@@ -19,7 +19,12 @@
 ####################
 # COMPILE JS IMAGE #
 ####################
-FROM node:24-alpine AS compile-js-image
+# Node runs only here, at build time: only /ui/dist/ leaves this stage. It is
+# named by its patch release on a named Alpine, as the Python stages are: a
+# floating tag such as node:26-alpine drifts (a local build keeps whatever it
+# pulled first). Move it with docker-compose.dev.yml's new-ui service,
+# ci.yml's node-version and e2e's @types/node.
+FROM node:26.13.1-alpine3.24 AS compile-js-image
 
 COPY ui/ /ui
 

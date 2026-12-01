@@ -121,7 +121,7 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/jquery"
         update-types: ["version-update:semver-major"]
-      # @types/node should describe the Node actually in use (24 LTS), not the
+      # @types/node should describe the Node actually in use (26 LTS), not the
       # newest published. Bumping it independently gives editor autocomplete for
       # APIs the runtime does not have. Move it with the Node LTS bump.
       - dependency-name: "@types/node"
@@ -223,12 +223,16 @@ updates:
       # together with docker/webApp's python.
       - dependency-name: "devcontainers/python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # Node majors alternate: odd releases (23, 25, 27) never get an LTS phase
-      # and reach EOL in ~6 months -- Node 25 was ALREADY end-of-life when it was
-      # first proposed. Node is build-time only here (the runtime image has no
-      # node binary) and major bumps produce byte-identical bundles, so tracking
-      # Current buys nothing. Move deliberately to the next LTS, together with
-      # node-version in ci.yml and @types/node in e2e.
+      # Odd Node majors up to 25 never got an LTS phase and reached EOL in ~6
+      # months -- Node 25 was ALREADY end-of-life when it was first proposed
+      # (Node's schedule gives 27 an LTS phase). Node is build-time only here
+      # (the runtime image has no node binary) and a major bump produced a
+      # byte-identical bundle (24 -> 26), so tracking Current buys nothing. Move
+      # deliberately to the next LTS, together: docker/webApp/Dockerfile's
+      # compile-js-image stage, docker-compose.dev.yml's new-ui service,
+      # node-version in ci.yml and @types/node in e2e. The stage names a patch
+      # release; only majors are ignored, so minor and patch updates still come
+      # through.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
 
@@ -258,6 +262,7 @@ updates:
       - dependency-name: "rabbitmq"
         update-types: ["version-update:semver-major"]
       # Build-time only, as in the docker ecosystem above: move to the next LTS
-      # deliberately.
+      # deliberately (docker-compose.dev.yml's new-ui service, with the webApp
+      # stage).
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]

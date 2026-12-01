@@ -111,8 +111,11 @@ services:
     image: iriswebapp_nginx:develop
 
 
+  # A separate SvelteKit app checked out next to this tree
+  # (IRIS_SVELTEKIT_FRONTEND_DIR), started only with the new-ui profile. IRIS-NG's
+  # own UI is ui/, built by docker/webApp/Dockerfile's compile-js-image stage.
   frontend:
-    image: node:24-alpine
+    image: node:26.13.1-alpine3.24
     profiles: ["new-ui"]
     container_name: iris_sveltekit_frontend
     working_dir: /app
