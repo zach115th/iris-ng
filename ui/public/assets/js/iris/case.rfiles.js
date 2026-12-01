@@ -516,7 +516,7 @@ $(document).ready(function(){
         },
         select: true
     });
-    $("#rfiles_table").css("font-size", 12);
+    $("#rfiles_table").css("font-size", "12px");
     var buttons = new $.fn.dataTable.Buttons(Table, {
         buttons: [
             { "extend": 'csvHtml5', "text":'<i class="fas fa-cloud-download-alt"></i>',"className": 'btn btn-link text-white'

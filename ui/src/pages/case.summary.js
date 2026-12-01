@@ -81,7 +81,7 @@ function handle_ed_paste(event) {
 
       if (item.kind === 'string') {
         item.getAsString(function (s){
-            filename = $.trim(s.replace(/\t|\n|\r/g, '')).substring(0, 40);
+            filename = String(s.replace(/\t|\n|\r/g, '') ?? '').trim().substring(0, 40);
         });
       }
 

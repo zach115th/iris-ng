@@ -131,7 +131,7 @@ function mergeMultipleAlertsModal() {
                 $('#modalEscalateCaseTitle').val(`[ALERT] Escalation of ${selectedAlerts.length} alerts`);
                 $('#modalEscalateCaseTitleContainer').show();
 
-                escalateButton.attr("data-merge", false);
+                escalateButton.attr("data-merge", "false");
                 $('#mergeAlertCaseSelectSection').hide();
 
                 const case_tags = $('#case_tags');
@@ -199,7 +199,7 @@ function mergeMultipleAlertsModal() {
                                 }
                             }
 
-                            escalateButton.attr("data-merge", false);
+                            escalateButton.attr("data-merge", "false");
                             escalateButton.attr("data-multi-merge", true);
                             $("#escalateOrMergeButton").attr('onclick',
                                 `mergeAlertClicked("${selectedAlerts.join(',')}");`);
@@ -268,7 +268,7 @@ function mergeAlertModal(alert_id, existing_case = false) {
             $('#modalEscalateCaseTitle').val(`[ALERT] ${alert_title}`);
             $('#modalEscalateCaseTitleContainer').show();
 
-            escalateButton.attr("data-merge", false);
+            escalateButton.attr("data-merge", "false");
             $('#mergeAlertCaseSelectSection').hide();
 
             const case_tags = $('#case_tags');

@@ -18,6 +18,14 @@
  * Used everywhere the upstream code interpolates raw values into HTML
  * attributes (`data-val`, `id`, etc.). Display text (between tags) is fine
  * with filterXSS's default behavior.
+ *
+ * iris-ng patch (2026-11-30, jQuery 4): jQuery 4 removed `$.trim`,
+ * `$.isNumeric` and `.sort()` on a jQuery object. `$.trim(x)` is
+ * `String(x ?? '').trim()` here, `$.isNumeric(v)` jQuery 3's own test,
+ * `(typeof v === 'number' || typeof v === 'string') &&
+ * !isNaN(v - parseFloat(v))`, and the suggestions are sorted as an array
+ * of the same elements (jQuery 3's `.sort` was `Array.prototype.sort`) -
+ * the same results for the values the plugin passes them.
  */
 
 function irisAttrEscape(s) {
@@ -231,10 +239,10 @@ var AmsifySuggestags;
 				}
 				var isDelimiter = ($.inArray(key, _self.settings.delimiters) !== -1)? true: false;
 				if(key == 'Enter' || key == ',' || isDelimiter) {
-					var value = $.trim($(this).val().replace(/,/g , ''));
+					var value = String($(this).val().replace(/,/g , '') ?? '').trim();
 					if(isDelimiter) {
 						$.each(_self.settings.delimiters, function(dkey, delimiter) {
-							value = $.trim(value.replace(delimiter, ''));
+							value = String(value.replace(delimiter, '') ?? '').trim();
 						});
 					}
 					$(this).val('');
@@ -440,7 +448,7 @@ var AmsifySuggestags;
 			var $list = $(this.selectors.listArea).find(this.classes.list);
 			$list.find(this.classes.listItem).each(function(){
 				var dataVal = $(this).data('val');
-				if($.isNumeric(dataVal)) {
+				if((typeof dataVal === 'number' || typeof dataVal === 'string') && !isNaN(dataVal - parseFloat(dataVal))) {
 					dataVal = (value.toString().indexOf('.') == -1)? parseInt(dataVal): parseFloat(dataVal);
 				}
 
@@ -468,13 +476,15 @@ var AmsifySuggestags;
 				 */
 				$dataShow = $list.find(this.classes.listItem+'[data-show]');
 				if(lower) {
-					$dataShow.sort(function(a, b) {
+					$dataShow = $($dataShow.get().sort(function(a, b) {
 						return value.localeCompare($(a).text().toString());
-					}).appendTo($list);
+					}));
+					$dataShow.appendTo($list);
 				} else {
-					$dataShow.sort(function(a, b) {
+					$dataShow = $($dataShow.get().sort(function(a, b) {
 						return $(a).text().toString().localeCompare($(b).text().toString());
-					}).appendTo($list);
+					}));
+					$dataShow.appendTo($list);
 				}
 				$dataShow.each(function(){
 					$(this).show();
@@ -510,7 +520,7 @@ var AmsifySuggestags;
 			var items = $(this.selector).val().split(',');
 			if(items.length) {
 				$.each(items, function(index, item){
-					_self.addTag($.trim(item));
+					_self.addTag(String(item ?? '').trim());
 				});
 			}
 		},
@@ -552,7 +562,7 @@ var AmsifySuggestags;
 			}
 			// Trim value
 			if (typeof value === "string" && this.settings.trimValue) {
-				value = $.trim(value);
+				value = String(value ?? '').trim();
 			}
 
 			// lowercase and dash
@@ -598,7 +608,7 @@ var AmsifySuggestags;
 			} else {
 				this.customStylings($item, itemKey);
 				var dataVal = value;
-				if($.isNumeric(dataVal)) {
+				if((typeof dataVal === 'number' || typeof dataVal === 'string') && !isNaN(dataVal - parseFloat(dataVal))) {
 					dataVal = (value.toString().indexOf('.') == -1)? parseInt(dataVal): parseFloat(dataVal);
 				}
 				this.tagNames.push(dataVal);
@@ -722,7 +732,7 @@ var AmsifySuggestags;
 			$tagItem = '';
 			value 	 = value.toString().toLowerCase();
 			$(this.selectors.sTagsArea).find(this.classes.tagItem).each(function(){
-				var tagName = $.trim($(this).attr('data-val'));
+				var tagName = String($(this).attr('data-val') ?? '').trim();
 				if(value == tagName.toString().toLowerCase()) {
 					$tagItem = $(this);
 					return false;

@@ -326,7 +326,7 @@
         allowClear: true,
         dropdownParent: $modal,
         createTag: function (params) {
-            var term = $.trim(params.term);
+            var term = String(params.term ?? '').trim();
             if (term === '') { return null; }
             return { id: term, text: term, newTag: true };
         }

@@ -13,7 +13,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
-    "@types/jquery": "^3.5.30",
+    "@types/jquery": "^4.0.1",
     "eslint": "^10.15.0",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.14.0",
@@ -34,7 +34,7 @@
     "datatables.net-select": "^4.1.1",
     "dropzone": "^6.3.5",
     "html2canvas-pro": "^2.6.5",
-    "jquery": "^3.8.0",
+    "jquery": "^4.1.0",
     "jquery-ui": "^1.14.2",
     "jquery-ui-touch-punch": "^0.2.3",
     "jquery-validation": "^1.22.1",

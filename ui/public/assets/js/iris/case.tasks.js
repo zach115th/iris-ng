@@ -1528,7 +1528,7 @@ $(document).ready(function(){
         },
         select: true
     });
-    $("#tasks_table").css("font-size", 12);
+    $("#tasks_table").css("font-size", "12px");
 
     Table.on( 'responsive-resize', function ( e, datatable, columns ) {
             hide_table_search_input( columns );

@@ -77,7 +77,7 @@ Table_1 = $("#file_search_table_1").DataTable({
     { "extend": 'copyHtml5', "text":'Copy',"className": 'btn btn-primary btn-border btn-round btn-sm float-start me-4 mt-2' },
     ]
 });
-$("#file_search_table_1").css("font-size", 12);
+$("#file_search_table_1").css("font-size", "12px");
 
 Table_comments = $("#comments_search_table").DataTable({
     dom: 'Bfrtip',
@@ -123,7 +123,7 @@ Table_comments = $("#comments_search_table").DataTable({
     { "extend": 'copyHtml5', "text":'Copy',"className": 'btn btn-primary btn-border btn-round btn-sm float-start me-4 mt-2' },
     ]
 });
-$("#comments_search_table").css("font-size", 12);
+$("#comments_search_table").css("font-size", "12px");
 
 
 const stdButtons = [
@@ -193,7 +193,7 @@ Table_assets = $("#assets_search_table").DataTable({
     filter: true, info: true, ordering: true, processing: true, retrieve: true,
     buttons: stdButtons
 });
-$("#assets_search_table").css("font-size", 12);
+$("#assets_search_table").css("font-size", "12px");
 
 
 Table_tasks = $("#tasks_search_table").DataTable({
@@ -243,7 +243,7 @@ Table_tasks = $("#tasks_search_table").DataTable({
     filter: true, info: true, ordering: true, processing: true, retrieve: true,
     buttons: stdButtons
 });
-$("#tasks_search_table").css("font-size", 12);
+$("#tasks_search_table").css("font-size", "12px");
 
 
 Table_evidence = $("#evidence_search_table").DataTable({
@@ -296,7 +296,7 @@ Table_evidence = $("#evidence_search_table").DataTable({
     filter: true, info: true, ordering: true, processing: true, retrieve: true,
     buttons: stdButtons
 });
-$("#evidence_search_table").css("font-size", 12);
+$("#evidence_search_table").css("font-size", "12px");
 
 
 Table_events = $("#events_search_table").DataTable({
@@ -349,7 +349,7 @@ Table_events = $("#events_search_table").DataTable({
     filter: true, info: true, ordering: true, processing: true, retrieve: true,
     buttons: stdButtons
 });
-$("#events_search_table").css("font-size", 12);
+$("#events_search_table").css("font-size", "12px");
 
 
 Table_cases = $("#cases_search_table").DataTable({
@@ -396,7 +396,7 @@ Table_cases = $("#cases_search_table").DataTable({
     filter: true, info: true, ordering: true, processing: true, retrieve: true,
     buttons: stdButtons
 });
-$("#cases_search_table").css("font-size", 12);
+$("#cases_search_table").css("font-size", "12px");
 
 
 $('#submit_search').click(function () {

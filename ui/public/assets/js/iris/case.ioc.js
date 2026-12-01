@@ -453,7 +453,7 @@ $(document).ready(function(){
         },
         select: true
     });
-    $("#ioc_table").css("font-size", 12);
+    $("#ioc_table").css("font-size", "12px");
 
     Table.on( 'responsive-resize', function ( e, datatable, columns ) {
             hide_table_search_input( columns );

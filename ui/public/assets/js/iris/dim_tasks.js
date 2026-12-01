@@ -89,7 +89,7 @@ $(document).ready(function(){
         { "extend": 'copyHtml5', "text":'Copy',"className": 'btn btn-primary btn-border btn-round btn-sm float-start me-4 mt-2' },
         ]
     });
-    $("#activities_table").css("font-size", 12);
+    $("#activities_table").css("font-size", "12px");
 
 
     get_activities();

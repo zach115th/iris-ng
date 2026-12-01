@@ -553,7 +553,7 @@
             });
             $m.on('click', '[data-rb="unasset"]', function () { cur.assets.splice(Number($(this).attr('data-i')), 1); drawAssets(); });
             $m.on('click', '[data-rb="save"]', function () {
-                var p = {title: $.trim($m.find('#rb-title').val()), rationale: $m.find('#rb-rationale').val(),
+                var p = {title: String($m.find('#rb-title').val() ?? '').trim(), rationale: $m.find('#rb-rationale').val(),
                          target_at: $m.find('#rb-target').val() || null};
                 var owner = Number($m.find('#rb-owner').val()) || null;
                 if (!edit || owner !== d.owner_id) { p.owner_id = owner; }
@@ -1105,7 +1105,7 @@
             $(this).toggleClass('on', on).attr('aria-pressed', on ? 'true' : 'false');
         });
         $m.on('click', '[data-wb-apply]', function () {
-            w.title = $.trim($m.find('#wb-title').val()) || null;
+            w.title = String($m.find('#wb-title').val() ?? '').trim() || null;
             if (panelZone) { w.column = $m.find('input[name="wb-col"]:checked').val() === 'side' ? 'side' : 'main'; }
             w.options = w.options || {};
             if (w.type === 'tasks') {

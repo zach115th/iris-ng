@@ -551,7 +551,7 @@
                 body: body, footer: '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
                     '<button type="button" class="btn btn-primary" data-fs="save">' + (f ? 'Save' : 'Create') + '</button>'});
             function preview() {
-                $m.find('[data-fl-preview]').html(F.chip({name: $.trim($m.find('#fl-name').val()) || 'Flag', color: cur.color, icon: cur.icon}));
+                $m.find('[data-fl-preview]').html(F.chip({name: String($m.find('#fl-name').val() ?? '').trim() || 'Flag', color: cur.color, icon: cur.icon}));
             }
             preview();
             $m.on('input', '#fl-name', preview);
@@ -559,7 +559,7 @@
             $m.on('click', '.iris-fl-iconbtn', function () { cur.icon = $(this).attr('data-icon'); $m.find('.iris-fl-iconbtn').attr('aria-checked', 'false'); $(this).attr('aria-checked', 'true'); preview(); });
             $m.on('click', '.iris-fl-kindcard', function () { cur.kind = $(this).attr('data-kind'); $m.find('.iris-fl-kindcard').attr('aria-checked', 'false'); $(this).attr('aria-checked', 'true'); });
             $m.on('click', '[data-fs="save"]', function () {
-                var payload = {name: $.trim($m.find('#fl-name').val()), description: $m.find('#fl-desc').val(), color: cur.color, icon: cur.icon,
+                var payload = {name: String($m.find('#fl-name').val() ?? '').trim(), description: $m.find('#fl-desc').val(), color: cur.color, icon: cur.icon,
                                kind: cur.kind, requires_reason: $m.find('#fl-reason').is(':checked'), requires_decision: $m.find('#fl-decision').is(':checked')};
                 if (!payload.name) { $m.find('[data-fl="err"]').text('Name is required'); return; }
                 var $b = $(this).prop('disabled', true);

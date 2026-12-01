@@ -339,11 +339,11 @@
                 if (!edit) {
                     $m.find('#vu-ident').prop('disabled', priv).attr('placeholder', priv ? 'Assigned on save (IRIS-VULN-YYYY-NNNN)' : 'CVE-2024-3400');
                 }
-                var hasVec = $.trim($m.find('#vu-vector').val()) !== '';
+                var hasVec = String($m.find('#vu-vector').val() ?? '').trim() !== '';
                 $m.find('#vu-cver').prop('disabled', hasVec);
                 $m.find('#vu-score').attr('placeholder', hasVec ? 'From the vector' : '0.0 – 10.0');
                 $m.find('[data-vu="kevrow"]').toggle($m.find('#vu-kev').is(':checked'));
-                var ident = $.trim($m.find('#vu-ident').val());
+                var ident = String($m.find('#vu-ident').val() ?? '').trim();
                 var canLookup = !edit && !priv && voc.cve_lookup_enabled && V.isCve(ident);
                 $m.find('[data-vu="cve"]').toggle(!!canLookup);
             }
@@ -362,11 +362,11 @@
                 set('#vu-mod', values.modified_at);
                 if (values.kev) { $m.find('#vu-kev').prop('checked', true); set('#vu-kevadd', values.kev_date_added); }
                 set('#vu-em', values.exploit_maturity);
-                if (!$.trim($m.find('#vu-kind').val())) { $m.find('#vu-kind').val('cve'); }
+                if (!String($m.find('#vu-kind').val() ?? '').trim()) { $m.find('#vu-kind').val('cve'); }
                 sync();
             }
             $m.on('click', '[data-vu="fill"]', function () {
-                var ident = $.trim($m.find('#vu-ident').val());
+                var ident = String($m.find('#vu-ident').val() ?? '').trim();
                 var $msg = $m.find('[data-vu="cvemsg"]').text('Looking up ' + ident + ' …');
                 V.fetch(API + '/cve-lookup?identifier=' + encodeURIComponent(ident)).then(function (j) {
                     if (!V.ok(j)) { $msg.text(V.errText(j, 'The cve.org lookup failed.')); return; }
@@ -385,7 +385,7 @@
                 var $b = $(this);
                 var priv = $m.find('#vu-private').is(':checked');
                 var pct = function (sel, label) {
-                    var s = $.trim($m.find(sel).val());
+                    var s = String($m.find(sel).val() ?? '').trim();
                     if (s === '') { return null; }
                     var n = Number(s.replace(',', '.'));
                     if (isNaN(n) || n < 0 || n > 100) { throw new Error(label + ' must be between 0 and 100.'); }
@@ -394,7 +394,7 @@
                 var p;
                 try {
                     p = {
-                        title: $.trim($m.find('#vu-title').val()),
+                        title: String($m.find('#vu-title').val() ?? '').trim(),
                         kind: $m.find('#vu-kind').val() || null,
                         description: $m.find('#vu-desc').val(),
                         exploit_maturity: $m.find('#vu-em').val(),
@@ -417,17 +417,17 @@
                     };
                 } catch (e) { V.setErr($m, e.message); return; }
                 if (!p.title) { V.setErr($m, 'A title is required.'); return; }
-                var vector = $.trim($m.find('#vu-vector').val());
-                var score = $.trim($m.find('#vu-score').val());
+                var vector = String($m.find('#vu-vector').val() ?? '').trim();
+                var score = String($m.find('#vu-score').val() ?? '').trim();
                 p.cvss_vector = vector || null;
                 if (!vector) { p.cvss_version = $m.find('#vu-cver').val() || null; p.cvss_score = score === '' ? null : score; }
                 else if (score !== '' && (!edit || vector === origVector || score !== origScore)) { p.cvss_score = score; }
                 if (!edit) {
                     p.is_private = priv;
-                    if (!priv) { p.identifier = $.trim($m.find('#vu-ident').val()); }
+                    if (!priv) { p.identifier = String($m.find('#vu-ident').val() ?? '').trim(); }
                     if (lookup && p.identifier && p.identifier.toUpperCase() === lookup.identifier) { p.enrichment = lookup.enrichment; }
                 } else if (!v.is_private) {
-                    p.identifier = $.trim($m.find('#vu-ident').val());
+                    p.identifier = String($m.find('#vu-ident').val() ?? '').trim();
                 }
                 $b.prop('disabled', true);
                 V.fetch(edit ? API + '/' + V.id(v.vulnerability_id) : API, edit ? 'PUT' : 'POST', p).then(function (j) {
@@ -502,7 +502,7 @@
             render(); if (onChange) { onChange(state.choice); }
         });
         $host.on('click', '[data-vu="quick"]', function () {
-            state.choice = {type: 'quick', identifier: $.trim($host.find('[data-vu="q"]').val()), title: ''};
+            state.choice = {type: 'quick', identifier: String($host.find('[data-vu="q"]').val() ?? '').trim(), title: ''};
             render(); if (onChange) { onChange(state.choice); }
         });
         $host.on('input', '[data-vu="qtitle"]', function () { if (state.choice) { state.choice.title = $(this).val(); } });
@@ -718,7 +718,7 @@
                     notes: $m.find('#vf-notes').val()
                 };
                 if (p.detected_at === undefined) { delete p.detected_at; }
-                if ((voc.reason_required || []).indexOf(rem) >= 0 && !$.trim(p.status_reason)) {
+                if ((voc.reason_required || []).indexOf(rem) >= 0 && !String(p.status_reason ?? '').trim()) {
                     V.setErr($m, (L.remediation[rem] || rem) + ' needs a reason.'); return;
                 }
                 if (o.scope === 'case') {

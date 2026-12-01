@@ -112,10 +112,11 @@ updates:
       prefix: "chore"
       include: "scope"
     ignore:
-      # jQuery 4 removes APIs used in ~86 places here (.bind, $.proxy, $.trim,
-      # $.isFunction, ...), and bootstrap@4 declares peer jquery "1.9.1 - 3".
-      # Nothing fails at build time: the bundle ships and pages break one
-      # interaction at a time. Migrating means Bootstrap 4 -> 5 first.
+      # jQuery 4 since backlog #44 slice 5.3. A major removes APIs (jQuery 4
+      # dropped $.trim, $.isNumeric and .sort() on a jQuery object; the event
+      # shorthands, .bind and $.proxy are deprecated) and nothing fails at
+      # build time: pages break one interaction at a time. A major is a
+      # migration, proven with the probes against the previous image.
       - dependency-name: "jquery"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/jquery"
