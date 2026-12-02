@@ -653,3 +653,39 @@ def stream_items(room_id):
 
 def notify_added_approvers(room, d, added, actor_id):
     _notify_approvers(room, d, added, actor_id)
+
+
+def chat_decision_fields(content):
+    """(title, rationale) for a /decision message: the title is its first line, whitespace collapsed, cut on a word to
+    fit the register's title (an ellipsis marks the cut); the rationale is the whole message when it says more."""
+    text = (content or '').strip()
+    first = next((line.strip() for line in text.splitlines() if line.strip()), '')
+    first = ' '.join(first.split())
+    limit = af.DECISION_TITLE_MAX
+    if len(first) > limit:
+        cut = first[:limit - 1]
+        space = cut.rfind(' ')
+        if space >= limit // 2:
+            cut = cut[:space]
+        title = cut.rstrip() + '\u2026'
+    else:
+        title = first
+    return title, (text if ' '.join(text.split()) != title else None)
+
+
+def register_chat_decision(room, msg, user_id, role):
+    """A room member's /decision message also enters the register, proposed, linked to the message (GitHub #208).
+    Raises DecisionError when the register refuses it (the poster is no member of the room); the message stays in
+    the chat, and 'From chat' can register it later."""
+    title, rationale = chat_decision_fields(msg.content)
+    return create_decision(room, {'title': title, 'rationale': rationale, 'chat_message_id': msg.id,
+                                  'status': 'proposed'}, user_id, role)
+
+
+def message_decisions(message_ids):
+    """{message_id: {decision_id, ref, status}} for the /decision messages in the register."""
+    ids = [i for i in message_ids if i]
+    if not ids:
+        return {}
+    rows = WarRoomDecision.query.filter(WarRoomDecision.chat_message_id.in_(ids)).all()
+    return {d.chat_message_id: {'decision_id': d.id, 'ref': ref(d), 'status': d.status} for d in rows}

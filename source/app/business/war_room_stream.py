@@ -224,6 +224,9 @@ def message_items(room, msgs, viewer_id=None, viewer_guest_id=None):
     reactions = reactions_for(ids, viewer_id, viewer_guest_id)
     files = _files_by_message(room.id, msgs)
     stats = _reply_stats([m.id for m in msgs if m.parent_id is None])
+    # a /decision message in the register links to its decision (GitHub #208)
+    from app.business import war_room_decisions as wd
+    decisions = wd.message_decisions([m.id for m in msgs if m.kind == 'decision'])
     out = []
     for m in msgs:
         n, last = stats.get(m.id, (0, None))
@@ -234,6 +237,7 @@ def message_items(room, msgs, viewer_id=None, viewer_guest_id=None):
             'parent_id': m.parent_id, 'thread_title': m.thread_title, 'pinned': m.pinned,
             'edited_at': m.edited_at, 'reply_count': n, 'last_reply_at': last,
             'reactions': reactions.get(m.id, []), 'files': files.get(m.id, []),
+            'decision': decisions.get(m.id),
         })
     return out
 

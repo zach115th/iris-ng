@@ -846,7 +846,7 @@ def post_war_room_message(room_id):
     """Post to the stream. Optional chat-machinery fields: topic, kind
     (message|note|decision), parent_id (reply — anchors to the thread
     root), thread_title (names a new thread), pinned."""
-    room, _, err = _resolve(room_id, 'responder', guests=True)
+    room, role, err = _resolve(room_id, 'responder', guests=True)
     if err:
         return err
     data = request.get_json(silent=True) or {}
@@ -860,7 +860,22 @@ def post_war_room_message(room_id):
                           guest_id=_gid())
     except (BusinessProcessingError, ValueError, TypeError) as e:
         return response_api_error(str(e))
-    return response_api_success(_message_row(msg))
+    row = _message_row(msg)
+    if msg.kind == 'decision' and msg.guest_id is None:
+        # GitHub #208: a member's /decision also enters the register, proposed; a guest's stays a chat message that a
+        # member registers with 'From chat'. A refusal leaves the message posted and says why.
+        from app.business import war_room_decisions as wd
+        try:
+            d, _ = wd.register_chat_decision(room, msg, _uid(), role)
+            db.session.commit()
+        except wd.DecisionError as e:
+            db.session.rollback()
+            row['decision_note'] = e.message
+        else:
+            row['decision'] = {'decision_id': d.id, 'ref': wd.ref(d), 'status': d.status}
+            track_activity('proposed decision %s "%s" in war room "%s"' % (wd.ref(d), d.title, room.name),
+                           ctx_less=True)
+    return response_api_success(row)
 
 
 @war_rooms_blueprint.route(

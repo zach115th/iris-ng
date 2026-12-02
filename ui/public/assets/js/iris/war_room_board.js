@@ -354,6 +354,10 @@
             else { $(D.el).find('[data-rb="detail"]').html(filtered ? '<div class="iris-rb-muted p-3">No decision matches the current filters.</div>' : emptyHtml()); }
         });
     }
+    /* war_room.js: a /decision post added one (GitHub #208) - reload the list when the pane is mounted */
+    B.refreshDecisions = function () {
+        if (D.el) { loadList(D.sel); }
+    };
     B.openDecision = function (did) {
         if (!D.el) { return; }   /* war_room.js mounts the pane before it opens a decision */
         D.filter = {status: '', q: '', case_id: ''};

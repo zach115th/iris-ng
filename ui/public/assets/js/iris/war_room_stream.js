@@ -177,6 +177,7 @@
             '.iris-st-edited{color:#7a7a85;font-size:.68rem;}',
             '.iris-st-kind{font-size:.62rem;padding:0 6px;border-radius:8px;border:1px solid rgba(255,255,255,.12);color:#c8c8d0;}',
             '.iris-st-kind.iris-st-k-decision{border-color:rgba(45,206,137,.5);color:#7fe0b3;}',
+            'a.iris-st-kind{text-decoration:none;cursor:pointer;}a.iris-st-kind:hover,a.iris-st-kind:focus-visible{text-decoration:underline;}',
             '.iris-st-kind.iris-st-k-note{border-color:rgba(244,196,48,.5);color:#f3d77e;}',
             '.iris-st-body{color:#d8d8e0;font-size:.85rem;white-space:pre-wrap;word-break:break-word;}',
             '.iris-st-quote{display:block;border-left:3px solid rgba(139,92,246,.6);padding:2px 8px;margin:2px 0;color:#b8b8c4;background:rgba(139,92,246,.06);border-radius:0 6px 6px 0;}',
@@ -580,13 +581,24 @@
         }
         return b.length ? '<div class="iris-st-actions">' + b.join('') + '</div>' : '';
     }
+    /* a /decision message in the register links to its decision (GitHub #208); one that is not stays a plain chip */
+    function decisionChip(i) {
+        var d = i.decision || null;
+        var did = d ? parseInt(d.decision_id, 10) : NaN;
+        var num = d ? parseInt(String(d.ref || '').replace(/^D-/, ''), 10) : NaN;
+        if (did > 0 && num > 0) {
+            return '<a href="#" class="iris-st-kind iris-st-k-decision iris-wr-open-decision" data-decision-id="' + did +
+                '" title="Open D-' + num + ' in the Decisions tab">decision D-' + num + '</a>';
+        }
+        return '<span class="iris-st-kind iris-st-k-decision">decision</span>';
+    }
     function msgHtml(i, compact, inThread) {
         var d = dt(i.created_at);
         var head = '<div class="iris-st-msghead"><strong>' + esc(i.user_name) + '</strong>' +
             (i.is_guest ? '<span class="iris-st-badge" title="Guest participant (portal)">guest</span>' : '') +
             '<span class="iris-st-time" title="' + esc(d ? d.toString() : '') + '">' + stamp(d) + '</span>' +
             (i.pinned ? '<span title="Pinned">' + ic('pin') + '</span>' : '') +
-            (i.msg_kind === 'decision' ? '<span class="iris-st-kind iris-st-k-decision">decision</span>' : '') +
+            (i.msg_kind === 'decision' ? decisionChip(i) : '') +
             (i.msg_kind === 'note' ? '<span class="iris-st-kind iris-st-k-note">note</span>' : '') +
             (i.thread_title ? '<span class="iris-st-kind"># ' + esc(i.thread_title) + '</span>' : '') +
             (i.topic && i.topic !== 'main' && S.only === null && !inThread ? '<span class="iris-st-kind">#' + esc(i.topic) + '</span>' : '') +

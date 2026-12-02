@@ -150,7 +150,7 @@
     },
     "room.slash_commands": {
       "title": "Slash commands",
-      "text": "Type / at the start of the message box to run a command instead of sending a message; the full list opens under this heading. A command does what the matching button does and follows the same rules: /state and /priority need a lead, /attach and /detach need access to the case, /summary starts an AI SitRep draft. Arguments may span several lines; for /note the first line becomes the note's title.",
+      "text": "Type / at the start of the message box to run a command instead of sending a message; the commands that match show under the box - the arrows and Tab (or a click) fill one in, Escape closes the list, and Enter sends what is typed. The full list opens under this heading. A command does what the matching button does and follows the same rules: /decision adds a pending decision to the Decisions tab, /state and /priority need a lead, /attach and /detach need access to the case, /summary starts an AI SitRep draft. Arguments may span several lines; for /note the first line becomes the note's title.",
       "aka": ["commands", "/note", "/task", "/assign", "/sitrep", "/state", "/priority"],
       "wiki": "War-Rooms#the-stream",
       "guest": true

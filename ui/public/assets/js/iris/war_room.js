@@ -25,10 +25,13 @@ var IRIS_WROOM = {
     _loadedTabs: {}
 };
 
+/* the /command list under the main composer: its matches and the highlighted one (GitHub #208) */
+var IRIS_WROOM_CMDPOP = {hits: [], idx: 0};
+
 var IRIS_WROOM_COMMANDS = [
     ['/note <text>', 'Create a room note on the Notes tab (first line = title)'],
     ['/pin <text>', 'Post a pinned note (hover a message to pin it)'],
-    ['/decision <text>', 'Log a command decision'],
+    ['/decision <text>', 'Propose a decision (it goes to the Decisions tab)'],
     ['/attach <case_id>', 'Attach a case'],
     ['/detach <case_id>', 'Detach a case'],
     ['/task [@user] <title>', 'Create a room task'],
@@ -917,8 +920,22 @@ function iris_wroom_run_command(line) {
             {content: arg, kind: 'note', pinned: true}, base), true);
     case 'decision':
         if (!arg) return need('/decision <text>');
+        /* GitHub #208: a member's /decision also enters the Decisions tab, pending; a guest's waits for 'From chat' */
         return iris_wroom_post(Object.assign(
-            {content: arg, kind: 'decision'}, base), true);
+            {content: arg, kind: 'decision'}, base), true).then(function (res) {
+            if (!res || !res.ok) return res;
+            var dec = (res.j && res.j.decision) || null;
+            var num = dec ? parseInt(String(dec.ref || '').replace(/^D-/, ''), 10) : NaN;
+            if (num > 0) {
+                iris_wroom_cmd_status('D-' + num + ' added to the Decisions tab as pending.');
+                if (window.IrisRoomBoard && window.IrisRoomBoard.refreshDecisions) window.IrisRoomBoard.refreshDecisions();
+            } else if (res.j && res.j.decision_note) {
+                iris_wroom_cmd_status('Posted to the chat; not added to the Decisions tab: ' + res.j.decision_note);
+            } else if (IRIS_WROOM._guest) {
+                iris_wroom_cmd_status('Posted. A room member can add it to the Decisions tab with From chat.');
+            }
+            return res;
+        });
     case 'attach': {
         var cid = parseInt(arg.replace('#', ''), 10);
         if (!cid) return need('/attach <case_id>');
@@ -1047,6 +1064,56 @@ function iris_wroom_run_command(line) {
         iris_wroom_cmd_status('Unknown command /' + cmd +
             ' — see Slash commands in the rail');
     }
+}
+
+/* GitHub #208: the /command list completes from the keyboard. Arrows move the highlight, Tab fills in the
+   highlighted command and a space, Escape closes the list; Enter is not taken - it sends what is typed. */
+function iris_wroom_cmdpop_render() {
+    var pop = document.getElementById('iris-wr-cmd-pop');
+    var s = IRIS_WROOM_CMDPOP;
+    if (!s.hits.length) {
+        pop.style.display = 'none';
+        return;
+    }
+    pop.innerHTML = s.hits.map(function (c, i) {
+        return '<div class="iris-wr-cmd-opt' + (i === s.idx ? ' active' : '') + '" data-i="' + i + '" data-cmd="' +
+            iris_wroom_esc(c[0].split(' ')[0]) + '"><code>' + iris_wroom_esc(c[0]) + '</code> <span class="text-muted">' +
+            iris_wroom_esc(c[1]) + '</span></div>';
+    }).join('');
+    pop.style.display = '';
+}
+function iris_wroom_cmdpop_complete(i) {
+    var c = IRIS_WROOM_CMDPOP.hits[i];
+    if (!c) return;
+    var input = document.getElementById('iris-wr-msg-input');
+    input.value = c[0].split(' ')[0] + ' ';
+    IRIS_WROOM_CMDPOP.hits = [];
+    document.getElementById('iris-wr-cmd-pop').style.display = 'none';
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+}
+/* An open /command list owns the arrows, Tab and Escape; true when it took the key. */
+function iris_wroom_cmdpop_key(e) {
+    var pop = document.getElementById('iris-wr-cmd-pop');
+    var s = IRIS_WROOM_CMDPOP;
+    if (!pop || pop.style.display === 'none' || !s.hits.length) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        s.idx = (s.idx + (e.key === 'ArrowDown' ? 1 : s.hits.length - 1)) % s.hits.length;
+        iris_wroom_cmdpop_render();
+        return true;
+    }
+    if (e.key === 'Tab' && !e.shiftKey) {
+        e.preventDefault();
+        iris_wroom_cmdpop_complete(s.idx);
+        return true;
+    }
+    if (e.key === 'Escape') {
+        s.hits = [];
+        pop.style.display = 'none';
+        return true;
+    }
+    return false;
 }
 
 function iris_wroom_send() {
@@ -2948,6 +3015,7 @@ document.addEventListener('DOMContentLoaded', function () {
              * completes the mention instead of sending. */
             iris_wroom_mention_bind(null, null);
             if (iris_wroom_mention_key(e)) return;
+            if (iris_wroom_cmdpop_key(e)) return;
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 iris_wroom_send();
@@ -2979,34 +3047,23 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     document.getElementById('iris-wr-msg-input')
         .addEventListener('input', function () {
-            var pop = document.getElementById('iris-wr-cmd-pop');
             var v = this.value;
+            var hits = [];
             if (v.charAt(0) === '/' && v.indexOf(' ') === -1 && v.length > 0) {
                 var q = v.toLowerCase();
-                var hits = IRIS_WROOM_COMMANDS.filter(function (c) {
+                hits = IRIS_WROOM_COMMANDS.filter(function (c) {
                     return c[0].indexOf(q) === 0;
                 });
-                if (hits.length) {
-                    pop.innerHTML = hits.map(function (c) {
-                        return '<div class="iris-wr-cmd-opt" data-cmd="' +
-                            iris_wroom_esc(c[0].split(' ')[0]) + '"><code>' +
-                            iris_wroom_esc(c[0]) + '</code> <span class="text-muted">' +
-                            iris_wroom_esc(c[1]) + '</span></div>';
-                    }).join('');
-                    pop.style.display = '';
-                    return;
-                }
             }
-            pop.style.display = 'none';
+            IRIS_WROOM_CMDPOP.hits = hits;
+            IRIS_WROOM_CMDPOP.idx = 0;
+            iris_wroom_cmdpop_render();
         });
     document.getElementById('iris-wr-cmd-pop')
         .addEventListener('click', function (e) {
             var opt = e.target.closest('.iris-wr-cmd-opt');
             if (!opt) return;
-            var input = document.getElementById('iris-wr-msg-input');
-            input.value = opt.getAttribute('data-cmd') + ' ';
-            this.style.display = 'none';
-            input.focus();
+            iris_wroom_cmdpop_complete(parseInt(opt.getAttribute('data-i'), 10));
         });
     /* Polls */
     document.getElementById('iris-wr-poll-btn')
