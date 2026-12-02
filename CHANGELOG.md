@@ -11,6 +11,69 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.39.0] — 2026-12-02
+
+Expanded role-based access control (GitHub issue #196): group permissions of their own for the features added since
+the fork, and war-room roles carried by teams and guests. **One migration**, `d8a3f5c1e7b2` (on `b3f7d1a9c5e2`). Only
+the app image changes; the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Added
+- **Thirteen group permissions** (Manage -> Groups), each for something that was open to every signed-in user or to
+  server administrators only. A server administrator still has everything they open, and a `*_write` permission also
+  reads.
+  - `war_rooms_create` - create a war room, and promote a correlation cluster into one. Without it the War Rooms page
+    offers no New button and no Promote.
+  - `war_rooms_read_all` - list every war room and read any of them without being a member: the room opens as for an
+    observer, and nothing in it can be changed (no message, reaction or vote); a lead adds the user to take part.
+  - `mail_rules_read` / `mail_rules_write`, `clustering_rules_read` / `clustering_rules_write`,
+    `investigation_flows_read` / `investigation_flows_write` - the Settings page and its rules; with the read
+    permission only, the page shows the rules without the buttons that change them. The IMAP / SMTP test stays a
+    server administrator's (Server settings).
+  - `vulnerabilities_delete` - merge and delete vulnerability catalogue entries (everyone signed in still reads and
+    edits the catalogue).
+  - `customer_assets_manage` - the Customer Assets registry's delete, CSV import and scan (the page shows Import and
+    Scan only with it).
+  - `asset_flags_manage` - Settings -> Asset Flags: define, edit, reorder and delete the flags, with how many assets
+    carry each.
+  - `tutorials_manage` - Settings -> Tutorials. `banners_manage` - Settings -> Banners.
+
+  The Manage IRIS rail shows each page to the people who hold its permission, and the sidebar's Settings entry
+  appears with any of them, opening the first of those pages the user can open (it opened Modules, a server
+  administrator's page, before).
+- **War-room roles for teams.** A lead can give a team a room role - lead, responder or observer - from the Teams
+  tab. Its members act with the highest of their own role and the roles of their teams; the members list shows the
+  role they act with and the team that gives it ("lead via @ops"). Only a lead changes a team that carries a role - who
+  is in it, the team itself, its role - since joining it would raise anyone's role; a team without a role keeps the old
+  rule (responders and guests manage it). A team's role never makes anyone a member.
+- **War-room roles for guests.** A guest is a responder (as every guest was until now) or an observer, who reads the
+  room and posts nothing. The lead chooses at the invitation (Role) and changes it with Make observer / Make
+  responder; a team that carries a role can raise a guest to responder, never to lead.
+
+### Compatibility
+- **Migration `d8a3f5c1e7b2`:** `war_room_team.role` (nullable) and `war_room_guest.role` (default `responder`) with
+  their CHECKs, and `war_rooms_create` added to every existing group. Whoever could create a war room still can; a
+  user in no group holds no permission and no longer can; a group created after the update has it only when ticked.
+  The built-in Administrators and Analysts groups get it at every start, as they get their other permissions.
+- **API:** `POST /api/v2/war-rooms` and `POST /api/v2/war-rooms/promote-cluster` answer 403 without
+  `war_rooms_create`. The routes above answer 403 without their permission instead of without server_administrator.
+  A war room's members carry `effective_role`, `team_role` and `team_role_from` beside `role`; teams carry `role`;
+  guests carry `role` and `effective_role`; the room carries `reads_only` (true for a reader through
+  `war_rooms_read_all`, whose `my_role` is `observer`). New: `PUT /api/v2/war-rooms/<id>/teams/<team_id>/role`
+  `{role: lead | responder | observer | null}` and `PUT /api/v2/war-rooms/<id>/guests/<guest_id>/role`
+  `{role: observer | responder}` (a lead); `POST .../guests` takes `role` (responder when left out; `lead` is a 400). A
+  responder or guest changing a team that carries a role gets 400; a reader's change of any kind gets 403.
+- Holders of `asset_flags_manage` see each flag's in-use count, until now a server administrator's only.
+- The vulnerability-crisis tutorial creates a war room: a user without `war_rooms_create` stops at that step.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.39.0` (it takes a database dump before the migration), the 2.39.0 images, or
+  chart 1.39.0. Afterwards, in Manage -> Groups, give the new permissions to the groups that should have them: until
+  you do, everything but war-room creation stays with server administrators, as before.
+- A permission change reaches someone already signed in at their next sign-in, or when they press Refresh access in
+  My settings.
+
+---
+
 ## [IRIS-NG-v2.38.1] — 2026-12-02
 
 Two war-room fixes (GitHub issue #208). **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app
