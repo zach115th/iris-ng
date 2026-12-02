@@ -50,6 +50,7 @@
   },
   "overrides": {
     "@orchidjs/sifter": "1.1.0",
-    "postcss-selector-parser": "^7.1.6"
+    "postcss-selector-parser": "^7.1.6",
+    "ws": "8.23.0"
   }
 }
