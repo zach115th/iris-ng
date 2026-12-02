@@ -82,7 +82,7 @@ def _iso(dt) -> str | None:
 # ------------------------------------------------------------ clustering rules
 
 @alert_clusters_blueprint.route('/alert-clustering-rules', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.clustering_rules_read, Permissions.clustering_rules_write, Permissions.server_administrator)
 def list_clustering_rules():
     rules = (AlertClusteringRule.query
              .order_by(AlertClusteringRule.priority.asc(), AlertClusteringRule.id.asc())
@@ -91,7 +91,7 @@ def list_clustering_rules():
 
 
 @alert_clusters_blueprint.route('/alert-clustering-rules', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.clustering_rules_write, Permissions.server_administrator)
 def create_clustering_rule():
     try:
         rule = AlertClusteringRuleSchema().load(request.get_json())
@@ -105,7 +105,7 @@ def create_clustering_rule():
 
 
 @alert_clusters_blueprint.route('/alert-clustering-rules/<int:rule_id>', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.clustering_rules_read, Permissions.clustering_rules_write, Permissions.server_administrator)
 def get_clustering_rule(rule_id):
     rule = db.session.get(AlertClusteringRule, rule_id)
     if rule is None:
@@ -114,7 +114,7 @@ def get_clustering_rule(rule_id):
 
 
 @alert_clusters_blueprint.route('/alert-clustering-rules/<int:rule_id>', methods=['PUT'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.clustering_rules_write, Permissions.server_administrator)
 def update_clustering_rule(rule_id):
     rule = db.session.get(AlertClusteringRule, rule_id)
     if rule is None:
@@ -131,7 +131,7 @@ def update_clustering_rule(rule_id):
 
 
 @alert_clusters_blueprint.route('/alert-clustering-rules/<int:rule_id>', methods=['DELETE'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.clustering_rules_write, Permissions.server_administrator)
 def delete_clustering_rule(rule_id):
     rule = db.session.get(AlertClusteringRule, rule_id)
     if rule is None:
@@ -146,7 +146,7 @@ def delete_clustering_rule(rule_id):
 
 
 @alert_clusters_blueprint.route('/alert-clustering-rules/test', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.clustering_rules_write, Permissions.server_administrator)
 def test_clustering_rule():
     """Dry-run: evaluate a condition tree (inline `conditions` or an existing
     `rule_id`) against `alert_ids` or the newest `last_n` alerts. Nothing is
@@ -202,7 +202,7 @@ def test_clustering_rule():
 
 @alert_clusters_blueprint.route('/alert-clustering-rules/<int:rule_id>/backfill',
                                 methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.clustering_rules_write, Permissions.server_administrator)
 def backfill_clustering_rule(rule_id):
     """Run first-match clustering over every not-yet-clustered alert
     (chronological). Celery, default queue; the rule_id is echoed in the

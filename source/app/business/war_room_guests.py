@@ -63,6 +63,8 @@ log = app.app.logger
 DEFAULT_TTL_DAYS = 14
 MAX_TTL_DAYS = 90
 GUEST_ROLE = 'responder'
+# GitHub #196: a guest's own room role - observer (reads) or responder (today's default); never lead.
+GUEST_ROLES = ('observer', 'responder')
 _SECRET_BYTES = 32
 
 
@@ -164,6 +166,28 @@ def guest_handle(g: WarRoomGuest) -> str:
     return g.handle
 
 
+def _guest_role(role) -> str:
+    """GitHub #196: observer or responder; nothing given = responder (as every guest was before)."""
+    if role is None or role == '':
+        return GUEST_ROLE
+    if role not in GUEST_ROLES:
+        raise BusinessProcessingError('A guest is an observer or a responder')
+    return role
+
+
+def set_guest_role(room: WarRoom, guest_id, role) -> WarRoomGuest:
+    """Lead edit (GitHub #196): the guest's own role. A team that carries a role can still raise it, never
+    above responder."""
+    if room.status == 'closed':
+        raise BusinessProcessingError('Room is closed')
+    g = get_guest(room, guest_id)
+    if role is None or role == '':
+        raise BusinessProcessingError('A guest is an observer or a responder')
+    g.role = _guest_role(role)
+    db.session.commit()
+    return g
+
+
 def set_guest_handle(room: WarRoom, guest_id, handle: str | None) -> WarRoomGuest:
     """Lead edit. Blank derives it again from the display name."""
     g = get_guest(room, guest_id)
@@ -187,11 +211,13 @@ def active_guests_by_handle(room: WarRoom) -> dict:
 
 def create_guest(room: WarRoom, actor_id: int, email: str, display_name: str,
                  organisation: str | None = None, days=None,
-                 password: str | None = None) -> tuple[WarRoomGuest, str, str]:
+                 password: str | None = None, role: str | None = None) -> tuple[WarRoomGuest, str, str]:
     """Create the guest and return (row, SECRET, PASSWORD). Neither is stored
-    in clear; both are shown to the lead once and emailed to the guest."""
+    in clear; both are shown to the lead once and emailed to the guest.
+    `role` (GitHub #196): observer or responder, responder when left out."""
     if room.status == 'closed':
         raise BusinessProcessingError('Room is closed')
+    role = _guest_role(role)
     email = _norm_email(email)
     name = (display_name or '').strip()
     if not name:
@@ -201,7 +227,7 @@ def create_guest(room: WarRoom, actor_id: int, email: str, display_name: str,
     secret = secrets.token_urlsafe(_SECRET_BYTES)
     g = WarRoomGuest(room_id=room.id, email=email, display_name=name[:120],
                      organisation=((organisation or '').strip() or None),
-                     token_hash=_hash(secret), invited_by=actor_id,
+                     token_hash=_hash(secret), invited_by=actor_id, role=role,
                      expires_at=datetime.utcnow() + timedelta(days=_ttl_days(days)))
     db.session.add(g)
     db.session.flush()
@@ -577,7 +603,11 @@ def serialize_guest(g: WarRoomGuest, room: WarRoom | None = None, *, manage: boo
         'last_seen_at': g.last_seen_at.isoformat() if g.last_seen_at else None,
         'password_set': bool(g.password_hash),
         'locked': bool(g.locked_until and g.locked_until > datetime.utcnow()),
+        # GitHub #196: the guest's own role and the one they act with (a team's role can raise it).
+        'role': g.role or GUEST_ROLE,
     }
+    from app.business.war_rooms import effective_guest_role
+    out['effective_role'] = effective_guest_role(g)
     if manage:
         out.update({
             'email': g.email,

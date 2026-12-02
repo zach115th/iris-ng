@@ -55,14 +55,14 @@ mail_blueprint = Blueprint('mail_rest_v2', __name__)
 # ---------------------------------------------------------------- mail rules
 
 @mail_blueprint.route('/mail-rules', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.mail_rules_read, Permissions.mail_rules_write, Permissions.server_administrator)
 def list_mail_rules():
     rules = MailRule.query.order_by(MailRule.priority.asc(), MailRule.id.asc()).all()
     return response_api_success(MailRuleSchema(many=True).dump(rules))
 
 
 @mail_blueprint.route('/mail-rules', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.mail_rules_write, Permissions.server_administrator)
 def create_mail_rule():
     try:
         rule = MailRuleSchema().load(request.get_json())
@@ -76,7 +76,7 @@ def create_mail_rule():
 
 
 @mail_blueprint.route('/mail-rules/<int:rule_id>', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.mail_rules_read, Permissions.mail_rules_write, Permissions.server_administrator)
 def get_mail_rule(rule_id):
     rule = db.session.get(MailRule, rule_id)
     if rule is None:
@@ -85,7 +85,7 @@ def get_mail_rule(rule_id):
 
 
 @mail_blueprint.route('/mail-rules/<int:rule_id>', methods=['PUT'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.mail_rules_write, Permissions.server_administrator)
 def update_mail_rule(rule_id):
     rule = db.session.get(MailRule, rule_id)
     if rule is None:
@@ -100,7 +100,7 @@ def update_mail_rule(rule_id):
 
 
 @mail_blueprint.route('/mail-rules/<int:rule_id>', methods=['DELETE'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.mail_rules_write, Permissions.server_administrator)
 def delete_mail_rule(rule_id):
     rule = db.session.get(MailRule, rule_id)
     if rule is None:
@@ -114,7 +114,7 @@ def delete_mail_rule(rule_id):
 
 
 @mail_blueprint.route('/mail-rules/reorder', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.mail_rules_write, Permissions.server_administrator)
 def reorder_mail_rules():
     """Body: {"order": [rule_id, ...]} — priorities reassigned 10, 20, 30…
     in the given sequence. Ids not listed keep their current priority."""
@@ -135,7 +135,7 @@ def reorder_mail_rules():
 
 
 @mail_blueprint.route('/mail-rules/test', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.mail_rules_write, Permissions.server_administrator)
 def test_mail_rule():
     """Dry-run rule conditions against a pasted sample message — the SAME
     evaluator the poller uses, so a green test means a real match.
@@ -170,7 +170,7 @@ def test_mail_rule():
 # ------------------------------------------------------------ poll & testing
 
 @mail_blueprint.route('/mail/poll', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.mail_rules_write, Permissions.server_administrator)
 def poll_now():
     """Poll Now — enqueues one forced poll cycle (skips the interval gate;
     the advisory lock still guarantees a single concurrent poll)."""
@@ -204,7 +204,7 @@ def mail_test_connection():
 
 
 @mail_blueprint.route('/mail/ingest-log', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.mail_rules_read, Permissions.mail_rules_write, Permissions.server_administrator)
 def ingest_log():
     page = request.args.get('page', 1, type=int)
     per_page = min(request.args.get('per_page', 25, type=int), 100)

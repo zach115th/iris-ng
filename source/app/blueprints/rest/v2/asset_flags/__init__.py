@@ -69,9 +69,15 @@ def _json():
     return body if isinstance(body, dict) else {}
 
 
+def _can_manage():
+    """GitHub #196: defining the flags belongs to asset_flags_manage (server administrators keep it)."""
+    return (ac_current_user_has_permission(Permissions.asset_flags_manage)
+            or ac_current_user_has_permission(Permissions.server_administrator))
+
+
 def _admin_only():
-    if not _is_admin():
-        return response_error('Only a server administrator can change the asset flags.', status=403)
+    if not _can_manage():
+        return response_error('Changing the asset flags needs the asset_flags_manage permission.', status=403)
     return None
 
 
@@ -83,14 +89,14 @@ def list_asset_flags():
     # iris-ng (backlog #51): the in-use counts span every case, those the caller cannot open included - the
     # administrators' Settings page is the only reader, and only an administrator gets them (others: no in_use_count)
     wanted = (request.args.get('counts') or '').lower() == 'true'
-    return response_api_success(fl.list_flags(with_counts=wanted and bool(_is_admin())))
+    return response_api_success(fl.list_flags(with_counts=wanted and bool(_can_manage())))
 
 
 @asset_flags_blueprint.route('/manage/asset-flags/vocab', methods=['GET'])
 @ac_api_requires()
 def asset_flag_vocab():
     out = fl.vocab()
-    out['can_manage'] = bool(_is_admin())
+    out['can_manage'] = bool(_can_manage())
     return response_api_success(out)
 
 

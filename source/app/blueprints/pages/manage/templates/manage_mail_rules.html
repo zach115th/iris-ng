@@ -6,6 +6,10 @@
 {% endblock stylesheets %}
 
 {% block content %}
+{% set can_write = user_has_perm(std_permissions.mail_rules_write, std_permissions.server_administrator) %}
+{# GitHub #196: a reader (the *_read permission) sees the rules and opens them; the changes are a
+   writer's. The buttons the script draws per row are hidden here; the page's own are left out. #}
+{% if not can_write %}<style>.iris-mail-rule-del, .mr-cond-del { display: none !important; }</style>{% endif %}
 {% if current_user.is_authenticated %}
 <div class="page-inner">
 {% set settings_active = 'mail_rules' %}
@@ -20,14 +24,14 @@
                     <div class="card-title">Mail rules {{ help_tip('mail.rule') }}</div>
                     <div class="text-muted"><small>Ordered rules that turn incoming email into alerts. Configure the IMAP mailbox on the <a href="/manage/settings?cid={{ session['current_case'].case_id }}">Server settings</a> page.</small></div>
                 </div>
-                <div><button type="button" class="btn btn-sm btn-dark ms-2" onclick="iris_mail_poll_now();">Poll now</button>{{ help_tip('mail.polling') }}</div>
+                {% if can_write %}<div><button type="button" class="btn btn-sm btn-dark ms-2" onclick="iris_mail_poll_now();">Poll now</button>{{ help_tip('mail.polling') }}</div>{% endif %}
             </div>
         </div>
         <div class="card-body">
                                 <h2 class="mt-4">Mail Rules</h2>
                                 <p>Evaluated in priority order (lowest first); the first enabled match wins. A <b>fallback</b> rule always runs after every ordinary rule; with no conditions it matches anything. Rules decide which customer an alert lands under. Optional AI triage, switched on in Server settings, can refine each alert's severity and classification.{{ help_tip('mail.ai_triage') }}</p>
                                 <div class="mb-2">
-                                    <button type="button" class="btn btn-sm btn-dark" onclick="iris_mail_rule_new();">Add rule</button>
+                                    {% if can_write %}<button type="button" class="btn btn-sm btn-dark" onclick="iris_mail_rule_new();">Add rule</button>{% endif %}
                                     <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_mail_rules_load();">Refresh</button>
                                 </div>
                                 <table class="table table-sm table-striped" id="iris-mail-rules-table">
@@ -95,19 +99,19 @@
                                     </div>
                                     <label>Conditions <small class="text-muted">— all must match (AND). Empty list matches everything.</small></label>{{ help_tip('mail.conditions') }}
                                     <div id="mr-conditions"></div>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary mb-2" onclick="iris_mail_cond_add();">+ condition</button>
+                                    {% if can_write %}<button type="button" class="btn btn-sm btn-outline-secondary mb-2" onclick="iris_mail_cond_add();">+ condition</button>{% endif %}
                                     <div class="row mb-2">
                                         <div class="col-md-8">
                                             <label for="mr-test-sample">Test sample <small class="text-muted">— a subject line to match against</small></label>{{ help_tip('mail.test') }}
                                             <input type="text" class="form-control" id="mr-test-sample" placeholder="[ALERT] something suspicious">
                                         </div>
                                         <div class="col-md-4 pt-4">
-                                            <button type="button" class="btn btn-sm btn-dark" onclick="iris_mail_rule_test();">Test conditions</button>
+                                            {% if can_write %}<button type="button" class="btn btn-sm btn-dark" onclick="iris_mail_rule_test();">Test conditions</button>{% endif %}
                                             <span id="mr-test-result" class="ms-2"></span>
                                         </div>
                                     </div>
                                     <div class="mt-2">
-                                        <button type="button" class="btn btn-sm btn-primary" onclick="iris_mail_rule_save();">Save rule</button>
+                                        {% if can_write %}<button type="button" class="btn btn-sm btn-primary" onclick="iris_mail_rule_save();">Save rule</button>{% endif %}
                                         <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_mail_rule_cancel();">Cancel</button>
                                         <span id="mr-save-result" class="ms-2"></span>
                                     </div>

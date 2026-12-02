@@ -355,6 +355,8 @@ $(function () {
         window.location = '/api/v2/customer-assets/export' + iris_ca_filter_qs();
     });
 
+    /* GitHub #196: the Import / Scan buttons exist only for customer_assets_manage (and administrators);
+       jQuery binds nothing when they are left out. */
     $('#iris-ca-import-btn').on('click', function () {
         $('#iris-ca-import-file').trigger('click');
     });
@@ -396,7 +398,7 @@ $(function () {
                 setTimeout(iris_ca_load, 4000);
             } else if (j.__status === 403) {
                 $('#iris-ca-action-result').html('<span class="text-danger">scan '
-                    + 'requires administrator</span>');
+                    + 'needs the customer_assets_manage permission</span>');
             } else {
                 $('#iris-ca-action-result').html('<span class="text-danger">scan '
                     + 'failed (HTTP ' + j.__status + ')</span>');

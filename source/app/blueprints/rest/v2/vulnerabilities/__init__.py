@@ -123,7 +123,9 @@ def vulnerability_vocab():
     from app.iris_engine.vuln_cve_org import lookup_enabled
     out = vb.vocab()
     out['cve_lookup_enabled'] = lookup_enabled()
-    out['can_merge'] = _is_admin()
+    # GitHub #196: merge and delete belong to vulnerabilities_delete (server administrators keep them).
+    out['can_merge'] = (ac_current_user_has_permission(Permissions.vulnerabilities_delete)
+                        or ac_current_user_has_permission(Permissions.server_administrator))
     return response_api_success(out)
 
 
@@ -199,7 +201,7 @@ def update_vulnerability(vid):
 
 
 @vulnerabilities_blueprint.route('/manage/vulnerabilities/<int:vid>', methods=['DELETE'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.vulnerabilities_delete, Permissions.server_administrator)
 def delete_vulnerability(vid):
     v = _vuln_or_404(vid)
     if v is None:
@@ -212,7 +214,7 @@ def delete_vulnerability(vid):
 
 
 @vulnerabilities_blueprint.route('/manage/vulnerabilities/<int:vid>/merge', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.vulnerabilities_delete, Permissions.server_administrator)
 def merge_vulnerability(vid):
     source = _vuln_or_404(vid)
     if source is None:

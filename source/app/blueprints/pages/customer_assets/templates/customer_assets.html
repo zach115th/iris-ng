@@ -50,12 +50,15 @@
             </div>
             <div>
                 <a class="btn btn-sm btn-outline-secondary" id="iris-ca-export" href="#">Export CSV</a>
+                {# GitHub #196: importing and scanning are customer_assets_manage's (administrators keep them). #}
+                {% if user_has_perm(std_permissions.customer_assets_manage, std_permissions.server_administrator) %}
                 <button type="button" class="btn btn-sm btn-outline-secondary ms-1" id="iris-ca-import-btn">Import CSV</button>
                 {{ help_tip('registry.csv') }}
                 <input type="file" id="iris-ca-import-file" accept=".csv" style="display: none;">
                 <button type="button" class="btn btn-sm btn-outline-secondary ms-1" id="iris-ca-scan"
-                        title="Rebuild the registry from every case and alert asset (admin)">Scan cases</button>
+                        title="Rebuild the registry from every case and alert asset">Scan cases</button>
                 {{ help_tip('registry.scan') }}
+                {% endif %}
                 <span id="iris-ca-action-result" class="ms-2" style="font-size: 0.8rem;"></span>
             </div>
         </div>

@@ -66,7 +66,7 @@ def banners_active():
 
 
 @manage_banners_rest_blueprint.route('/manage/banners/list', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.banners_manage, Permissions.server_administrator)
 def banners_list():
     rows = AnnouncementBanner.query.order_by(AnnouncementBanner.created_at.desc()).all()
     return response_success('', data=[_dump(b) for b in rows])
@@ -89,7 +89,7 @@ def _read_banner_payload(existing=None):
 
 
 @manage_banners_rest_blueprint.route('/manage/banners/add', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.banners_manage, Permissions.server_administrator)
 def banners_add():
     try:
         message, level, is_active = _read_banner_payload()
@@ -105,7 +105,7 @@ def banners_add():
 
 
 @manage_banners_rest_blueprint.route('/manage/banners/update/<int:banner_id>', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.banners_manage, Permissions.server_administrator)
 def banners_update(banner_id):
     banner = db.session.get(AnnouncementBanner, banner_id)
     if banner is None:
@@ -120,7 +120,7 @@ def banners_update(banner_id):
 
 
 @manage_banners_rest_blueprint.route('/manage/banners/delete/<int:banner_id>', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.banners_manage, Permissions.server_administrator)
 def banners_delete(banner_id):
     banner = db.session.get(AnnouncementBanner, banner_id)
     if banner is None:

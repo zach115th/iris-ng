@@ -140,7 +140,7 @@ def _merge_steps(flow: InvestigationFlow, cleaned: list):
 # ------------------------------------------------------------ flow definitions
 
 @flows_blueprint.route('/investigation-flows', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.investigation_flows_read, Permissions.investigation_flows_write, Permissions.server_administrator)
 def list_flows():
     flows = (InvestigationFlow.query
              .order_by(InvestigationFlow.priority.asc(), InvestigationFlow.id.asc())
@@ -149,7 +149,7 @@ def list_flows():
 
 
 @flows_blueprint.route('/investigation-flows', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.investigation_flows_write, Permissions.server_administrator)
 def create_flow():
     data = request.get_json() or {}
     steps = data.pop('steps', None)
@@ -171,7 +171,7 @@ def create_flow():
 
 
 @flows_blueprint.route('/investigation-flows/<int:flow_id>', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.investigation_flows_read, Permissions.investigation_flows_write, Permissions.server_administrator)
 def get_flow(flow_id):
     flow = db.session.get(InvestigationFlow, flow_id)
     if flow is None:
@@ -180,7 +180,7 @@ def get_flow(flow_id):
 
 
 @flows_blueprint.route('/investigation-flows/<int:flow_id>', methods=['PUT'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.investigation_flows_write, Permissions.server_administrator)
 def update_flow(flow_id):
     flow = db.session.get(InvestigationFlow, flow_id)
     if flow is None:
@@ -203,7 +203,7 @@ def update_flow(flow_id):
 
 
 @flows_blueprint.route('/investigation-flows/<int:flow_id>', methods=['DELETE'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.investigation_flows_write, Permissions.server_administrator)
 def delete_flow(flow_id):
     flow = db.session.get(InvestigationFlow, flow_id)
     if flow is None:
@@ -219,7 +219,7 @@ def delete_flow(flow_id):
 
 
 @flows_blueprint.route('/investigation-flows/test', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.investigation_flows_write, Permissions.server_administrator)
 def test_flow():
     """Dry-run the condition tree against alert_ids or the newest last_n
     alerts. Same shape as the clustering-rule test."""
@@ -256,7 +256,7 @@ def test_flow():
 
 
 @flows_blueprint.route('/investigation-flows/deploy', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.investigation_flows_write, Permissions.server_administrator)
 def deploy_flows_endpoint():
     data = request.get_json(silent=True) or {}
     flow_id = data.get('flow_id')

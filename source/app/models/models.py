@@ -1689,12 +1689,16 @@ class WarRoomGuest(db.Model):
     # iris-ng: the @-mention handle (unique per room; minted from the display
     # name, lead-editable). NULL on rows from before the column: minted on read.
     handle = Column(String(64), nullable=True)
+    # iris-ng (GitHub #196): the guest's own room role, observer or responder (never lead); a team that carries
+    # a role can raise it, never past responder (business/war_rooms.effective_guest_role).
+    role = Column(String(16), nullable=False, default='responder', server_default=text("'responder'"))
 
     inviter = relationship('User', foreign_keys=[invited_by])
 
     __table_args__ = (
         UniqueConstraint('room_id', 'email', name='uq_war_room_guest_room_email'),
         UniqueConstraint('room_id', 'handle', name='uq_war_room_guest_room_handle'),
+        CheckConstraint("role IN ('observer', 'responder')", name='ck_war_room_guest_role'),
     )
 
     @property
@@ -1721,8 +1725,10 @@ class WarRoomCaseLink(db.Model):
 
 class WarRoomTeam(db.Model):
     """Per-room @-mention group (v3 Teams tab). The name is what people
-    type after @ — mentioning a team notifies every member. Grouping only:
-    team membership never grants anything (the room ACL admits)."""
+    type after @ — mentioning a team notifies every member. Since GitHub #196 a
+    team may carry a room role (NULL = none): its members - users and guests -
+    act with the highest of their own role and their teams' (a guest at most
+    responder). It never makes anyone a member: the room ACL still admits."""
     __tablename__ = 'war_room_team'
 
     id = Column(BigInteger, primary_key=True)
@@ -1740,6 +1746,8 @@ class WarRoomTeam(db.Model):
 
     creator = relationship('User')
     creator_guest = relationship('WarRoomGuest', foreign_keys=[created_by_guest_id])
+    # iris-ng (GitHub #196): the room role the team gives its members (lead / responder / observer), or NULL.
+    role = Column(String(16), nullable=True)
     members = relationship('WarRoomTeamMember', back_populates='team',
                            cascade='all, delete-orphan')
     # iris-ng guests: guests grouped into the team beside the users.
@@ -1748,6 +1756,8 @@ class WarRoomTeam(db.Model):
 
     __table_args__ = (
         UniqueConstraint('room_id', 'name', name='uq_war_room_team_name'),
+        CheckConstraint("role IS NULL OR role IN ('lead', 'responder', 'observer')",
+                        name='ck_war_room_team_role'),
     )
 
 

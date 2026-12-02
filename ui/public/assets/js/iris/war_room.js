@@ -92,6 +92,8 @@ function iris_wroom_can(minRole) {
     var rank = {observer: 1, responder: 2, lead: 3};
     var role = IRIS_WROOM._room ? IRIS_WROOM._room.my_role : null;
     if (!role) return false;
+    /* GitHub #196: someone reading the room through war_rooms_read_all changes nothing in it. */
+    if (IRIS_WROOM._room.reads_only) return false;
     return rank[role] >= rank[minRole];
 }
 
@@ -126,7 +128,7 @@ function iris_wroom_render_header() {
     var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug',
                   'Sep', 'Oct', 'Nov', 'Dec'];
     var leadCount = (r.members || []).filter(function (m) {
-        return m.role === 'lead'; }).length;
+        return (m.effective_role || m.role) === 'lead'; }).length;
     var crown = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.735H5.81a1 1 0 0 1-.957-.735L2.02 6.02a.5.5 0 0 1 .798-.52l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>';
     document.getElementById('iris-wr-meta').innerHTML =
         (created ? 'Created ' + months[created.getMonth()] + ' ' +
@@ -204,6 +206,18 @@ function iris_wroom_render_header() {
        button are gated in their own render functions. */
 }
 
+/* GitHub #196: the role a member acts with; when a team raised it, the chip names the team(s). */
+function iris_wroom_role_chip(m) {
+    var eff = m.effective_role || m.role;
+    var raised = !!m.team_role && eff !== m.role;
+    var from = (m.team_role_from || []).map(function (n) { return '@' + n; }).join(', ');
+    return '<span class="iris-wr-mb-chip' + (eff === 'lead' ? ' lead' : '') + '"' +
+        (raised ? ' title="Own role: ' + iris_wroom_esc(m.role) + '; ' + iris_wroom_esc(eff) +
+            ' through ' + iris_wroom_esc(from) + '"' : '') + '>' + iris_wroom_esc(eff) +
+        (raised ? ' <span class="iris-wr-mb-via" style="opacity:0.7;">via ' + iris_wroom_esc(from) + '</span>' : '') +
+        '</span>';
+}
+
 function iris_wroom_render_members() {
     var members = IRIS_WROOM._room.members || [];
     document.getElementById('iris-wr-member-count').textContent =
@@ -220,15 +234,13 @@ function iris_wroom_render_members() {
                last-lead protection is server-side either way). */
             var removable = lead || m.user_id === IRIS_WROOM._myUserId;
             return '<div class="iris-wr-mb-row">' +
-                (m.role === 'lead' ? crown : '') +
+                ((m.effective_role || m.role) === 'lead' ? crown : '') +
                 '<span class="iris-wr-mb-name">' +
                 iris_wroom_esc(m.user_name) + '</span>' +
                 (m.user_login
                     ? '<span class="iris-wr-mb-login">@' +
                       iris_wroom_esc(m.user_login) + '</span>' : '') +
-                '<span class="iris-wr-mb-chip' +
-                (m.role === 'lead' ? ' lead' : '') + '">' +
-                iris_wroom_esc(m.role) + '</span>' +
+                iris_wroom_role_chip(m) +
                 (removable
                     ? '<a href="#" class="iris-wr-member-remove iris-wr-nt-toolbtn" ' +
                       'data-user-id="' + m.user_id + '" title="' +
@@ -253,9 +265,29 @@ function iris_wroom_load_teams() {
     });
 }
 
+/* GitHub #196: a lead sets the room role a team gives its members; everyone else sees it as a chip. */
+function iris_wroom_tm_role(t, lead) {
+    if (lead) {
+        var opts = [['', 'No role'], ['observer', 'Observer'], ['responder', 'Responder'], ['lead', 'Lead']];
+        return '<select class="iris-wr-tm-rolesel" data-team-id="' + parseInt(t.id, 10) + '" ' +
+            'title="The room role this team gives its members (a guest at most responder)" ' +
+            'style="background:transparent; border:1px solid rgba(255,255,255,0.12); border-radius:6px; ' +
+            'color:#c8c8d0; font-size:0.72rem; padding:0 4px;">' +
+            opts.map(function (o) {
+                return '<option value="' + o[0] + '"' + ((t.role || '') === o[0] ? ' selected' : '') + '>' +
+                    o[1] + '</option>';
+            }).join('') + '</select>';
+    }
+    return t.role
+        ? '<span class="iris-wr-mb-chip iris-wr-tm-rolechip' + (t.role === 'lead' ? ' lead' : '') +
+          '" title="Its members act at least as ' + iris_wroom_esc(t.role) + '">' + iris_wroom_esc(t.role) + '</span>'
+        : '';
+}
+
 function iris_wroom_tm_render() {
     var s = IRIS_WROOM_TM;
     var canEdit = iris_wroom_can('responder') && iris_wroom_active();
+    var lead = iris_wroom_can('lead') && iris_wroom_active() && !IRIS_WROOM._guest;
     document.getElementById('iris-wr-team-newbtn').style.display =
         canEdit ? '' : 'none';
     document.getElementById('iris-wr-team-count').textContent =
@@ -267,6 +299,8 @@ function iris_wroom_tm_render() {
     document.getElementById('iris-wr-tm-list').innerHTML =
         s.teams.map(function (t) {
             var hidden = s.hidden[t.id];
+            /* GitHub #196: only a lead changes a team that carries a role (the server refuses anyone else). */
+            var teamEdit = canEdit && (!t.role || lead);
             var chips = '';
             if (!hidden) {
                 /* Members are users OR guests (is_guest); a guest chip removes
@@ -275,7 +309,7 @@ function iris_wroom_tm_render() {
                     return '<span class="iris-wr-tm-chip">' +
                         iris_wroom_esc(m.user_name) +
                         (m.is_guest ? ' <span class="text-muted" style="font-size:0.7rem;">guest</span>' : '') +
-                        (canEdit
+                        (teamEdit
                             ? '<a href="#" class="iris-wr-tm-rmmember" ' +
                               'data-team-id="' + t.id + '"' +
                               (m.is_guest ? ' data-guest-id="' + m.guest_id + '"'
@@ -318,11 +352,12 @@ function iris_wroom_tm_render() {
                 '</span>' +
                 '<span class="iris-wr-tm-sub">' + t.members.length +
                 ' member' + (t.members.length === 1 ? '' : 's') + '</span>' +
+                iris_wroom_tm_role(t, lead) +
                 '<span class="ms-auto" style="display:inline-flex; gap:14px; align-items:center;">' +
                 '<a href="#" class="iris-wr-tm-act iris-wr-tm-hide" ' +
                 'data-team-id="' + t.id + '">' + (hidden ? 'Show' : 'Hide') +
                 '</a>' +
-                (canEdit
+                (teamEdit
                     ? '<a href="#" class="iris-wr-tm-act iris-wr-tm-add" ' +
                       'data-team-id="' + t.id + '">+ Add</a>' +
                       '<a href="#" class="iris-wr-tm-act iris-wr-tm-del" ' +
@@ -532,7 +567,7 @@ function iris_wroom_load_stream() {
 function iris_wroom_render_poll(p, time) {
     var total = Math.max.apply(null, [1].concat(p.options.map(function (o) {
         return o.count; })));
-    var canVote = !p.closed && IRIS_WROOM._room && IRIS_WROOM._room.my_role;
+    var canVote = !p.closed && IRIS_WROOM._room && IRIS_WROOM._room.my_role && !IRIS_WROOM._room.reads_only;
     var opts = p.options.map(function (o) {
         var pct = p.total_voters
             ? Math.round(100 * o.count / Math.max(1, p.total_voters)) : 0;
@@ -4198,6 +4233,20 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     document.getElementById('iris-wr-tm-list')
         .addEventListener('change', function (e) {
+            var rs = e.target.closest('.iris-wr-tm-rolesel');
+            if (rs) {
+                var wanted = {observer: 'observer', responder: 'responder', lead: 'lead'}[rs.value] || null;
+                iris_wroom_api('PUT', '/teams/' + parseInt(rs.getAttribute('data-team-id'), 10) + '/role',
+                    {role: wanted})
+                    .then(function (res) {
+                        if (!res.ok) { window.alert(res.j.message || 'Role refused'); }
+                        else { IRIS_WROOM_TM.teams = res.j.teams || []; }
+                        iris_wroom_tm_render();
+                        /* The members' roles moved with it. */
+                        iris_wroom_load_room();
+                    });
+                return;
+            }
             var sel = e.target.closest('.iris-wr-tm-addsel');
             if (!sel || !sel.value) return;
             var isGuest = sel.value.indexOf('g:') === 0;
@@ -4611,6 +4660,12 @@ function iris_wroom_render_guests() {
             acts = '<span style="margin-left:auto; display:flex; gap:10px; font-size:0.78rem;">' +
                 (st === 'active'
                     ? '<a href="#" class="iris-wr-guest-act" data-act="extend" data-guest-id="' + g.id + '" title="Extend by 14 days">+14d</a>' : '') +
+                /* GitHub #196: the guest's own role - observer (reads) or responder (takes part). */
+                '<a href="#" class="iris-wr-guest-act" data-act="role" data-guest-id="' + g.id + '" data-role="' +
+                (g.role === 'observer' ? 'responder' : 'observer') + '" title="' +
+                (g.role === 'observer' ? 'Let this guest take part (post, tasks, notes)'
+                                       : 'Make this guest read only') + '">' +
+                (g.role === 'observer' ? 'Make responder' : 'Make observer') + '</a>' +
                 '<a href="#" class="iris-wr-guest-act" data-act="handle" data-guest-id="' + g.id + '" data-handle="' + iris_wroom_esc(g.handle || '') + '" title="Change the @-mention handle">Handle</a>' +
                 '<a href="#" class="iris-wr-guest-act" data-act="rotate" data-guest-id="' + g.id + '" title="Issue a new invitation link (the previous one stops working)">New link</a>' +
                 (st === 'active'
@@ -4626,7 +4681,10 @@ function iris_wroom_render_guests() {
             '<span class="iris-wr-mb-name">' + iris_wroom_esc(g.display_name || '') + '</span>' +
             (g.handle ? '<span class="iris-wr-mb-login" title="Mention this guest with @' + iris_wroom_esc(g.handle) + '">@' + iris_wroom_esc(g.handle) + '</span>' : '') +
             (g.organisation ? '<span class="iris-wr-mb-login">' + iris_wroom_esc(g.organisation) + '</span>' : '') +
-            '<span class="iris-wr-mb-chip">guest</span>' +
+            '<span class="iris-wr-mb-chip iris-wr-guest-role" title="' +
+            (g.effective_role && g.effective_role !== g.role
+                ? 'Own role: ' + iris_wroom_esc(g.role) + '; raised by a team' : 'Guest role') + '">guest \u00b7 ' +
+            iris_wroom_esc(g.effective_role || g.role || 'responder') + '</span>' +
             (g.locked ? '<span class="iris-wr-mb-chip" title="Too many failed sign-ins; clears after 15 minutes or a password reset">locked</span>' : '') +
             '<span class="iris-wr-rail-hint" style="margin-left:6px;">' + iris_wroom_esc(st) + until + ' \u00b7 ' + seen + '</span>' +
             acts + '</div>';
@@ -4697,6 +4755,7 @@ function iris_wroom_guest_invite() {
         organisation: document.getElementById('iris-wr-mbadd-g-org').value.trim(),
         email: document.getElementById('iris-wr-mbadd-g-email').value.trim(),
         days: parseInt(document.getElementById('iris-wr-mbadd-g-days').value, 10) || 14,
+        role: (document.getElementById('iris-wr-mbadd-g-role') || {}).value === 'observer' ? 'observer' : 'responder',
         password: document.getElementById('iris-wr-mbadd-g-password').value,
         send_email: document.getElementById('iris-wr-mbadd-g-mail').checked
     };
@@ -4756,6 +4815,12 @@ function iris_wroom_guests_bind() {
             if (nh === null) return;
             iris_wroom_api('PUT', '/guests/' + gid, {handle: nh}).then(function (res) {
                 if (!res.ok) { window.alert(res.j.message || 'Handle refused'); return; }
+                iris_wroom_load_room();
+            });
+        } else if (act === 'role') {
+            var nr = a.getAttribute('data-role') === 'observer' ? 'observer' : 'responder';
+            iris_wroom_api('PUT', '/guests/' + parseInt(gid, 10) + '/role', {role: nr}).then(function (res) {
+                if (!res.ok) { window.alert(res.j.message || 'Role refused'); return; }
                 iris_wroom_load_room();
             });
         } else if (act === 'extend') {

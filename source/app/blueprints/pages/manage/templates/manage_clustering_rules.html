@@ -6,6 +6,10 @@
 {% endblock stylesheets %}
 
 {% block content %}
+{% set can_write = user_has_perm(std_permissions.clustering_rules_write, std_permissions.server_administrator) %}
+{# GitHub #196: a reader (the *_read permission) sees the rules and opens them; the changes are a
+   writer's. The buttons the script draws per row are hidden here; the page's own are left out. #}
+{% if not can_write %}<style>.iris-clu-rule-del, .iris-clu-rule-backfill { display: none !important; }</style>{% endif %}
 {% if current_user.is_authenticated %}
 <div class="page-inner">
 {% set settings_active = 'clustering_rules' %}
@@ -34,7 +38,7 @@
 
                                 <div class="mb-2">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="iris_clu_rules_load();">Refresh</button>
-                                    <button type="button" class="btn btn-sm btn-primary ms-2" onclick="iris_clu_rule_new();">New rule</button>
+                                    {% if can_write %}<button type="button" class="btn btn-sm btn-primary ms-2" onclick="iris_clu_rule_new();">New rule</button>{% endif %}
                                 </div>
                                 <table class="table table-sm table-striped" id="iris-clu-rules-table">
                                     <thead><tr><th>Priority {{ help_tip('crule.priority') }}</th><th>Name</th><th>Conditions {{ help_tip('crule.conditions') }}</th><th>Correlation keys {{ help_tip('cluster.fingerprint') }}</th><th>Window (min) {{ help_tip('crule.window') }}</th><th>Enabled</th><th class="text-end">Actions</th></tr></thead>
@@ -84,13 +88,13 @@
                                             <input type="number" class="form-control" id="cr-test-lastn" value="20" min="1" max="200">
                                         </div>
                                         <div class="col-md-8 pt-4">
-                                            <button type="button" class="btn btn-sm btn-dark" onclick="iris_clu_rule_test();">Test conditions</button>
+                                            {% if can_write %}<button type="button" class="btn btn-sm btn-dark" onclick="iris_clu_rule_test();">Test conditions</button>{% endif %}
                                             <span id="cr-test-result" class="ms-2"></span>
                                         </div>
                                     </div>
                                     <div id="cr-test-detail" class="mb-2" style="font-size: 0.8rem;"></div>
                                     <div class="mt-2">
-                                        <button type="button" class="btn btn-sm btn-primary" onclick="iris_clu_rule_save();">Save rule</button>
+                                        {% if can_write %}<button type="button" class="btn btn-sm btn-primary" onclick="iris_clu_rule_save();">Save rule</button>{% endif %}
                                         <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_clu_rule_cancel();">Cancel</button>
                                         <span id="cr-save-result" class="ms-2"></span>
                                     </div>

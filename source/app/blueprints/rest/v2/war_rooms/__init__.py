@@ -37,6 +37,7 @@ import json
 
 from flask import Blueprint
 from flask import Response
+from flask import g as flask_g
 from flask import request
 from flask_login import current_user
 
@@ -45,7 +46,6 @@ from app.blueprints.access_controls import ac_api_requires  # noqa: F401 (non-ro
 from app.blueprints.access_controls import ac_room_api_requires
 from app.blueprints.access_controls import current_room_principal
 from app.blueprints.responses import response_error
-from app.business.war_room_guests import GUEST_ROLE
 from app.blueprints.rest.endpoints import response
 from app.blueprints.rest.endpoints import response_api_error
 from app.blueprints.rest.endpoints import response_api_not_found
@@ -79,6 +79,11 @@ from app.business.war_rooms import rooms_for_user
 from app.business.war_rooms import set_member_role
 from app.business.war_rooms import update_room
 from app.business.war_rooms import user_room_role
+from app.business.war_rooms import effective_guest_role
+from app.business.war_rooms import effective_user_role
+from app.business.war_rooms import highest_role
+from app.business.war_rooms import room_team_roles
+from app.business.war_rooms import user_team_roles_by_room
 from app.iris_engine.access_control.utils import ac_current_user_has_permission
 from app.iris_engine.access_control.utils import ac_fast_check_user_has_case_access
 from app.iris_engine.access_control.utils import ac_get_fast_user_cases_access
@@ -121,7 +126,7 @@ def _is_guest():
 
 
 def _my_role(room):
-    return 'guest' if _is_guest() else user_room_role(room.id, current_user.id)
+    return 'guest' if _is_guest() else effective_user_role(room.id, current_user.id)
 
 
 def _resolve(room_id, min_role, guests=False):
@@ -131,7 +136,12 @@ def _resolve(room_id, min_role, guests=False):
 
     iris-ng guests: a portal session is admitted ONLY when the route passes
     `guests=True` (deny by default), only for the room it is bound to, and
-    always as a `responder`-level participant — never a lead."""
+    always at most a `responder` — never a lead.
+
+    GitHub #196: the role is the EFFECTIVE one - a member's own raised by the roles of their teams, a guest's own
+    (observer or responder) raised by theirs, capped at responder. A non-member holding war_rooms_read_all
+    reads the room as an observer and may only GET (`flask_g.room_reads_only`); a server administrator is a
+    lead in every room, as before."""
     room = get_room(room_id)
     if room is None:
         return None, None, response_api_not_found()
@@ -141,13 +151,20 @@ def _resolve(room_id, min_role, guests=False):
             return None, None, response_api_not_found()
         if not guests:
             return None, None, response_error('Guests cannot do this in the room', status=403)
-        if not role_at_least(GUEST_ROLE, min_role):
+        guest_role = effective_guest_role(p.guest)
+        if not role_at_least(guest_role, min_role):
             return None, None, response_api_error('Insufficient room role')
-        return room, GUEST_ROLE, None
-    role = user_room_role(room_id, current_user.id)
+        return room, guest_role, None
+    role = effective_user_role(room_id, current_user.id)
     if role is None:
         if ac_current_user_has_permission(Permissions.server_administrator):
             role = 'lead'
+        elif ac_current_user_has_permission(Permissions.war_rooms_read_all):
+            if request.method not in ('GET', 'HEAD'):
+                return None, None, response_error(
+                    'You can read this room but are not a member of it: a lead can add you.', status=403)
+            flask_g.room_reads_only = True
+            role = 'observer'
         else:
             return None, None, response_api_not_found()
     if not role_at_least(role, min_role):
@@ -190,12 +207,17 @@ def _room_row(room, role=None):
     }
 
 
-def _member_row(m):
+def _member_row(m, team_roles=None):
+    # GitHub #196: `role` is the member's own; `effective_role` the one they act with, raised by
+    # `team_role` (the highest role their teams carry, given by the teams named in `team_role_from`).
+    team_role, team_names = (team_roles or {}).get(m.user_id, (None, []))
     return {
         'user_id': m.user_id,
         'user_name': m.user.name if m.user else 'deleted user',
         'user_login': m.user.user if m.user else None,
         'role': m.role, 'added_at': _iso(m.added_at),
+        'team_role': team_role, 'team_role_from': list(team_names),
+        'effective_role': highest_role(m.role, team_role),
     }
 
 
@@ -220,8 +242,12 @@ def list_war_rooms():
     # chips (All / Open / Active / Standby / Closed). iris-ng 2026-11-10:
     # archived rooms too (`archived`), unless ?archived=0 or ?archived=1;
     # `can_manage` = this viewer may archive, restore and file the room.
-    all_rooms = ac_current_user_has_permission(Permissions.server_administrator)
+    # GitHub #196: war_rooms_read_all lists every room too (reading only); a member's role is the effective one.
+    is_admin = ac_current_user_has_permission(Permissions.server_administrator)
+    all_rooms = is_admin or ac_current_user_has_permission(Permissions.war_rooms_read_all)
     rows = rooms_for_user(current_user.id, all_rooms=all_rooms)
+    team_roles = user_team_roles_by_room(current_user.id)
+    rows = [(room, highest_role(role, team_roles.get(room.id)) if role else None) for room, role in rows]
     wanted = request.args.get('archived', 'any')
     if wanted in ('0', 'false'):
         rows = [(room, role) for room, role in rows if room.archived_on is None]
@@ -230,13 +256,13 @@ def list_war_rooms():
     out = []
     for room, role in rows:
         r = _room_row(room, role)
-        r['can_manage'] = role == 'lead' or all_rooms
+        r['can_manage'] = role == 'lead' or is_admin
         out.append(r)
     return response_api_success({'rooms': out})
 
 
 @war_rooms_blueprint.route('/war-rooms', methods=['POST'])
-@ac_room_api_requires()
+@ac_room_api_requires(Permissions.war_rooms_create, Permissions.server_administrator)
 def create_war_room():
     data = request.get_json(silent=True) or {}
     try:
@@ -257,7 +283,10 @@ def get_war_room(room_id):
         return err
     out = _room_row(room, role)
     out['viewer_id'] = _uid()
-    out['members'] = [_member_row(m) for m in
+    # GitHub #196: true for a non-member reading the room through war_rooms_read_all.
+    out['reads_only'] = bool(flask_g.get('room_reads_only'))
+    team_roles, _guest_team_roles = room_team_roles(room.id)
+    out['members'] = [_member_row(m, team_roles) for m in
                       WarRoomMember.query.filter_by(room_id=room.id).all()]
     # Guests get the read-only view of every attached case (no customer, no
     # owner, no counts, no deep link); members get the ACL-shaped rows.
@@ -433,7 +462,7 @@ def _parse_iso_date(value):
 
 
 @war_rooms_blueprint.route('/war-rooms/promote-cluster', methods=['POST'])
-@ac_room_api_requires()
+@ac_room_api_requires(Permissions.war_rooms_create, Permissions.server_administrator)
 def promote_cluster():
     """Promote a computed correlation cluster into a war room — explicit
     click only, never automatic (user rule). The report is recomputed
@@ -574,11 +603,11 @@ def create_war_room_team(room_id):
 @ac_room_api_requires()
 def delete_war_room_team(room_id, team_id):
     from app.business.war_rooms import delete_team
-    room, _, err = _resolve(room_id, 'responder', guests=True)
+    room, role, err = _resolve(room_id, 'responder', guests=True)
     if err:
         return err
     try:
-        delete_team(room, team_id)
+        delete_team(room, team_id, actor_role=role)
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     return response_api_success({'deleted': team_id})
@@ -590,12 +619,12 @@ def delete_war_room_team(room_id, team_id):
 def add_war_room_team_member(room_id, team_id):
     from app.business.war_rooms import add_team_member
     from app.business.war_rooms import list_teams
-    room, _, err = _resolve(room_id, 'responder', guests=True)
+    room, role, err = _resolve(room_id, 'responder', guests=True)
     if err:
         return err
     data = request.get_json(silent=True) or {}
     try:
-        add_team_member(room, team_id, int(data.get('user_id') or 0))
+        add_team_member(room, team_id, int(data.get('user_id') or 0), actor_role=role)
     except (ValueError, TypeError):
         return response_api_error('Invalid user_id')
     except BusinessProcessingError as e:
@@ -610,11 +639,11 @@ def add_war_room_team_member(room_id, team_id):
 def remove_war_room_team_member(room_id, team_id, user_id):
     from app.business.war_rooms import list_teams
     from app.business.war_rooms import remove_team_member
-    room, _, err = _resolve(room_id, 'responder', guests=True)
+    room, role, err = _resolve(room_id, 'responder', guests=True)
     if err:
         return err
     try:
-        remove_team_member(room, team_id, user_id)
+        remove_team_member(room, team_id, user_id, actor_role=role)
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     return response_api_success({'teams': list_teams(room)})
@@ -627,12 +656,12 @@ def add_war_room_team_guest(room_id, team_id):
     """iris-ng guests in teams (maintainer 2026-09-30): body {guest_id}."""
     from app.business.war_rooms import add_team_guest
     from app.business.war_rooms import list_teams
-    room, _, err = _resolve(room_id, 'responder', guests=True)
+    room, role, err = _resolve(room_id, 'responder', guests=True)
     if err:
         return err
     data = request.get_json(silent=True) or {}
     try:
-        add_team_guest(room, team_id, int(data.get('guest_id') or 0))
+        add_team_guest(room, team_id, int(data.get('guest_id') or 0), actor_role=role)
     except (ValueError, TypeError):
         return response_api_error('Invalid guest_id')
     except BusinessProcessingError as e:
@@ -647,11 +676,30 @@ def add_war_room_team_guest(room_id, team_id):
 def remove_war_room_team_guest(room_id, team_id, guest_id):
     from app.business.war_rooms import list_teams
     from app.business.war_rooms import remove_team_guest
-    room, _, err = _resolve(room_id, 'responder', guests=True)
+    room, role, err = _resolve(room_id, 'responder', guests=True)
     if err:
         return err
     try:
-        remove_team_guest(room, team_id, guest_id)
+        remove_team_guest(room, team_id, guest_id, actor_role=role)
+    except BusinessProcessingError as e:
+        return response_api_error(str(e))
+    return response_api_success({'teams': list_teams(room)})
+
+
+@war_rooms_blueprint.route('/war-rooms/<int:room_id>/teams/<int:team_id>/role', methods=['PUT'])
+@ac_room_api_requires()
+def set_war_room_team_role(room_id, team_id):
+    """GitHub #196: a lead gives the team a room role - body {role: lead | responder | observer | null}."""
+    from app.business.war_rooms import list_teams
+    from app.business.war_rooms import set_team_role
+    room, _, err = _resolve(room_id, 'lead')
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    try:
+        set_team_role(room, team_id, data.get('role'))
+    except (ValueError, TypeError):
+        return response_api_error('Invalid team')
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     return response_api_success({'teams': list_teams(room)})
@@ -1628,6 +1676,7 @@ from app.business.war_room_guests import revoke_guest
 from app.business.war_room_guests import rotate_secret
 from app.business.war_room_guests import serialize_guest
 from app.business.war_room_guests import set_guest_handle
+from app.business.war_room_guests import set_guest_role
 from app.business.war_room_guests import smtp_configured
 
 
@@ -1677,7 +1726,8 @@ def invite_war_room_guest(room_id):
     try:
         gst, secret, password = create_guest(room, current_user.id, data.get('email'),
                                              data.get('display_name'), data.get('organisation'),
-                                             days=data.get('days'), password=data.get('password'))
+                                             days=data.get('days'), password=data.get('password'),
+                                             role=data.get('role'))
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     url = invite_url(secret, request.url_root)
@@ -1738,6 +1788,21 @@ def update_war_room_guest(room_id, guest_id):
     data = request.get_json(silent=True) or {}
     try:
         gst = set_guest_handle(room, guest_id, data.get('handle'))
+    except BusinessProcessingError as e:
+        return response_api_error(str(e))
+    return response_api_success(serialize_guest(gst, room, manage=True))
+
+
+@war_rooms_blueprint.route('/war-rooms/<int:room_id>/guests/<int:guest_id>/role', methods=['PUT'])
+@ac_room_api_requires()
+def set_war_room_guest_role(room_id, guest_id):
+    """GitHub #196: a lead sets the guest's own role - body {role: observer | responder}."""
+    room, _, err = _resolve(room_id, 'lead')
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    try:
+        gst = set_guest_role(room, guest_id, data.get('role'))
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     return response_api_success(serialize_guest(gst, room, manage=True))

@@ -277,7 +277,7 @@ def get_customer_asset_sightings(asset_id):
 
 
 @customer_assets_blueprint.route('/customer-assets/<int:asset_id>', methods=['DELETE'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.customer_assets_manage, Permissions.server_administrator)
 def delete_customer_asset(asset_id):
     asset = db.session.get(CustomerAsset, asset_id)
     if asset is None:
@@ -290,7 +290,7 @@ def delete_customer_asset(asset_id):
 
 
 @customer_assets_blueprint.route('/customer-assets/scan', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.customer_assets_manage, Permissions.server_administrator)
 def scan_customer_assets():
     task = task_scan_registry.delay()
     track_activity('started customer-asset registry scan', ctx_less=True)
@@ -331,7 +331,7 @@ def export_customer_assets():
 
 
 @customer_assets_blueprint.route('/customer-assets/import', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.customer_assets_manage, Permissions.server_administrator)
 def import_customer_assets():
     """Multipart CSV. Creates/touches the registry row via sync_asset and
     applies the curation columns. Per-row error report; good rows land."""

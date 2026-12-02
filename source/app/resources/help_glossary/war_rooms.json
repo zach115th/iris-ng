@@ -51,12 +51,12 @@
     },
     "room.role": {
       "title": "Room role",
-      "text": "What someone may do in this room. Roles belong to the room and grant nothing outside it. A room always keeps at least one lead: the last lead cannot be demoted or removed, and anyone else can leave. Server administrators see every room and act as its lead even without being a member.",
+      "text": "What someone may do in this room. Roles belong to the room and grant nothing outside it. A room always keeps at least one lead: the last lead cannot be demoted or removed, and anyone else can leave. A team can carry a role: its members act with the highest of their own role and their teams' (a guest at most responder), and only a lead changes such a team. Server administrators see every room and act as its lead even without being a member; a user with war_rooms_read_all reads every room without changing anything.",
       "items": [
         {"name": "Lead", "text": "Everything a responder does, plus the room's name, slug, severity, status and export description, members and guests, publishing and deleting SitReps, deleting room timelines, the MISP push and deleting the room."},
         {"name": "Responder", "text": "Takes part: posts, creates and edits room tasks, notes, SitRep drafts, timelines and teams, attaches cases they can open, detaches cases, runs the AI features."},
         {"name": "Observer", "text": "Reads the room and votes in polls; cannot post or change anything."},
-        {"name": "Guest", "text": "An outside participant signed in through the guest portal: works at responder level on the room's own content, never as a lead, and uses no AI feature."}
+        {"name": "Guest", "text": "An outside participant signed in through the guest portal: a responder on the room's own content, or an observer when a lead says so; never a lead, and uses no AI feature."}
       ],
       "aka": ["lead", "responder", "observer", "last lead", "permissions", "member"],
       "wiki": "War-Rooms#membership-roles-statuses",
@@ -241,7 +241,7 @@
     },
     "room.teams": {
       "title": "Room teams",
-      "text": "Named groups of this room's members and guests that can be mentioned as one: @team-name notifies every current member of the team and emails its guests. Teams belong to this room and grant nothing. Responders, leads and guests create teams and add people; Hide only folds a team's list on your screen. New rooms start with the default teams an administrator set up.",
+      "text": "Named groups of this room's members and guests that can be mentioned as one: @team-name notifies every current member of the team and emails its guests. Teams belong to this room; a lead can give a team a room role, which its members (guests at most responder) act with when it is higher than their own, and then only a lead changes the team. Responders, leads and guests create teams and add people; Hide only folds a team's list on your screen. New rooms start with the default teams an administrator set up.",
       "aka": ["team", "group", "@team", "mention group"],
       "wiki": "War-Rooms#the-stream",
       "guest": true
@@ -358,6 +358,7 @@
       "items": [
         {"name": "+14d", "text": "Extends the expiry by 14 days."},
         {"name": "Handle", "text": "Changes the guest's @-mention handle (unique in the room; blank derives it again from the name)."},
+        {"name": "Make observer / Make responder", "text": "Sets the guest's own role: an observer reads the room and posts nothing, a responder takes part. A team's role can raise it, never above responder."},
         {"name": "New link", "text": "A new invitation link, shown to you once and emailed when SMTP is configured; the previous link stops working. The password stays. Also lifts a revoke and restarts an expired guest's 14 days."},
         {"name": "Reset password", "text": "A new random password, shown to you once and emailed when SMTP is configured; the old one stops working and a lockout is cleared. The link stays."},
         {"name": "Revoke", "text": "Ends the guest's access on their next request."},

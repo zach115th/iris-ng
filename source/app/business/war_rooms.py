@@ -42,6 +42,8 @@ from app import db
 from app.business.errors import BusinessProcessingError
 from app.business.notifications import notify
 from app.business.notifications import notify_mentions
+from app.business.war_room_guests import GUEST_ROLE
+from app.business.war_room_guests import GUEST_ROLES
 from app.iris_engine.access_control.utils import ac_get_fast_user_cases_access
 from app.models.authorization import User
 from app.models.models import AiArtifact
@@ -141,6 +143,88 @@ def user_room_role(room_id, user_id):
 
 def role_at_least(role, min_role):
     return ROLE_RANK.get(role, 0) >= ROLE_RANK.get(min_role, 99)
+
+
+# ---- effective roles (GitHub #196) ----------------------------------------
+# A team may carry a room role. A MEMBER acts with the highest of their own role and the roles of the teams
+# they are in; a GUEST with the highest of their own (observer / responder) and their teams', never above
+# responder. A team role never makes anyone a member: it raises the role of people the room already admits.
+
+def highest_role(*roles):
+    """The highest of the given room roles; None and unknown values are skipped; None when none is left."""
+    best = None
+    for r in roles:
+        if r in ROLE_RANK and (best is None or ROLE_RANK[r] > ROLE_RANK[best]):
+            best = r
+    return best
+
+
+def user_team_role(room_id, user_id):
+    """The highest role the user's teams in this room carry (None when none)."""
+    rows = (db.session.query(WarRoomTeam.role)
+            .join(WarRoomTeamMember, WarRoomTeamMember.team_id == WarRoomTeam.id)
+            .filter(WarRoomTeam.room_id == room_id, WarRoomTeamMember.user_id == user_id,
+                    WarRoomTeam.role.isnot(None))
+            .all())
+    return highest_role(*[r[0] for r in rows])
+
+
+def effective_user_role(room_id, user_id):
+    """The role a room member acts with; None for a non-member, whatever teams they were once in."""
+    own = user_room_role(room_id, user_id)
+    if own is None:
+        return None
+    return highest_role(own, user_team_role(room_id, user_id))
+
+
+def guest_team_role(guest):
+    """The highest role the guest's teams in their room carry (None when none)."""
+    rows = (db.session.query(WarRoomTeam.role)
+            .join(WarRoomTeamGuest, WarRoomTeamGuest.team_id == WarRoomTeam.id)
+            .filter(WarRoomTeam.room_id == guest.room_id, WarRoomTeamGuest.guest_id == guest.id,
+                    WarRoomTeam.role.isnot(None))
+            .all())
+    return highest_role(*[r[0] for r in rows])
+
+
+def effective_guest_role(guest):
+    """The role a guest acts with: their own (observer / responder) raised by their teams', capped at
+    responder - a guest is never a lead."""
+    own = guest.role if guest.role in GUEST_ROLES else GUEST_ROLE
+    best = highest_role(own, guest_team_role(guest))
+    return GUEST_ROLE if best == 'lead' else best
+
+
+def user_team_roles_by_room(user_id):
+    """{room_id: the highest role the user's teams there carry}, one query for the rooms list."""
+    out = {}
+    for room_id, role in (db.session.query(WarRoomTeam.room_id, WarRoomTeam.role)
+                          .join(WarRoomTeamMember, WarRoomTeamMember.team_id == WarRoomTeam.id)
+                          .filter(WarRoomTeamMember.user_id == user_id, WarRoomTeam.role.isnot(None))
+                          .all()):
+        out[room_id] = highest_role(out.get(room_id), role)
+    return out
+
+
+def room_team_roles(room_id):
+    """Per person, the highest team role in the room and the teams that give it:
+    ({user_id: (role, [team names])}, {guest_id: (role, [team names])})."""
+    teams = WarRoomTeam.query.filter(WarRoomTeam.room_id == room_id, WarRoomTeam.role.isnot(None)).all()
+    users, guests = {}, {}
+
+    def _add(bucket, key, team):
+        role, names = bucket.get(key, (None, []))
+        if role is None or ROLE_RANK[team.role] > ROLE_RANK[role]:
+            bucket[key] = (team.role, [team.name])
+        elif team.role == role:
+            names.append(team.name)
+
+    for t in sorted(teams, key=lambda x: x.name):
+        for m in t.members:
+            _add(users, m.user_id, t)
+        for gm in t.guest_members:
+            _add(guests, gm.guest_id, t)
+    return users, guests
 
 
 def rooms_for_user(user_id, all_rooms=False):
@@ -472,6 +556,8 @@ def list_teams(room):
         out.append({
             'id': t.id, 'name': t.name, 'description': t.description,
             'color': t.color,
+            # GitHub #196: the room role the team gives its members, or None.
+            'role': t.role,
             'members': ([{'user_id': m.user_id, 'guest_id': None, 'is_guest': False,
                           'user_name': m.user.name if m.user else 'deleted user'}
                          for m in t.members]
@@ -507,17 +593,43 @@ def _get_team(room, team_id):
     return t
 
 
-def delete_team(room, team_id):
+TEAM_ROLE_LEAD_ONLY = 'Only a lead can change a team that carries a room role.'
+
+
+def _assert_team_change(t, actor_role):
+    """GitHub #196: a team that carries a role is a lead's to change - its people, the team itself, the
+    role - or a responder could raise themselves (or anyone) by joining it. A team without a role keeps
+    today's rule (responders and guests manage it)."""
+    if t.role is not None and actor_role != 'lead':
+        raise BusinessProcessingError(TEAM_ROLE_LEAD_ONLY)
+
+
+def set_team_role(room, team_id, role):
+    """A lead gives the team a room role (lead / responder / observer) or takes it away (None or '')."""
     _assert_writable(room)
     t = _get_team(room, team_id)
+    if role is None or role == '':
+        role = None
+    elif role not in ROLE_RANK:
+        raise BusinessProcessingError('Invalid role')
+    t.role = role
+    db.session.commit()
+    return t
+
+
+def delete_team(room, team_id, actor_role=None):
+    _assert_writable(room)
+    t = _get_team(room, team_id)
+    _assert_team_change(t, actor_role)
     db.session.delete(t)
     db.session.commit()
 
 
-def add_team_member(room, team_id, user_id):
-    """Teams group ROOM members only — being in a team grants nothing."""
+def add_team_member(room, team_id, user_id, actor_role=None):
+    """Teams group ROOM members only; a team that carries a role raises its members' role (GitHub #196)."""
     _assert_writable(room)
     t = _get_team(room, team_id)
+    _assert_team_change(t, actor_role)
     if user_room_role(room.id, user_id) is None:
         raise BusinessProcessingError('User is not a member of this room')
     if not WarRoomTeamMember.query.filter_by(team_id=t.id,
@@ -527,20 +639,22 @@ def add_team_member(room, team_id, user_id):
     return t
 
 
-def remove_team_member(room, team_id, user_id):
+def remove_team_member(room, team_id, user_id, actor_role=None):
     _assert_writable(room)
     t = _get_team(room, team_id)
+    _assert_team_change(t, actor_role)
     for row in WarRoomTeamMember.query.filter_by(team_id=t.id, user_id=user_id).all():
         db.session.delete(row)
     db.session.commit()
 
 
-def add_team_guest(room, team_id, guest_id):
-    """Guests of THIS room only (active ones) — grouping grants nothing."""
+def add_team_guest(room, team_id, guest_id, actor_role=None):
+    """Guests of THIS room only (active ones); a team's role raises a guest's, never above responder."""
     from app.business.war_room_guests import get_guest
     from app.business.war_room_guests import guest_is_active
     _assert_writable(room)
     t = _get_team(room, team_id)
+    _assert_team_change(t, actor_role)
     g = get_guest(room, guest_id)
     if not guest_is_active(g, room):
         raise BusinessProcessingError('Guest is not active in this room')
@@ -550,9 +664,10 @@ def add_team_guest(room, team_id, guest_id):
     return t
 
 
-def remove_team_guest(room, team_id, guest_id):
+def remove_team_guest(room, team_id, guest_id, actor_role=None):
     _assert_writable(room)
     t = _get_team(room, team_id)
+    _assert_team_change(t, actor_role)
     for row in WarRoomTeamGuest.query.filter_by(team_id=t.id, guest_id=int(guest_id)).all():
         db.session.delete(row)
     db.session.commit()

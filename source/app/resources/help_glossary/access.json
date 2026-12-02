@@ -4,7 +4,7 @@
   "terms": {
     "access.permissions": {
       "title": "Permissions",
-      "text": "What a user may do across IRIS-NG, as opposed to which cases they may open (that is case access). Permissions are set on groups only: a user holds every permission of every group they are in, and a user in no group holds none.\n\nA change reaches someone who is already signed in at their next sign-in, or when they press Refresh access on their own profile page.",
+      "text": "What a user may do across IRIS-NG, as opposed to which cases they may open (that is case access). Permissions are set on groups only: a user holds every permission of every group they are in, and a user in no group holds none. A *_write permission also reads, and server_administrator opens everything the permissions below open.\n\nA change reaches someone who is already signed in at their next sign-in, or when they press Refresh access on their own profile page.",
       "items": [
         {"name": "standard_user", "text": "Create cases and manage them as a whole: edit, close, reopen and delete cases, and import case files. Which cases still depends on case access. Working inside a case (notes, IOCs, tasks, timeline) needs only case access."},
         {"name": "server_administrator", "text": "Every administration page and action: users, groups and access control, server settings, modules, case objects, custom attributes, report templates, mail and clustering rules, and more. It does not open cases by itself; the built-in Administrators group gives its members full access to every new case."},
@@ -17,7 +17,17 @@
         {"name": "case_templates_read", "text": "Open Manage -> Case templates and read the templates."},
         {"name": "case_templates_write", "text": "Add, edit, import and delete case templates."},
         {"name": "activities_read", "text": "Open the Activities page: the newest 10,000 recorded actions of every user, for every case. The list is not limited by case access."},
-        {"name": "all_activities_read", "text": "Open the Activities page and also see the entries not tied to a case and normally hidden (sign-ins, failed sign-ins and the like), with Show non case related activity."}
+        {"name": "all_activities_read", "text": "Open the Activities page and also see the entries not tied to a case and normally hidden (sign-ins, failed sign-ins and the like), with Show non case related activity."},
+        {"name": "war_rooms_create", "text": "Create a war room, and promote a correlation cluster into one. Every group had it when it was introduced, since every signed-in user could create rooms before."},
+        {"name": "war_rooms_read_all", "text": "List every war room and read any of them without being a member, changing nothing; a lead adds the user to take part."},
+        {"name": "mail_rules_read / mail_rules_write", "text": "Open Settings -> Mail rules and read the rules and the ingestion log / also add, edit, reorder, test and delete rules and poll now."},
+        {"name": "clustering_rules_read / clustering_rules_write", "text": "Open Settings -> Clustering rules and read the rules / also add, edit, test, backfill and delete them."},
+        {"name": "investigation_flows_read / investigation_flows_write", "text": "Open Settings -> Investigation flows and read the flows / also add, edit, test, deploy and delete them."},
+        {"name": "vulnerabilities_delete", "text": "Merge and delete entries of the vulnerability catalogue (anyone signed in reads and edits it)."},
+        {"name": "customer_assets_manage", "text": "Delete Customer Assets registry entries, import a CSV into it and scan the cases and alerts into it."},
+        {"name": "asset_flags_manage", "text": "Open Settings -> Asset Flags: define, edit, reorder and delete the flags set on case assets, and see how many assets carry each."},
+        {"name": "tutorials_manage", "text": "Open Settings -> Tutorials: write, import, try, publish and delete tutorials."},
+        {"name": "banners_manage", "text": "Open Settings -> Banners: add, edit and delete the announcement banners."}
       ],
       "aka": ["rights", "roles", "privileges", "standard_user", "server_administrator", "admin"]
     },

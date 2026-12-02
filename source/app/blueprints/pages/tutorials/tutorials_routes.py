@@ -68,7 +68,7 @@ def tutorials_list(caseid, url_redir) -> Union[str, Response]:
 
 
 @tutorials_page_blueprint.route('/manage/tutorials', methods=['GET'])
-@ac_requires(Permissions.server_administrator, no_cid_required=True)
+@ac_requires(Permissions.tutorials_manage, Permissions.server_administrator, no_cid_required=True)
 def manage_tutorials(caseid, url_redir) -> Union[str, Response]:
     if url_redir:
         return _redirect_with_cid('tutorials_page.manage_tutorials', caseid)
@@ -77,7 +77,7 @@ def manage_tutorials(caseid, url_redir) -> Union[str, Response]:
 
 
 @tutorials_page_blueprint.route('/manage/tutorials/new', methods=['GET'])
-@ac_requires(Permissions.server_administrator, no_cid_required=True)
+@ac_requires(Permissions.tutorials_manage, Permissions.server_administrator, no_cid_required=True)
 def manage_tutorial_new(caseid, url_redir) -> Union[str, Response]:
     if url_redir:
         return _redirect_with_cid('tutorials_page.manage_tutorial_new', caseid)
@@ -87,7 +87,7 @@ def manage_tutorial_new(caseid, url_redir) -> Union[str, Response]:
 
 
 @tutorials_page_blueprint.route('/manage/tutorials/<ref>', methods=['GET'])
-@ac_requires(Permissions.server_administrator, no_cid_required=True)
+@ac_requires(Permissions.tutorials_manage, Permissions.server_administrator, no_cid_required=True)
 def manage_tutorial_edit(ref, caseid, url_redir) -> Union[str, Response]:
     if url_redir:
         return _redirect_with_cid('tutorials_page.manage_tutorial_edit', caseid, ref=ref)

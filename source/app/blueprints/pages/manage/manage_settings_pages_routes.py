@@ -60,7 +60,7 @@ def manage_notifications_view_route(caseid, url_redir) -> Union[str, Response]:
 
 
 @manage_settings_pages_blueprint.route('/manage/mail-rules', methods=['GET'])
-@ac_requires(Permissions.server_administrator, no_cid_required=True)
+@ac_requires(Permissions.mail_rules_read, Permissions.mail_rules_write, Permissions.server_administrator, no_cid_required=True)
 def manage_mail_rules_view_route(caseid, url_redir) -> Union[str, Response]:
     if url_redir:
         return redirect(url_for('manage_settings_pages.manage_mail_rules_view_route', cid=caseid))
@@ -77,7 +77,7 @@ def manage_mail_rules_view_route(caseid, url_redir) -> Union[str, Response]:
 
 
 @manage_settings_pages_blueprint.route('/manage/clustering-rules', methods=['GET'])
-@ac_requires(Permissions.server_administrator, no_cid_required=True)
+@ac_requires(Permissions.clustering_rules_read, Permissions.clustering_rules_write, Permissions.server_administrator, no_cid_required=True)
 def manage_clustering_rules_view_route(caseid, url_redir) -> Union[str, Response]:
     if url_redir:
         return redirect(url_for('manage_settings_pages.manage_clustering_rules_view_route', cid=caseid))
@@ -86,7 +86,7 @@ def manage_clustering_rules_view_route(caseid, url_redir) -> Union[str, Response
 
 
 @manage_settings_pages_blueprint.route('/manage/investigation-flows', methods=['GET'])
-@ac_requires(Permissions.server_administrator, no_cid_required=True)
+@ac_requires(Permissions.investigation_flows_read, Permissions.investigation_flows_write, Permissions.server_administrator, no_cid_required=True)
 def manage_investigation_flows_view_route(caseid, url_redir) -> Union[str, Response]:
     if url_redir:
         return redirect(url_for('manage_settings_pages.manage_investigation_flows_view_route', cid=caseid))
@@ -95,7 +95,7 @@ def manage_investigation_flows_view_route(caseid, url_redir) -> Union[str, Respo
 
 
 @manage_settings_pages_blueprint.route('/manage/banners', methods=['GET'])
-@ac_requires(Permissions.server_administrator, no_cid_required=True)
+@ac_requires(Permissions.banners_manage, Permissions.server_administrator, no_cid_required=True)
 def manage_banners_view_route(caseid, url_redir) -> Union[str, Response]:
     if url_redir:
         return redirect(url_for('manage_settings_pages.manage_banners_view_route', cid=caseid))
@@ -115,7 +115,7 @@ def manage_guest_portal_view_route(caseid, url_redir) -> Union[str, Response]:
 
 
 @manage_settings_pages_blueprint.route('/manage/asset-flags', methods=['GET'])
-@ac_requires(Permissions.server_administrator, no_cid_required=True)
+@ac_requires(Permissions.asset_flags_manage, Permissions.server_administrator, no_cid_required=True)
 def manage_asset_flags_view_route(caseid, url_redir) -> Union[str, Response]:
     """iris-ng 2026-11-07: the asset flags analysts set on case assets (name, colour, icon, kind,
     reason / decision requirements, order, presets)."""

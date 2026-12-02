@@ -146,13 +146,13 @@ def run_cleanup():
 # ------------------------------------------------------------------ administration
 
 @tutorials_blueprint.route('/manage/tutorials', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_list():
     return response_api_success(tb.admin_list())
 
 
 @tutorials_blueprint.route('/manage/tutorials', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_create():
     try:
         return response_api_created(tb.create(viewer(), _body()))
@@ -161,7 +161,7 @@ def manage_create():
 
 
 @tutorials_blueprint.route('/manage/tutorials/vocab', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_vocab():
     return response_api_success(vocab())
 
@@ -175,20 +175,20 @@ def vocab():
 
 
 @tutorials_blueprint.route('/manage/tutorials/validate', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_validate():
     clean, issues = tb.validate_content(_body().get('content'))
     return response_api_success({'valid': not issues, 'issues': issues, 'content': clean})
 
 
 @tutorials_blueprint.route('/manage/tutorials/try', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_try():
     return _run(tb.preview, viewer(), _body().get('content'))
 
 
 @tutorials_blueprint.route('/manage/tutorials/import', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_import():
     raw = _body().get('file')
     if not isinstance(raw, (str, dict)):
@@ -200,25 +200,25 @@ def manage_import():
 
 
 @tutorials_blueprint.route('/manage/tutorials/<ref>', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_get(ref):
     return _run(tb.admin_get, ref)
 
 
 @tutorials_blueprint.route('/manage/tutorials/<ref>/save', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_save(ref):
     return _run(tb.save, viewer(), ref, _body())
 
 
 @tutorials_blueprint.route('/manage/tutorials/<ref>/delete', methods=['POST'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_delete(ref):
     return _run(tb.delete, ref)
 
 
 @tutorials_blueprint.route('/manage/tutorials/<ref>/export', methods=['GET'])
-@ac_api_requires(Permissions.server_administrator)
+@ac_api_requires(Permissions.tutorials_manage, Permissions.server_administrator)
 def manage_export(ref):
     try:
         content, filename = tb.export(ref)

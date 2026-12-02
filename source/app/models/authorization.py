@@ -66,6 +66,25 @@ class Permissions(enum.Enum):
     activities_read = 0x400
     all_activities_read = 0x800
 
+    # iris-ng (GitHub #196, 2026-12-02): the features added since the fork, each with a permission of its own
+    # instead of 'every signed-in user' or 'server administrators only'. server_administrator still passes
+    # every check below. A *_write permission also reads.
+    war_rooms_create = 0x1000
+    war_rooms_read_all = 0x2000
+
+    mail_rules_read = 0x4000
+    mail_rules_write = 0x8000
+    clustering_rules_read = 0x10000
+    clustering_rules_write = 0x20000
+    investigation_flows_read = 0x40000
+    investigation_flows_write = 0x80000
+
+    vulnerabilities_delete = 0x100000
+    customer_assets_manage = 0x200000
+    asset_flags_manage = 0x400000
+    tutorials_manage = 0x800000
+    banners_manage = 0x1000000
+
 
 class Organisation(db.Model):
     __tablename__ = 'organisations'

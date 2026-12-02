@@ -157,7 +157,10 @@
         <div class="ms-auto d-flex align-items-center">
             <input type="text" class="form-control form-control-sm" id="iris-wr-search"
                    placeholder="Search by name or description" style="width: 260px;">
+            {# GitHub #196: creating (and promoting into) a room is war_rooms_create's. #}
+            {% if user_has_perm(std_permissions.war_rooms_create, std_permissions.server_administrator) %}
             <button class="btn btn-sm btn-primary ms-2" id="iris-wr-new-btn">+ New war room</button>
+            {% endif %}
         </div>
     </div>
 

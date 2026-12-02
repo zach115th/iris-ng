@@ -216,11 +216,22 @@
 						   analyst (skill coverage), while the Settings area carries the
 						   admin gates the submenu items carried. Entry visible with any
 						   rail-reachable permission; lands on Modules like v3. #}
-						{% if user_has_perm(std_permissions.server_administrator)
-						   or user_has_perm(std_permissions.customers_read)
-						   or user_has_perm(std_permissions.case_templates_read) %}
+						{# GitHub #196: shown with any permission the rail has a page for, and landing on the first
+						   of those pages this user can open (Modules for an administrator, as before). #}
+						{% set _sp = std_permissions %}
+						{% if user_has_perm(_sp.server_administrator) %}{% set _settings_home = '/manage/modules' %}
+						{% elif user_has_perm(_sp.customers_read) %}{% set _settings_home = '/manage/customers' %}
+						{% elif user_has_perm(_sp.asset_flags_manage) %}{% set _settings_home = '/manage/asset-flags' %}
+						{% elif user_has_perm(_sp.case_templates_read) %}{% set _settings_home = '/manage/case-templates' %}
+						{% elif user_has_perm(_sp.mail_rules_read, _sp.mail_rules_write) %}{% set _settings_home = '/manage/mail-rules' %}
+						{% elif user_has_perm(_sp.clustering_rules_read, _sp.clustering_rules_write) %}{% set _settings_home = '/manage/clustering-rules' %}
+						{% elif user_has_perm(_sp.investigation_flows_read, _sp.investigation_flows_write) %}{% set _settings_home = '/manage/investigation-flows' %}
+						{% elif user_has_perm(_sp.banners_manage) %}{% set _settings_home = '/manage/banners' %}
+						{% elif user_has_perm(_sp.tutorials_manage) %}{% set _settings_home = '/manage/tutorials' %}
+						{% else %}{% set _settings_home = '' %}{% endif %}
+						{% if _settings_home %}
 						<li class="nav-item">
-							<a href="/manage/modules?cid={{session['current_case'].case_id}}">
+							<a href="{{ _settings_home }}?cid={{session['current_case'].case_id}}">
 								<i class="flaticon-settings"></i>
 								<span>Settings</span>
 							</a>

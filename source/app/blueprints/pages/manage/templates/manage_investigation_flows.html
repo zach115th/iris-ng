@@ -6,6 +6,10 @@
 {% endblock stylesheets %}
 
 {% block content %}
+{% set can_write = user_has_perm(std_permissions.investigation_flows_write, std_permissions.server_administrator) %}
+{# GitHub #196: a reader (the *_read permission) sees the rules and opens them; the changes are a
+   writer's. The buttons the script draws per row are hidden here; the page's own are left out. #}
+{% if not can_write %}<style>.iris-flw-del, .fw-step-up, .fw-step-down, .fw-step-del { display: none !important; }</style>{% endif %}
 {% if current_user.is_authenticated %}
 <div class="page-inner">
 {% set settings_active = 'investigation_flows' %}
@@ -36,8 +40,8 @@
 
                                 <div class="mb-2">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="iris_flw_load();">Refresh</button>
-                                    <button type="button" class="btn btn-sm btn-primary ms-2" onclick="iris_flw_new();">New flow</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_flw_deploy();">Deploy to existing</button>{{ help_tip('flow.deploy') }}
+                                    {% if can_write %}<button type="button" class="btn btn-sm btn-primary ms-2" onclick="iris_flw_new();">New flow</button>{% endif %}
+                                    {% if can_write %}<button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_flw_deploy();">Deploy to existing</button>{{ help_tip('flow.deploy') }}{% endif %}
                                 </div>
                                 <table class="table table-sm table-striped" id="iris-flw-table">
                                     <thead><tr><th>Priority {{ help_tip('flow.priority') }}</th><th>Name</th><th>Target {{ help_tip('flow.target') }}</th><th>Steps {{ help_tip('flow.steps') }}</th><th>Conditions {{ help_tip('crule.conditions') }}</th><th>Enabled</th><th class="text-end">Actions</th></tr></thead>
@@ -79,7 +83,7 @@
                                     </div>
                                     <label>Steps <small class="text-muted">— order is display order; * = required (advisory)</small></label>{{ help_tip('flow.steps') }}
                                     <div id="fw-steps" class="mb-1"></div>
-                                    <button type="button" class="btn btn-xs btn-outline-secondary mb-2" onclick="iris_flw_step_add();">+ step</button>
+                                    {% if can_write %}<button type="button" class="btn btn-xs btn-outline-secondary mb-2" onclick="iris_flw_step_add();">+ step</button>{% endif %}
                                     <label>Match conditions <small class="text-muted">— evaluated on the triggering alert</small></label>{{ help_tip('crule.conditions') }}
                                     <div id="fw-conditions" class="mb-2"></div>
                                     <div class="row mb-2">
@@ -88,12 +92,12 @@
                                             <input type="number" class="form-control" id="fw-test-lastn" value="20" min="1" max="200">
                                         </div>
                                         <div class="col-md-8 pt-4">
-                                            <button type="button" class="btn btn-sm btn-dark" onclick="iris_flw_test();">Test conditions</button>
+                                            {% if can_write %}<button type="button" class="btn btn-sm btn-dark" onclick="iris_flw_test();">Test conditions</button>{% endif %}
                                             <span id="fw-test-result" class="ms-2"></span>
                                         </div>
                                     </div>
                                     <div class="mt-2">
-                                        <button type="button" class="btn btn-sm btn-primary" onclick="iris_flw_save();">Save flow</button>
+                                        {% if can_write %}<button type="button" class="btn btn-sm btn-primary" onclick="iris_flw_save();">Save flow</button>{% endif %}
                                         <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="iris_flw_cancel();">Cancel</button>
                                         <span id="fw-save-result" class="ms-2"></span>
                                     </div>

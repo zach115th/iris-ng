@@ -1512,6 +1512,14 @@
                     <label class="text-muted" for="iris-wr-mbadd-g-password" style="font-size:0.72rem;">Password <span style="opacity:0.7;">(blank = random 16 characters; a typed one must meet the instance password policy)</span></label>
                     <input type="text" class="form-control form-control-sm mb-2" id="iris-wr-mbadd-g-password" placeholder="leave blank to generate" autocomplete="off" maxlength="128">
                     <div class="d-flex align-items-center" style="gap:12px;">
+                        {# GitHub #196: a guest is a responder (takes part) or an observer (reads). #}
+                        <div>
+                            <label class="text-muted" for="iris-wr-mbadd-g-role" style="font-size:0.72rem;">Role</label>{{ help_tip('room.role') }}
+                            <select class="form-control form-control-sm" id="iris-wr-mbadd-g-role" style="width:130px;">
+                                <option value="responder">Responder</option>
+                                <option value="observer">Observer</option>
+                            </select>
+                        </div>
                         <div>
                             <label class="text-muted" for="iris-wr-mbadd-g-days" style="font-size:0.72rem;">Valid for (days)</label>
                             <input type="number" class="form-control form-control-sm" id="iris-wr-mbadd-g-days" value="14" min="1" max="90" style="width:90px;">

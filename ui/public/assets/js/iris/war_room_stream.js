@@ -91,7 +91,9 @@
     function api(m, p, b) { return window.iris_wroom_api(m, p, b); }
     function room() { return (window.IRIS_WROOM || {})._room || {}; }
     function canPost() { return window.iris_wroom_can('responder') && window.iris_wroom_active(); }
-    function canRead() { return window.iris_wroom_active(); }
+    /* The observer-level writes (react, follow a thread); GitHub #196: not for someone reading the room through
+       war_rooms_read_all, who changes nothing in it. */
+    function canRead() { return window.iris_wroom_active() && !room().reads_only; }
     function isLead() { return room().my_role === 'lead'; }
     function myGuestId() { return room().viewer_guest ? room().viewer_guest.id : null; }
     function myUserId() { return S.guest ? null : room().viewer_id; }
@@ -1540,7 +1542,7 @@
             var al = t.closest('.iris-st-actlink');
             if (al) { e.preventDefault(); showInActivity(al.getAttribute('data-act')); return; }
             var vote = t.closest('.iris-wr-poll-opt');
-            if (vote && !vote.classList.contains('closed')) {
+            if (vote && !vote.classList.contains('closed') && canRead()) {
                 api('POST', '/polls/' + vote.getAttribute('data-poll-id') + '/vote',
                     {option_id: parseInt(vote.getAttribute('data-option-id'), 10)}).then(function () { refresh('chat'); });
                 return;

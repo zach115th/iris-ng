@@ -9,6 +9,11 @@
  * archive (a flag beside the state: an archived room keeps its state and
  * waits in the Archived section until a lead restores it). */
 
+/* GitHub #196: the page leaves the New button out without war_rooms_create; Promote follows it. */
+function iris_wr_can_create() {
+    return !!document.getElementById('iris-wr-new-btn');
+}
+
 var IRIS_WR = {
     /* cid reaches innerHTML (discovery "Open room" link) and navigation
        URLs — it must be a case id, so anything non-numeric falls back
@@ -485,11 +490,17 @@ function iris_wr_load_discovery() {
                 actionEl.className = 'btn btn-sm btn-secondary';
                 actionEl.href = '/war-rooms/' + roomId + '?cid=' + IRIS_WR._cid;
                 actionEl.textContent = 'Open room #' + roomId;
-            } else {
+            } else if (iris_wr_can_create()) {
                 actionEl = document.createElement('button');
                 actionEl.className = 'btn btn-sm btn-primary iris-wr-promote';
                 actionEl.setAttribute('data-cluster-id', String(cl.cluster_id));
                 actionEl.textContent = 'Promote to war room';
+            } else {
+                /* GitHub #196: promoting creates a room - war_rooms_create's. */
+                actionEl = document.createElement('span');
+                actionEl.className = 'text-muted';
+                actionEl.style.fontSize = '0.8rem';
+                actionEl.textContent = 'Not in a war room';
             }
             var div = document.createElement('div');
             div.className = 'mb-3 p-2';
@@ -669,7 +680,8 @@ document.addEventListener('DOMContentLoaded', function () {
         iris_wr_render();
     });
 
-    document.getElementById('iris-wr-new-btn')
+    var newBtn = document.getElementById('iris-wr-new-btn');
+    if (newBtn) newBtn
         .addEventListener('click', function () {
             document.getElementById('iris-wr-new-name').value = '';
             document.getElementById('iris-wr-new-desc').value = '';
