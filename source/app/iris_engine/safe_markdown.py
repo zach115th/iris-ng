@@ -5,11 +5,12 @@ verbatim -- `<img src=x onerror=...>` in a note survives rendering and executes
 in the analyst's browser. Any surface that renders analyst-supplied markdown and
 injects the result as HTML must use `render_markdown_safe()` instead.
 
-Why a renderer subclass rather than a sanitiser library: `docx_generator 0.8.0`
-hard-pins `mistletoe==0.7.2` as part of the deliberately frozen .docx reporter
-stack, so mistletoe cannot be upgraded to a version with `process_html_tokens`,
-and adding a sanitiser dependency would mean rebuilding the app image. Escaping
-at render time needs neither, and keeps tables/lists/code intact.
+Why a renderer subclass rather than a sanitiser library: mistletoe stays at
+0.7.2 (requirements.txt), the version the .docx report engine's renderer
+(source/docx_generator/) is written for, so a version with `process_html_tokens`
+comes only when that renderer moves with it, and adding a sanitiser dependency
+would mean rebuilding the app image. Escaping at render time needs neither, and
+keeps tables/lists/code intact.
 """
 
 import html

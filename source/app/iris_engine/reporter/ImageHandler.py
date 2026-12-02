@@ -37,7 +37,7 @@ from app.datamgmt.datastore.datastore_db import datastore_get_local_file_path
 def _patch_picture_globals_alignment():
     """Monkeypatch docx_generator's PictureGlobals.__init__ for python-docx >= 1.x.
 
-    docx_generator (Airbus, last released 2021) builds its alignment table with::
+    docx_generator's 0.8.0 code (source/docx_generator/) builds its alignment table with::
 
         for member in WD_PARAGRAPH_ALIGNMENT.__members__:
             self._available_alignment_values.append(member.name)
@@ -101,7 +101,7 @@ class ImageHandler(PictureGlobals):
 
     def __init__(self, template: DocxTemplate, base_path: str, case_id: int = None):
         # NOTE: We intentionally do NOT call PictureGlobals.__init__ here.
-        # docx_generator (last released 2021) builds its alignment table with
+        # docx_generator's 0.8.0 code (source/docx_generator/) builds its alignment table with
         #   for member in WD_PARAGRAPH_ALIGNMENT.__members__:
         #       self._available_alignment_values.append(member.name)
         # On python-docx >= 1.x, EnumMeta.__members__ is a mappingproxy whose
@@ -109,7 +109,7 @@ class ImageHandler(PictureGlobals):
         # raises "AttributeError: 'str' object has no attribute 'name'" and any
         # report generation 500s. We replicate the parent's setup here with a
         # version-agnostic alignment loop. Keep the rest of the assignments in
-        # sync with PictureGlobals.__init__ on dependency upgrades.
+        # sync with PictureGlobals.__init__ (source/docx_generator/globals/picture_globals.py).
         self._template = template
         self._base_path = base_path
         self._output_path = os.path.join(base_path, 'tmp', 'images')

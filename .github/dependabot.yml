@@ -51,13 +51,18 @@ updates:
       prefix: "chore"
       include: "scope"
     ignore:
-      # The vendored docx_generator-0.8.0 wheel hard-pins python-docx and
-      # docxtpl, and moving either changes the reports it writes: they move
-      # with the report-stack slice, checked by comparing rendered reports.
-      # docxcompose is no longer frozen: the wheel's pin was relaxed to
-      # >=1.1.2, and requirements.txt pins it.
+      # The .docx report engine (source/docx_generator/) runs on python-docx
+      # and docxtpl, pinned in requirements.txt: a minor or patch is checked
+      # by comparing rendered reports before and after, a major is a slice
+      # of its own.
       - dependency-name: "python-docx"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "docxtpl"
+        update-types: ["version-update:semver-major"]
+      # mistletoe 0.7.2 -> 0.9 / 1.x changes both Markdown renderers (the
+      # report's DocxRenderer and app/iris_engine/safe_markdown.py): it
+      # moves as a slice of its own, with a compare of every stored field.
+      - dependency-name: "mistletoe"
       # graphene 3.4.3 (the newest) requires graphql-core<3.3, so a 3.3 bump is
       # UNINSTALLABLE here. requirements.txt pins graphql-core because the
       # /graphql view uses it directly. Lift this once a graphene release

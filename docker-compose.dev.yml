@@ -47,6 +47,7 @@ services:
       - ./source/iris_misp_cluster_module:/iriswebapp/iris_misp_cluster_module
       - ./source/iris_vt_module:/iriswebapp/iris_vt_module
       - ./source/iris_misp_module:/iriswebapp/iris_misp_module
+      - ./source/docx_generator:/iriswebapp/docx_generator
       # iris-next: dev helpers reachable as /iriswebapp/scripts/* — saves
       # the `docker cp scripts/foo.py container:/tmp/` shuffle every time
       # we add a one-off helper. Read-only so the container can't write back.
@@ -69,6 +70,7 @@ services:
       - ./source/iris_misp_cluster_module:/iriswebapp/iris_misp_cluster_module
       - ./source/iris_vt_module:/iriswebapp/iris_vt_module
       - ./source/iris_misp_module:/iriswebapp/iris_misp_module
+      - ./source/docx_generator:/iriswebapp/docx_generator
       - ./scripts:/iriswebapp/scripts:ro
 
   # iris-next: dedicated async-AI worker (docs/19 §5b.3). Same image + env as
@@ -97,6 +99,7 @@ services:
       - ./source/iris_misp_cluster_module:/iriswebapp/iris_misp_cluster_module
       - ./source/iris_vt_module:/iriswebapp/iris_vt_module
       - ./source/iris_misp_module:/iriswebapp/iris_misp_module
+      - ./source/docx_generator:/iriswebapp/docx_generator
       - ./scripts:/iriswebapp/scripts:ro
 
   nginx:

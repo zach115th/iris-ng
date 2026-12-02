@@ -55,9 +55,16 @@ joserfc==1.8.0
 # The newest release; there is no 3.0.0 final yet
 graphene-sqlalchemy==3.0.0rc2
 
-# The docx_generator wheel's own pin is relaxed to docxcompose>=1.1.2; this is the version used
+# The .docx report engine's requirements. The engine is source/docx_generator/ (the source of the
+# docx_generator 0.8.0 wheel that installed them up to IRIS-NG-v2.37.3); a move of any of them changes the
+# reports it writes, so compare rendered reports before and after.
+python-docx==1.2.0
+docxtpl==0.20.2
+# docxtpl's Subdoc and the engine's addSubDocument() need it (an extra of docxtpl since 0.20)
 docxcompose==2.2.0
-dependencies/docx_generator-0.8.0-py3-none-any.whl
+# Both Markdown renderers run on it (the report's DocxRenderer and app/iris_engine/safe_markdown.py);
+# 1.x moves them together
+mistletoe==0.7.2
 dependencies/iris_interface-1.2.0-py3-none-any.whl
 dependencies/iris_check_module-1.0.1-py3-none-any.whl
 pymisp==2.5.34.4
