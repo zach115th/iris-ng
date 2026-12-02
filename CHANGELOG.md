@@ -11,6 +11,42 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.37.2] — 2026-12-02
+
+A security fix for the mail poller. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app image
+changes; the nginx and database images and the guest-portal tunnel agent do not.
+
+### Fixed
+- **The IMAP mail poller did not verify its server.** The poller and **Test IMAP** (Server settings) connected to the
+  IMAP server over SSL without checking its certificate or host name, so the mailbox user name and password went to
+  whoever answered on the server's address: a server with an untrusted certificate, one issued for another name or one
+  breaking RFC 5280 received the login, and the poller ingested its mail. The certificate and host name are now
+  checked against the app image's trust store (and `SSL_CERT_FILE`), as outgoing mail (SMTP) already was, and a refused
+  server never receives the password. Test IMAP and the poller's log say why a server was refused (`certificate verify
+  failed: ...`).
+
+### Added
+- A help icon on the IMAP **SSL** checkbox (Server settings): what is checked, how to trust a certificate authority of
+  your own, and what plain IMAP sends.
+
+### Compatibility
+- No route, reply shape or setting changes.
+- Plain IMAP (SSL off) is unchanged: it has no STARTTLS, so the user name and password travel in clear.
+
+### Upgrading
+- **A mail server whose certificate is self-signed, issued by a certificate authority of your own, or issued for
+  another name stops being polled** until its certificate is trusted, and Test IMAP shows `certificate verify failed`
+  with the reason. Give the server a certificate from a public authority, or trust your authority: mount its
+  certificate into the app and worker containers, set `SSL_CERT_FILE` to it for both (the poller runs on the worker)
+  and recreate them. To check a server before updating, from the running app container (no output = trusted):
+  `docker exec iriswebapp_app python -c "import socket, ssl; h = 'mail.example.org';
+  ssl.create_default_context().wrap_socket(socket.create_connection((h, 993)), server_hostname=h)"`.
+- `scripts/update.sh --ref IRIS-NG-v2.37.2`, the 2.37.2 images, or chart 1.37.2. No migration and no setting. An
+  install on 2.37.0 or earlier also takes 2.37.1's changes (its entry below); on 2.36.x or earlier, read 2.36.0's
+  *Compatibility* section first.
+
+---
+
 ## [IRIS-NG-v2.37.1] — 2026-12-02
 
 A security fix for server-rendered Markdown, and a dependency of the UI's build. **No migration** - the database head
