@@ -11,6 +11,51 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.37.1] — 2026-12-02
+
+A security fix for server-rendered Markdown, and a dependency of the UI's build. **No migration** - the database head
+stays at `b3f7d1a9c5e2`. Only the app image changes; the nginx and database images and the guest-portal tunnel agent
+do not.
+
+### Fixed
+- **An image in Markdown could carry an HTML attribute.** The server renders Markdown for an alert's description and
+  note, a case's description, closing note and executive summary, war-room notes, SitReps, decisions, Board notes and
+  the room summary, the IOC correlation drawer's note excerpts and the update banner's release notes, and the pages
+  insert it as HTML. Raw HTML was escaped and link targets were checked, but an image's address was written as typed:
+  a double quote in it ended the `src` attribute and could start another one, such as an event handler, which ran in
+  the browser of whoever opened the page. An alert's description can come from outside IRIS - a mail rule copies an
+  email's body into it - and from any API client that creates alerts. The address is now escaped as one attribute
+  value. In a browser, an image planted in an alert's description and note and in a case's description ran its
+  handler on the alert detail pane and the Overview queue with 2.37.0's renderer, and runs none with 2.37.1's.
+- Image addresses holding a non-ASCII letter, a backtick, `|` or `^` are now written percent-encoded, as the browser
+  sends them anyway; a `data:` image and an address that is already percent-encoded keep their value. Alt text and
+  titles are written as before.
+
+### Added
+- `scripts/scan_markdown_images.py` lists stored Markdown whose image address holds a double quote - what the fix
+  stops - and the addresses now written percent-encoded. It only reads (its database transaction is read-only). Run it
+  inside the app container: `docker exec -w /iriswebapp -e PYTHONPATH=/iriswebapp iriswebapp_app python
+  /iriswebapp/scripts/scan_markdown_images.py` (exit status 1 when it finds one).
+
+### Changed
+- **ws 8.21.3 → 8.23.0** (Dependabot alert #176), through an npm `overrides` entry: the UI's socket.io-client pulls
+  it in through engine.io-client 6.6.8, which still requires `~8.21.0`. ws answered every Ping with an automatic
+  Pong, so a peer that flooded Pings while it stopped reading made the other side queue Pongs until memory ran out
+  (GHSA-37g9-w4hg-h9qr); 8.23.0 ends such a connection. Nothing IRIS ships contains ws - the UI loads socket.io-client's
+  prebuilt browser bundle, which uses the browser's own WebSocket - and the UI's built files are the same as 2.37.0's.
+
+### Compatibility
+- No route, reply shape or setting changes. Where a reply carries server-rendered HTML (`description_html`,
+  `note_html`, `content_html` and the like), an image's address holding a quote, a non-ASCII letter, a backtick, `|` or
+  `^` is now written percent-encoded.
+
+### Upgrading
+- Run the scan above, before or after updating, to see whether anything stored holds such an image.
+- `scripts/update.sh --ref IRIS-NG-v2.37.1`, the 2.37.1 images, or chart 1.37.1. No migration and no setting. An
+  install on 2.36.x or earlier also takes the entries below: read 2.36.0's *Compatibility* section first.
+
+---
+
 ## [IRIS-NG-v2.37.0] — 2026-12-01
 
 The user interface is built with Node.js 26 instead of Node.js 24. **No migration** - the database head stays at
