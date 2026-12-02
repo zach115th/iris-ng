@@ -247,6 +247,59 @@ def _message_query(room):
             .filter(WarRoomMessage.room_id == room.id, WarRoomMessage.deleted_at.is_(None)))
 
 
+# ------------------------------------------------------------------- a guest's topics (2026-12-02)
+def guest_topics(guest_id):
+    """The topic names a viewer reads: None = every topic (any user; a guest whose topic scope is 'all'), else the
+    set of names of a guest who reads listed topics only."""
+    if not guest_id:
+        return None
+    from app.business.war_room_guests import guest_topic_names
+    return guest_topic_names(db.session.get(WarRoomGuest, int(guest_id)))
+
+
+def topic_readable(names, name):
+    return names is None or (name or 'main') in names
+
+
+def topic_exists(room, name):
+    """# Main always exists; another topic has its row, or messages from before topic rows."""
+    if name == 'main' or get_topic_row(room, name) is not None:
+        return True
+    return db.session.query(WarRoomMessage.id).filter(WarRoomMessage.room_id == room.id,
+                                                      WarRoomMessage.topic == name).first() is not None
+
+
+def admit_topic(room, name, user_id=None, guest_id=None):
+    """The topic a message or a poll goes to, checked for its poster: cleaned, open and, for a guest who reads listed
+    topics only, one of theirs - a NEW topic they start becomes one of theirs. Ensures the topic's row (no commit)."""
+    name = clean_topic_name(name or 'main')
+    names = guest_topics(guest_id)
+    if names is not None and name not in names and topic_exists(room, name):
+        # before the archive check: a hidden topic's state is not the guest's to learn
+        raise StreamError('You cannot post in #%s' % name, status=403)
+    assert_topic_open(room, name)
+    ensure_topic(room, name, user_id=user_id, guest_id=guest_id)
+    if names is not None and name not in names:
+        from app.business.war_room_guests import add_guest_topic
+        add_guest_topic(db.session.get(WarRoomGuest, int(guest_id)), name)
+    return name
+
+
+def _hidden_message_ids(room, names):
+    return db.session.query(WarRoomMessage.id).filter(WarRoomMessage.room_id == room.id,
+                                                      WarRoomMessage.topic.notin_(sorted(names)))
+
+
+def _hidden_topic_ids(room, names):
+    return db.session.query(WarRoomTopic.id).filter(WarRoomTopic.room_id == room.id,
+                                                    WarRoomTopic.name.notin_(sorted(names)))
+
+
+def _guest_shares_cases(guest_id):
+    from app.business.war_room_guests import guest_shares_cases
+    return guest_shares_cases(db.session.get(WarRoomGuest, int(guest_id)))
+
+
 # ------------------------------------------------------------------------------- feed
 def parse_kinds(raw):
     if raw in (None, ''):
@@ -280,6 +333,7 @@ def stream_page(room, viewer_id, viewer_guest_id=None, kinds=None, before=None, 
     q = (q or '').strip()[:200]
     pat = _like(q) if q else None
     entries = []      # (ts, src, id, item)
+    names = guest_topics(viewer_guest_id)   # 2026-12-02: None = every topic
 
     if 'message' in kinds:
         mq = _message_query(room)
@@ -287,6 +341,8 @@ def stream_page(room, viewer_id, viewer_guest_id=None, kinds=None, before=None, 
             mq = mq.filter(WarRoomMessage.parent_id.is_(None))
         if topics:
             mq = mq.filter(WarRoomMessage.topic.in_(list(topics)))
+        if names is not None:
+            mq = mq.filter(WarRoomMessage.topic.in_(sorted(names)))
         if pat:
             mq = mq.filter(or_(WarRoomMessage.content.ilike(pat, escape='\\'),
                                WarRoomMessage.thread_title.ilike(pat, escape='\\')))
@@ -296,6 +352,11 @@ def stream_page(room, viewer_id, viewer_guest_id=None, kinds=None, before=None, 
 
     if 'poll' in kinds:
         pq = WarRoomPoll.query.filter(WarRoomPoll.room_id == room.id)
+        # 2026-12-02: a poll belongs to the topic it was started in; one from before (no topic) shows in every topic
+        if topics:
+            pq = pq.filter(or_(WarRoomPoll.topic.is_(None), WarRoomPoll.topic.in_(list(topics))))
+        if names is not None:
+            pq = pq.filter(or_(WarRoomPoll.topic.is_(None), WarRoomPoll.topic.in_(sorted(names))))
         if pat:
             pq = pq.filter(WarRoomPoll.question.ilike(pat, escape='\\'))
         polls = _cut(pq, WarRoomPoll.created_at, WarRoomPoll.id, _SRC['poll'], cur, limit)
@@ -303,12 +364,24 @@ def stream_page(room, viewer_id, viewer_guest_id=None, kinds=None, before=None, 
         for p in polls:
             entries.append((p.created_at, _SRC['poll'], p.id, {
                 'kind': 'poll', 'key': 'poll:%d' % p.id, 'id': p.id, 'created_at': p.created_at,
-                'content': p.question, 'poll': serialize_poll(p, viewer_id, viewer_guest_id),
+                'content': p.question, 'topic': p.topic, 'poll': serialize_poll(p, viewer_id, viewer_guest_id),
                 'user_name': users.get(p.created_by) or guests.get(p.created_by_guest_id) or 'someone'}))
 
     act_kinds = [k for k in kinds if k in sv.ACTIVITY_KINDS]
     if act_kinds:
         aq = WarRoomActivity.query.filter(WarRoomActivity.room_id == room.id, WarRoomActivity.kind.in_(act_kinds))
+        if names is not None:
+            # 2026-12-02: no line about a message (a pin) or a topic the guest does not read
+            aq = aq.filter(or_(
+                WarRoomActivity.ref_type.is_(None), WarRoomActivity.ref_id.is_(None),
+                WarRoomActivity.ref_type.notin_(('message', 'topic')),
+                and_(WarRoomActivity.ref_type == 'message',
+                     WarRoomActivity.ref_id.notin_(_hidden_message_ids(room, names))),
+                and_(WarRoomActivity.ref_type == 'topic',
+                     WarRoomActivity.ref_id.notin_(_hidden_topic_ids(room, names)))))
+        if viewer_guest_id and not _guest_shares_cases(viewer_guest_id):
+            # a guest who reads the room only: no line about an attached case
+            aq = aq.filter(WarRoomActivity.ref_case_id.is_(None))
         if pat:
             # a line quoting a since-deleted message never matches a search: its stored text holds the excerpt
             dead = db.session.query(WarRoomMessage.id).filter(WarRoomMessage.room_id == room.id,
@@ -335,7 +408,7 @@ def stream_page(room, viewer_id, viewer_guest_id=None, kinds=None, before=None, 
                 'case_id': a.ref_case_id}))
 
     if 'case_activity' in kinds:
-        visible = room_visible_case_ids(room.id, viewer_id, guest=viewer_guest_id is not None)
+        visible = room_visible_case_ids(room.id, viewer_id, guest=viewer_guest_id or False)
         if visible:
             cq = UserActivity.query.filter(UserActivity.case_id.in_(visible), UserActivity.display_in_ui.is_(True))
             if pat:
@@ -397,8 +470,9 @@ def ensure_topic(room, name, user_id=None, guest_id=None):
     return row
 
 
-def topic_rows(room):
-    """Every topic, # Main first, with message counts; archived ones carry `archived_at`."""
+def topic_rows(room, guest_id=None):
+    """Every topic, # Main first, with message counts; archived ones carry `archived_at`. For a guest who reads listed
+    topics only, those."""
     rows = WarRoomTopic.query.filter_by(room_id=room.id).all()
     stats = dict((t, (n, last)) for t, n, last in db.session.query(
         WarRoomMessage.topic, func.count(WarRoomMessage.id), func.max(WarRoomMessage.created_at))
@@ -418,6 +492,9 @@ def topic_rows(room):
             'created_by': r.created_by if r else None, 'created_by_guest_id': r.created_by_guest_id if r else None,
             'created_by_name': (users.get(r.created_by) or guests.get(r.created_by_guest_id)) if r else None,
             'message_count': n, 'last_message_at': last})
+    names = guest_topics(guest_id)
+    if names is not None:
+        out = [t for t in out if t['name'] in names]
     out.sort(key=lambda t: (not t['is_main'], t['archived'], t['name'].lower()))
     return out
 
@@ -431,6 +508,11 @@ def create_topic(room, name, user_id=None, guest_id=None):
                           else 'Topic #%s already exists' % name, status=409)
     row = WarRoomTopic(room_id=room.id, name=name, created_by=user_id, created_by_guest_id=guest_id)
     db.session.add(row)
+    db.session.flush()
+    if guest_id:
+        # 2026-12-02: a topic a guest starts is one of theirs
+        from app.business.war_room_guests import add_guest_topic
+        add_guest_topic(db.session.get(WarRoomGuest, int(guest_id)), name)
     db.session.commit()
     return row
 
@@ -438,7 +520,7 @@ def create_topic(room, name, user_id=None, guest_id=None):
 def set_topic_archived(room, topic_id, archived, user_id=None, guest_id=None, is_lead=False):
     _writable(room)
     row = db.session.get(WarRoomTopic, int(topic_id))
-    if row is None or row.room_id != room.id:
+    if row is None or row.room_id != room.id or not topic_readable(guest_topics(guest_id), row.name):
         raise StreamError('Topic not found', status=404)
     if row.name == 'main':
         raise StreamError('# Main cannot be archived')
@@ -460,12 +542,15 @@ def assert_topic_open(room, name):
 
 
 # ------------------------------------------------------------------------- the messages
-def get_message(room, message_id, allow_deleted=False):
+def get_message(room, message_id, allow_deleted=False, guest_id=None):
     try:
         msg = db.session.get(WarRoomMessage, int(message_id))
     except (TypeError, ValueError):
         msg = None
     if msg is None or msg.room_id != room.id or (msg.deleted_at is not None and not allow_deleted):
+        raise StreamError('Message not found', status=404)
+    if guest_id and not topic_readable(guest_topics(guest_id), msg.topic):
+        # 2026-12-02: a message of a topic the guest does not read does not exist for them
         raise StreamError('Message not found', status=404)
     return msg
 
@@ -476,22 +561,26 @@ def _is_author(msg, user_id, guest_id):
     return bool(user_id) and msg.user_id == user_id and msg.guest_id is None
 
 
-def check_message_files(room, content):
-    """Every #[file:id|name] token of a message must name a file of this room."""
+def check_message_files(room, content, guest_id=None):
+    """Every #[file:id|name] token of a message must name a file of this room - one the poster may read (a guest who
+    reads listed topics only cannot pass on a file of another topic)."""
     ids = list(dict.fromkeys(int(m.group(1)) for m in sv.FILE_TOKEN_RE.finditer(content or '')))
     if not ids:
         return []
     if len(ids) > sv.FILES_PER_MESSAGE:
         raise StreamError('At most %d attachments per message' % sv.FILES_PER_MESSAGE)
-    found = {f.id for f in WarRoomFile.query.filter(WarRoomFile.room_id == room.id, WarRoomFile.id.in_(ids))}
+    found = {f.id: f for f in WarRoomFile.query.filter(WarRoomFile.room_id == room.id, WarRoomFile.id.in_(ids))}
     if len(found) != len(ids) or any(carried_only_by_deleted(room, i) for i in ids):
+        raise StreamError('An attachment is not a file of this room')
+    names = guest_topics(guest_id)
+    if names is not None and not all(_file_readable(room, found[i], guest_id, names) for i in ids):
         raise StreamError('An attachment is not a file of this room')
     return ids
 
 
 def edit_message(room, message_id, content, user_id=None, guest_id=None):
     _writable(room)
-    msg = get_message(room, message_id)
+    msg = get_message(room, message_id, guest_id=guest_id)
     if not _is_author(msg, user_id, guest_id):
         raise StreamError('Only the author can edit a message', status=403)
     assert_topic_open(room, msg.topic)
@@ -500,7 +589,7 @@ def edit_message(room, message_id, content, user_id=None, guest_id=None):
         raise StreamError('Empty message')
     if len(content) > sv.MESSAGE_MAX:
         raise StreamError('Message is too long')
-    check_message_files(room, content)
+    check_message_files(room, content, guest_id)
     if content != msg.content:
         msg.content = content
         msg.edited_at = _now()
@@ -510,7 +599,7 @@ def edit_message(room, message_id, content, user_id=None, guest_id=None):
 
 def delete_message(room, message_id, user_id=None, guest_id=None, is_lead=False):
     _writable(room)
-    msg = get_message(room, message_id)
+    msg = get_message(room, message_id, guest_id=guest_id)
     if not (_is_author(msg, user_id, guest_id) or is_lead):
         raise StreamError('Only the author or a lead can delete a message', status=403)
     msg.deleted_at = _now()
@@ -522,7 +611,7 @@ def delete_message(room, message_id, user_id=None, guest_id=None, is_lead=False)
 
 def toggle_reaction(room, message_id, emoji, user_id=None, guest_id=None):
     _writable(room)
-    msg = get_message(room, message_id)
+    msg = get_message(room, message_id, guest_id=guest_id)
     assert_topic_open(room, msg.topic)  # backlog #51: an archived topic is read-only (a delete stays allowed)
     if not sv.is_emoji(emoji):
         raise StreamError('A reaction is one emoji')
@@ -541,8 +630,8 @@ def toggle_reaction(room, message_id, emoji, user_id=None, guest_id=None):
 
 
 # ------------------------------------------------------------------------------ threads
-def get_root(room, message_id):
-    msg = get_message(room, message_id)
+def get_root(room, message_id, guest_id=None):
+    msg = get_message(room, message_id, guest_id=guest_id)
     if msg.parent_id is not None:
         raise StreamError('Not the first message of a thread')
     return msg
@@ -563,7 +652,7 @@ def ensure_follow(root_id, user_id=None, guest_id=None):
 
 def set_follow(room, message_id, following, user_id=None, guest_id=None):
     _writable(room)
-    root = get_root(room, message_id)
+    root = get_root(room, message_id, guest_id)
     row = _follow_row(root.id, user_id, guest_id)
     if row is None:
         who = {'guest_id': guest_id} if guest_id else {'user_id': user_id}
@@ -582,7 +671,7 @@ def is_following(root_id, user_id=None, guest_id=None):
 
 def set_thread_title(room, message_id, title, user_id=None, guest_id=None, is_lead=False):
     _writable(room)
-    root = get_root(room, message_id)
+    root = get_root(room, message_id, guest_id)
     if not (_is_author(root, user_id, guest_id) or is_lead):
         raise StreamError('Only the author or a lead can rename a thread', status=403)
     assert_topic_open(room, root.topic)  # backlog #51: an archived topic is read-only (a delete stays allowed)
@@ -599,13 +688,16 @@ def list_threads(room, viewer_id=None, viewer_guest_id=None):
            .filter(WarRoomMessage.room_id == room.id, WarRoomMessage.parent_id.isnot(None),
                    WarRoomMessage.deleted_at.is_(None))
            .group_by(WarRoomMessage.parent_id).subquery())
-    rows = (db.session.query(WarRoomMessage, agg.c.n, agg.c.last)
-            .options(joinedload(WarRoomMessage.user), joinedload(WarRoomMessage.guest))
-            .outerjoin(agg, agg.c.pid == WarRoomMessage.id)
-            .filter(WarRoomMessage.room_id == room.id, WarRoomMessage.parent_id.is_(None),
-                    WarRoomMessage.deleted_at.is_(None),
-                    or_(WarRoomMessage.thread_title.isnot(None), agg.c.n > 0))
-            .order_by(desc(func.coalesce(agg.c.last, WarRoomMessage.created_at)), desc(WarRoomMessage.id))
+    rq = (db.session.query(WarRoomMessage, agg.c.n, agg.c.last)
+          .options(joinedload(WarRoomMessage.user), joinedload(WarRoomMessage.guest))
+          .outerjoin(agg, agg.c.pid == WarRoomMessage.id)
+          .filter(WarRoomMessage.room_id == room.id, WarRoomMessage.parent_id.is_(None),
+                  WarRoomMessage.deleted_at.is_(None),
+                  or_(WarRoomMessage.thread_title.isnot(None), agg.c.n > 0)))
+    names = guest_topics(viewer_guest_id)
+    if names is not None:
+        rq = rq.filter(WarRoomMessage.topic.in_(sorted(names)))
+    rows = (rq.order_by(desc(func.coalesce(agg.c.last, WarRoomMessage.created_at)), desc(WarRoomMessage.id))
             .limit(sv.THREADS_MAX).all())
     ids = [m.id for m, _, _ in rows]
     who = {'guest_id': viewer_guest_id} if viewer_guest_id else {'user_id': viewer_id}
@@ -618,7 +710,7 @@ def list_threads(room, viewer_id=None, viewer_guest_id=None):
 
 
 def thread(room, message_id, viewer_id=None, viewer_guest_id=None):
-    root = get_root(room, message_id)
+    root = get_root(room, message_id, viewer_guest_id)
     replies = (_message_query(room).filter(WarRoomMessage.parent_id == root.id)
                .order_by(WarRoomMessage.created_at, WarRoomMessage.id).all())
     items = message_items(room, [root] + replies, viewer_id, viewer_guest_id)
@@ -646,7 +738,8 @@ def notify_thread_reply(room, root, reply, author_name, actor_id=None, actor_gue
             from app.business import war_room_guests as wg
             addr = wg.room_portal_address(room)
             for g in WarRoomGuest.query.filter(WarRoomGuest.id.in_(guest_ids)).all():
-                if wg.guest_is_active(g, room):
+                # 2026-12-02: never to a guest who does not read the thread's topic (they may have followed it before)
+                if wg.guest_is_active(g, room) and topic_readable(wg.guest_topic_names(g), root.topic):
                     wg.queue_guest_email(g, '[IRIS-NG] %s' % title, '%s\n\n%s\n\n%s' % (
                         title, (reply.content or '')[:500], ('Room address: %s\n' % addr) if addr else ''))
     except Exception:  # noqa: BLE001
@@ -654,17 +747,20 @@ def notify_thread_reply(room, root, reply, author_name, actor_id=None, actor_gue
 
 
 # ------------------------------------------------------------------ decisions & pins index
-def room_index(room):
+def room_index(room, guest_id=None):
     """The Conversation rail's Decisions & Pins: the register's decisions, pinned messages and the room's
-    notes, newest first."""
+    notes, newest first (a guest's pins: of the topics they read)."""
     from app.business import war_room_decisions as wd
     from app.business.war_rooms import actor_label
     items = []
     for d in WarRoomDecision.query.filter_by(room_id=room.id).order_by(desc(WarRoomDecision.id)).limit(sv.INDEX_MAX):
         items.append({'type': 'decision', 'id': d.id, 'title': '%s %s' % (wd.ref(d), d.title), 'status': d.status,
                       'created_at': d.created_at, 'author_name': None})
-    pins = (_message_query(room).filter(WarRoomMessage.pinned.is_(True))
-            .order_by(desc(WarRoomMessage.id)).limit(sv.INDEX_MAX).all())
+    pq = _message_query(room).filter(WarRoomMessage.pinned.is_(True))
+    names = guest_topics(guest_id)
+    if names is not None:
+        pq = pq.filter(WarRoomMessage.topic.in_(sorted(names)))
+    pins = pq.order_by(desc(WarRoomMessage.id)).limit(sv.INDEX_MAX).all()
     for m in pins:
         items.append({'type': 'pin', 'id': m.id, 'title': _clip(m.thread_title or m.content, 120),
                       'msg_kind': m.kind, 'topic': m.topic, 'parent_id': m.parent_id,
@@ -738,7 +834,7 @@ def save_upload(room, upload, user_id=None, guest_id=None):
     return row
 
 
-def get_file(room, file_id):
+def get_file(room, file_id, guest_id=None):
     try:
         f = db.session.get(WarRoomFile, int(file_id))
     except (TypeError, ValueError):
@@ -747,7 +843,21 @@ def get_file(room, file_id):
         raise StreamError('File not found', status=404)
     if carried_only_by_deleted(room, f.id):
         raise StreamError('File not found', status=404)
+    names = guest_topics(guest_id)
+    if names is not None and not _file_readable(room, f, guest_id, names):
+        raise StreamError('File not found', status=404)
     return f
+
+
+def _file_readable(room, f, guest_id, names):
+    """2026-12-02, for a guest who reads listed topics only: a file that a live message of one of their topics
+    carries, or their own upload that no message carries yet (waiting in their composer)."""
+    topics = [t for (t,) in db.session.query(WarRoomMessage.topic).filter(
+        WarRoomMessage.room_id == room.id, WarRoomMessage.deleted_at.is_(None),
+        WarRoomMessage.content.like('%%#[file:%d|%%' % int(f.id)))]
+    if any(t in names for t in topics):
+        return True
+    return not topics and guest_id is not None and f.uploaded_by_guest_id == int(guest_id)
 
 
 def carried_only_by_deleted(room, file_id):

@@ -48,6 +48,7 @@ from app.models.models import WarRoomCategory
 from app.models.models import WarRoomDsFile
 from app.models.models import WarRoomDsFolder
 from app.models.models import WarRoomGuest
+from app.models.models import WarRoomGuestTopic
 from app.models.models import WarRoomMember
 from app.models.models import WarRoomMessage
 from app.models.models import WarRoomNote
@@ -229,7 +230,20 @@ def _guest(session, obj, op, changed, deleting):
     if changed & {'display_name', 'organisation', 'handle', 'email'}:
         out.append(Line(obj.room_id, 'war_room_activity', 'member.guest_updated', 'Updated guest %s' % label,
                         'guest', obj, coalesce=True))
+    if changed & {'topic_scope', 'case_access'}:
+        out.append(Line(obj.room_id, 'war_room_activity', 'member.guest_access', "Changed guest %s's access" % label,
+                        'guest', obj, coalesce=True))
     return out
+
+
+def _guest_topic(session, obj, op, changed, deleting):
+    """2026-12-02: a lead's change to a guest's topic list (a topic the guest starts is added quietly)."""
+    with session.no_autoflush:
+        guest = session.get(WarRoomGuest, obj.guest_id)
+    if guest is None or guest in deleting or op == 'update':
+        return []
+    return [Line(guest.room_id, 'war_room_activity', 'member.guest_access', "Changed guest %s's access" % guest.label,
+                 'guest', guest, coalesce=True)]
 
 
 def _case_link(session, obj, op, changed, deleting):
@@ -487,6 +501,7 @@ HANDLERS = {
     WarRoom: _room,
     WarRoomMember: _member,
     WarRoomGuest: _guest,
+    WarRoomGuestTopic: _guest_topic,
     WarRoomCaseLink: _case_link,
     WarRoomTeam: _team,
     WarRoomTeamMember: _team_link,

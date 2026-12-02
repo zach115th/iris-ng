@@ -648,6 +648,10 @@
     <form style="display:none;">{{ form.hidden_tag() }}</form>
     <input type="hidden" id="iris-wr-room-id" value="{{ room_id }}">
     {% if guest_mode %}<input type="hidden" id="iris-wr-guest-mode" value="1">{% endif %}
+    {# 2026-12-02: a guest the lead set to the room's own content: no Cases tab, no linked-case sections (the API
+       answers nothing for them either) #}
+    {% set iris_room_only = guest_mode and guest and (guest.case_access or 'shared') == 'room' %}
+    {% if iris_room_only %}<input type="hidden" id="iris-wr-guest-room-only" value="1">{% endif %}
 
     {# ---- v3-shaped header ---- #}
     <div class="card">
@@ -733,7 +737,7 @@
         <button class="iris-wr-tab" data-pane="sitreps">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/></svg>
             SitReps <span id="iris-wr-sitrep-count"></span></button>
-        <button class="iris-wr-tab" data-pane="cases">
+        <button class="iris-wr-tab" data-pane="cases"{% if iris_room_only %} style="display:none;" aria-hidden="true" tabindex="-1"{% endif %}>
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5"/><path d="m10.2 6.3-3.9 3.9"/><circle cx="4.5" cy="12" r="2.5"/><path d="M7 12h10"/><circle cx="19.5" cy="12" r="2.5"/><path d="m13.8 17.7 3.9-3.9"/><circle cx="12" cy="19.5" r="2.5"/></svg>
             Cases <span id="iris-wr-case-count"></span></button>
         <button class="iris-wr-tab" data-pane="members">
@@ -936,8 +940,10 @@
                     <a href="#" id="iris-wr-tl-showall" class="iris-wr-rail-hint" style="display:block; margin-bottom:4px;">Show all</a>
                     <div id="iris-wr-tl-roomlist"></div>
                     <div id="iris-wr-tl-roomempty" class="iris-wr-rail-hint">No timelines yet.</div>
+                    <div id="iris-wr-tl-casepart"{% if iris_room_only %} style="display:none;"{% endif %}>
                     <div class="iris-wr-rail-h">Linked case timelines {{ help_tip('room.linked_case_content') }}</div>
                     <div id="iris-wr-tl-caselist"></div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-9">
@@ -1009,6 +1015,7 @@
             <div id="iris-wr-rtask-board" style="display:none;"></div>
             <div class="text-muted mt-1" id="iris-wr-rt-counter" style="font-size:0.72rem;"></div>
 
+            <div id="iris-wr-tk-casepart"{% if iris_room_only %} style="display:none;"{% endif %}>
             <hr>
             <h5 style="font-size:0.95rem;">Case tasks <span class="text-muted" style="font-size:0.78rem;">(read-only, across linked cases you can access)</span> {{ help_tip('room.linked_case_content') }}</h5>
             <table class="table table-sm table-hover">
@@ -1016,6 +1023,7 @@
                 <tbody id="iris-wr-tk-tbody"></tbody>
             </table>
             <div id="iris-wr-tk-empty" class="text-muted" style="display:none;"></div>
+            </div>
         </div></div>
     </div>
 
@@ -1047,9 +1055,11 @@
                     <input type="text" class="form-control form-control-sm mb-2" id="iris-wr-nt-search" placeholder="Search notes..." autocomplete="off">
                     <div id="iris-wr-nt-roomlist"></div>
                     <div id="iris-wr-nt-roomempty" class="iris-wr-rail-hint">No room notes yet.</div>
+                    <div id="iris-wr-nt-casepart"{% if iris_room_only %} style="display:none;"{% endif %}>
                     <div class="iris-wr-rail-h mt-3">Linked case notes {{ help_tip('room.linked_case_content') }}</div>
                     <div id="iris-wr-nt-caselist"></div>
                     <div id="iris-wr-nt-caseempty" class="iris-wr-rail-hint" style="display:none;">No notes in the linked cases you can access.</div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-9">
@@ -1526,6 +1536,26 @@
                         </div>
                         <label class="text-muted" style="font-size:0.78rem; margin-top:18px;"><input type="checkbox" id="iris-wr-mbadd-g-mail" checked> Email the link (needs SMTP in Settings)</label>
                     </div>
+                    {# 2026-12-02: what the guest reads beyond the room's own content #}
+                    <div class="mt-2" id="iris-wr-mbadd-g-access">
+                    <div class="d-flex align-items-center flex-wrap" style="gap:12px;">
+                        <div>
+                            <label class="text-muted" for="iris-wr-mbadd-g-tscope" style="font-size:0.72rem;">Stream topics</label>{{ help_tip('guest.access') }}
+                            <select class="form-control form-control-sm iris-wr-gaccess-scope" id="iris-wr-mbadd-g-tscope" data-gaccess="iris-wr-mbadd-g" style="width:170px;">
+                                <option value="all">All topics</option>
+                                <option value="listed">Only these topics</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-muted" for="iris-wr-mbadd-g-cases" style="font-size:0.72rem;">Attached cases</label>
+                            <select class="form-control form-control-sm" id="iris-wr-mbadd-g-cases" style="width:210px;">
+                                <option value="shared">Shared, read-only</option>
+                                <option value="room">Room only (no case content)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="iris-wr-mbadd-g-tlist" class="iris-wr-gaccess-topics" role="group" aria-label="Topics this guest reads" style="display:none; max-height:160px; overflow-y:auto; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:6px 8px; margin-top:6px;"></div>
+                    </div>
                     <div id="iris-wr-mbadd-g-status" class="iris-wr-rail-hint mt-2"></div>
                 </div>
                 <div id="iris-wr-mbadd-result" style="display:none;">
@@ -1544,6 +1574,43 @@
             <div class="modal-footer" style="border-top:0;">
                 <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal" id="iris-wr-mbadd-cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="iris-wr-mbadd-go">Add</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 2026-12-02: a lead changes what a guest reads beyond the room's own content #}
+<div class="modal fade" id="iris-wr-gaccess-modal" tabindex="-1" role="dialog" aria-labelledby="iris-wr-gaccess-title">
+    <div class="modal-dialog" role="document" style="max-width:520px;">
+        <div class="modal-content">
+            <div class="modal-header" style="border-bottom:0; padding-bottom:0; display:block;">
+                <button type="button" class="close" data-bs-dismiss="modal" style="float:right;" aria-label="Close"><span>&times;</span></button>
+                <h5 class="modal-title" id="iris-wr-gaccess-title">Guest access</h5>
+                <div class="text-muted" style="font-size:0.78rem;">The room's own notes, tasks, timelines, SitReps, summary and ICS forms stay open to the guest. Here you choose which Stream topics they read and whether they read the attached cases.</div>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex align-items-center flex-wrap" style="gap:12px;">
+                        <div>
+                            <label class="text-muted" for="iris-wr-gaccess-tscope" style="font-size:0.72rem;">Stream topics</label>{{ help_tip('guest.access') }}
+                            <select class="form-control form-control-sm iris-wr-gaccess-scope" id="iris-wr-gaccess-tscope" data-gaccess="iris-wr-gaccess" style="width:170px;">
+                                <option value="all">All topics</option>
+                                <option value="listed">Only these topics</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-muted" for="iris-wr-gaccess-cases" style="font-size:0.72rem;">Attached cases</label>
+                            <select class="form-control form-control-sm" id="iris-wr-gaccess-cases" style="width:210px;">
+                                <option value="shared">Shared, read-only</option>
+                                <option value="room">Room only (no case content)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="iris-wr-gaccess-tlist" class="iris-wr-gaccess-topics" role="group" aria-label="Topics this guest reads" style="display:none; max-height:160px; overflow-y:auto; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:6px 8px; margin-top:6px;"></div>
+                <div id="iris-wr-gaccess-status" class="iris-wr-rail-hint mt-2" role="status"></div>
+            </div>
+            <div class="modal-footer" style="border-top:0;">
+                <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="iris-wr-gaccess-save">Save</button>
             </div>
         </div>
     </div>

@@ -57,6 +57,7 @@ from app.business.errors import BusinessProcessingError
 from app.models.models import ServerSettings
 from app.models.models import WarRoom
 from app.models.models import WarRoomGuest
+from app.models.models import WarRoomGuestTopic
 
 log = app.app.logger
 
@@ -188,6 +189,105 @@ def set_guest_role(room: WarRoom, guest_id, role) -> WarRoomGuest:
     return g
 
 
+# ------------------------------------------------------------------ access scope
+#
+# iris-ng 2026-12-02: what a guest reads beyond the room's own content. topic_scope 'all' = every Stream topic,
+# 'listed' = only the topics in war_room_guest_topic (a topic the guest starts is added to their list); case_access
+# 'shared' = every attached case read-only, 'room' = none of them (room_visible_case_ids gives such a guest nothing).
+
+TOPIC_SCOPES = ('all', 'listed')
+CASE_ACCESS = ('shared', 'room')
+
+
+def guest_topic_names(g: WarRoomGuest | None) -> set | None:
+    """The Stream topics a guest reads: None = every topic (scope 'all'); else the set of topic names. No guest =
+    an empty set."""
+    if g is None:
+        return set()
+    if (g.topic_scope or 'all') != 'listed':
+        return None
+    return {r.topic for r in WarRoomGuestTopic.query.filter_by(guest_id=g.id)}
+
+
+def guest_shares_cases(g: WarRoomGuest | None) -> bool:
+    """Whether the room's attached cases are shared with this guest (read-only)."""
+    return g is not None and (g.case_access or 'shared') == 'shared'
+
+
+def clean_access(room: WarRoom, topic_scope=None, topics=None, case_access=None) -> tuple:
+    """(topic_scope, topic names, case_access) from an invitation or a lead's edit. None / '' leaves a part unset;
+    'listed' needs at least one topic, each a topic of this room (archived ones included)."""
+    from app.business.war_room_stream import clean_topic_name
+    from app.business.war_room_stream import topic_rows
+    if topic_scope in ('', None):
+        topic_scope = None
+    elif topic_scope not in TOPIC_SCOPES:
+        raise BusinessProcessingError("Topics: 'all' or 'listed'")
+    if case_access in ('', None):
+        case_access = None
+    elif case_access not in CASE_ACCESS:
+        raise BusinessProcessingError("Cases: 'shared' or 'room'")
+    names = None
+    if topic_scope == 'listed':
+        if not isinstance(topics, (list, tuple)):
+            raise BusinessProcessingError('Pick the topics this guest can read')
+        known = {t['name'] for t in topic_rows(room)}
+        names = []
+        for raw in topics:
+            name = clean_topic_name(raw if isinstance(raw, str) else '')
+            if name not in known:
+                raise BusinessProcessingError('#%s is not a topic of this room' % name)
+            if name not in names:
+                names.append(name)
+        if not names:
+            raise BusinessProcessingError('Pick at least one topic this guest can read')
+    return topic_scope, names, case_access
+
+
+def _store_topics(g: WarRoomGuest, names) -> None:
+    """Replace the guest's topic list (ORM deletes and adds, so the activity log sees the change). No commit."""
+    want = set(names or [])
+    for row in WarRoomGuestTopic.query.filter_by(guest_id=g.id).all():
+        if row.topic not in want:
+            db.session.delete(row)
+        else:
+            want.discard(row.topic)
+    for name in sorted(want):
+        db.session.add(WarRoomGuestTopic(guest_id=g.id, topic=name))
+
+
+def set_guest_access(room: WarRoom, guest_id, topic_scope=None, topics=None, case_access=None) -> WarRoomGuest:
+    """Lead edit: the guest's topics ('all' | 'listed' + names) and case access ('shared' | 'room'). A part left
+    out stays as it is."""
+    if room.status == 'closed':
+        raise BusinessProcessingError('Room is closed')
+    g = get_guest(room, guest_id)
+    scope, names, cases = clean_access(room, topic_scope, topics, case_access)
+    if scope is None and cases is None:
+        raise BusinessProcessingError('Nothing to change: send topic_scope and / or case_access')
+    if scope is not None:
+        g.topic_scope = scope
+        if scope == 'listed':
+            _store_topics(g, names)
+    if cases is not None:
+        g.case_access = cases
+    db.session.commit()
+    return g
+
+
+def add_guest_topic(g: WarRoomGuest, name: str) -> None:
+    """A topic a 'listed' guest starts becomes one of theirs (no activity line: their own topic line says it).
+    Flushes, no commit."""
+    if g is None or (g.topic_scope or 'all') != 'listed':
+        return
+    if WarRoomGuestTopic.query.filter_by(guest_id=g.id, topic=name).first() is not None:
+        return
+    from app.business.war_room_activity import quiet
+    with quiet(db.session):
+        db.session.add(WarRoomGuestTopic(guest_id=g.id, topic=name))
+        db.session.flush()
+
+
 def set_guest_handle(room: WarRoom, guest_id, handle: str | None) -> WarRoomGuest:
     """Lead edit. Blank derives it again from the display name."""
     g = get_guest(room, guest_id)
@@ -211,13 +311,18 @@ def active_guests_by_handle(room: WarRoom) -> dict:
 
 def create_guest(room: WarRoom, actor_id: int, email: str, display_name: str,
                  organisation: str | None = None, days=None,
-                 password: str | None = None, role: str | None = None) -> tuple[WarRoomGuest, str, str]:
+                 password: str | None = None, role: str | None = None,
+                 topic_scope: str | None = None, topics=None,
+                 case_access: str | None = None) -> tuple[WarRoomGuest, str, str]:
     """Create the guest and return (row, SECRET, PASSWORD). Neither is stored
     in clear; both are shown to the lead once and emailed to the guest.
-    `role` (GitHub #196): observer or responder, responder when left out."""
+    `role` (GitHub #196): observer or responder, responder when left out.
+    `topic_scope` / `topics` / `case_access` (2026-12-02): every topic and the
+    attached cases shared when left out (what every guest had before)."""
     if room.status == 'closed':
         raise BusinessProcessingError('Room is closed')
     role = _guest_role(role)
+    scope, names, cases = clean_access(room, topic_scope, topics, case_access)
     email = _norm_email(email)
     name = (display_name or '').strip()
     if not name:
@@ -228,9 +333,16 @@ def create_guest(room: WarRoom, actor_id: int, email: str, display_name: str,
     g = WarRoomGuest(room_id=room.id, email=email, display_name=name[:120],
                      organisation=((organisation or '').strip() or None),
                      token_hash=_hash(secret), invited_by=actor_id, role=role,
+                     topic_scope=scope or 'all', case_access=cases or 'shared',
                      expires_at=datetime.utcnow() + timedelta(days=_ttl_days(days)))
     db.session.add(g)
     db.session.flush()
+    if scope == 'listed':
+        # the invitation's own line says it: no 'Changed guest's access' line for its topic list
+        from app.business.war_room_activity import quiet
+        with quiet(db.session):
+            _store_topics(g, names)
+            db.session.flush()
     assign_handle(g)
     plain = set_guest_password(g, password)
     db.session.commit()
@@ -590,7 +702,8 @@ def invite_url(secret: str, request_url_root: str | None = None) -> str:
     return f'{portal_base_url(request_url_root)}/portal/join/{secret}'
 
 
-def serialize_guest(g: WarRoomGuest, room: WarRoom | None = None, *, manage: bool = False) -> dict:
+def serialize_guest(g: WarRoomGuest, room: WarRoom | None = None, *, manage: bool = False,
+                    scope: bool = False) -> dict:
     out = {
         'id': g.id,
         'display_name': g.display_name,
@@ -608,6 +721,15 @@ def serialize_guest(g: WarRoomGuest, room: WarRoom | None = None, *, manage: boo
     }
     from app.business.war_rooms import effective_guest_role
     out['effective_role'] = effective_guest_role(g)
+    if manage or scope:
+        # 2026-12-02: the guest's access scope - for the room's members and for the guest themself, never for the
+        # other guests (a topic list names topics they may not read).
+        names = guest_topic_names(g)
+        out.update({
+            'topic_scope': g.topic_scope or 'all',
+            'topics': sorted(names, key=lambda n: (n != 'main', n.lower())) if names is not None else None,
+            'case_access': g.case_access or 'shared',
+        })
     if manage:
         out.update({
             'email': g.email,

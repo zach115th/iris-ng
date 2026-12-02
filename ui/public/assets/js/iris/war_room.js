@@ -3139,6 +3139,8 @@ document.addEventListener('DOMContentLoaded', function () {
             var closes = document.getElementById('iris-wr-poll-autoclose').checked
                 ? document.getElementById('iris-wr-poll-closes').value : null;
             iris_wroom_api('POST', '/polls', {
+                /* 2026-12-02: a poll belongs to the topic the composer posts to */
+                topic: (IRIS_WROOM._target && IRIS_WROOM._target.mode === 'topic' && IRIS_WROOM._target.topic) || 'main',
                 question: document.getElementById('iris-wr-poll-question').value,
                 options: options,
                 multiple: document.getElementById('iris-wr-poll-multiple').checked,
@@ -4666,6 +4668,8 @@ function iris_wroom_render_guests() {
                 (g.role === 'observer' ? 'Let this guest take part (post, tasks, notes)'
                                        : 'Make this guest read only') + '">' +
                 (g.role === 'observer' ? 'Make responder' : 'Make observer') + '</a>' +
+                /* 2026-12-02: the Stream topics and the case content this guest reads */
+                '<a href="#" class="iris-wr-guest-act" data-act="access" data-guest-id="' + g.id + '" title="Choose the Stream topics and the case content this guest reads">Access</a>' +
                 '<a href="#" class="iris-wr-guest-act" data-act="handle" data-guest-id="' + g.id + '" data-handle="' + iris_wroom_esc(g.handle || '') + '" title="Change the @-mention handle">Handle</a>' +
                 '<a href="#" class="iris-wr-guest-act" data-act="rotate" data-guest-id="' + g.id + '" title="Issue a new invitation link (the previous one stops working)">New link</a>' +
                 (st === 'active'
@@ -4685,10 +4689,92 @@ function iris_wroom_render_guests() {
             (g.effective_role && g.effective_role !== g.role
                 ? 'Own role: ' + iris_wroom_esc(g.role) + '; raised by a team' : 'Guest role') + '">guest \u00b7 ' +
             iris_wroom_esc(g.effective_role || g.role || 'responder') + '</span>' +
+            iris_wroom_guest_scope_chips(g) +
             (g.locked ? '<span class="iris-wr-mb-chip" title="Too many failed sign-ins; clears after 15 minutes or a password reset">locked</span>' : '') +
             '<span class="iris-wr-rail-hint" style="margin-left:6px;">' + iris_wroom_esc(st) + until + ' \u00b7 ' + seen + '</span>' +
             acts + '</div>';
     }).join('');
+}
+
+/* 2026-12-02: what a guest reads beyond the room's own content - the Stream topics (all, or only the listed ones)
+   and the attached cases (shared read-only, or the room's own content only). Members get each guest's scope with
+   the room; the same field set serves the invitation (prefix iris-wr-mbadd-g) and the Access dialog
+   (iris-wr-gaccess). */
+var IRIS_WROOM_GACCESS = {guestId: null};
+
+function iris_wroom_guest_scope_chips(g) {
+    if (!g || !g.topic_scope) return '';
+    var listed = g.topic_scope === 'listed';
+    var names = (g.topics || []).map(function (n) { return '#' + (n === 'main' ? 'Main' : n); }).join(', ');
+    return '<span class="iris-wr-mb-chip iris-wr-guest-topics" title="' +
+        iris_wroom_esc(listed ? 'Reads only these Stream topics: ' + names : 'Reads every Stream topic') + '">' +
+        (listed ? 'topics: ' + (g.topics || []).length : 'all topics') + '</span>' +
+        '<span class="iris-wr-mb-chip iris-wr-guest-cases" title="' +
+        (g.case_access === 'room' ? 'Reads the room\'s own content only: no attached case' : 'Reads every attached case, read-only') + '">' +
+        (g.case_access === 'room' ? 'room only' : 'cases shared') + '</span>';
+}
+
+function iris_wroom_gaccess_fill(p, g) {
+    var scope = document.getElementById(p + '-tscope');
+    var cases = document.getElementById(p + '-cases');
+    var list = document.getElementById(p + '-tlist');
+    if (!scope || !cases || !list) return Promise.resolve();
+    scope.value = (g && g.topic_scope === 'listed') ? 'listed' : 'all';
+    cases.value = (g && g.case_access === 'room') ? 'room' : 'shared';
+    list.style.display = scope.value === 'listed' ? '' : 'none';
+    return iris_wroom_gaccess_load(p, (g && g.topic_scope === 'listed' && g.topics) ? g.topics : ['main']);
+}
+
+function iris_wroom_gaccess_load(p, chosen) {
+    var list = document.getElementById(p + '-tlist');
+    if (!list) return Promise.resolve();
+    list.innerHTML = '<span class="iris-wr-rail-hint">Loading topics\u2026</span>';
+    return iris_wroom_api('GET', '/topics').then(function (res) {
+        var topics = (res.ok && res.j && res.j.topics) || [];
+        list.innerHTML = topics.map(function (t) {
+            return '<label class="iris-wr-gaccess-topic" style="display:block; margin:0; font-size:0.82rem;">' +
+                '<input type="checkbox" value="' + iris_wroom_esc(t.name) + '"' + (chosen.indexOf(t.name) >= 0 ? ' checked' : '') + '> # ' +
+                iris_wroom_esc(t.is_main ? 'Main' : t.name) +
+                (t.archived ? ' <span class="iris-wr-rail-hint">(archived)</span>' : '') + '</label>';
+        }).join('') || '<span class="iris-wr-rail-hint">No topics yet.</span>';
+    });
+}
+
+function iris_wroom_gaccess_read(p) {
+    var listed = (document.getElementById(p + '-tscope') || {}).value === 'listed';
+    var out = {topic_scope: listed ? 'listed' : 'all',
+               case_access: (document.getElementById(p + '-cases') || {}).value === 'room' ? 'room' : 'shared'};
+    if (listed) {
+        out.topics = Array.prototype.slice.call(document.querySelectorAll('#' + p + '-tlist input[type="checkbox"]'))
+            .filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+    }
+    return out;
+}
+
+function iris_wroom_gaccess_open(gid) {
+    var g = ((IRIS_WROOM._room && IRIS_WROOM._room.guests) || []).filter(function (x) { return String(x.id) === String(gid); })[0];
+    if (!g) return;
+    IRIS_WROOM_GACCESS.guestId = g.id;
+    document.getElementById('iris-wr-gaccess-title').textContent = 'Access of ' + (g.label || g.display_name || 'the guest');
+    document.getElementById('iris-wr-gaccess-status').textContent = '';
+    iris_wroom_gaccess_fill('iris-wr-gaccess', g);
+    $('#iris-wr-gaccess-modal').modal('show');
+}
+
+function iris_wroom_gaccess_save() {
+    var status = document.getElementById('iris-wr-gaccess-status');
+    var body = iris_wroom_gaccess_read('iris-wr-gaccess');
+    if (body.topic_scope === 'listed' && !body.topics.length) {
+        status.textContent = 'Pick at least one topic.';
+        return;
+    }
+    status.textContent = 'Saving\u2026';
+    iris_wroom_api('PUT', '/guests/' + parseInt(IRIS_WROOM_GACCESS.guestId, 10) + '/access', body).then(function (res) {
+        if (!res.ok) { status.textContent = (res.j && res.j.message) || 'Access refused'; return; }
+        status.textContent = '';
+        $('#iris-wr-gaccess-modal').modal('hide');
+        iris_wroom_load_room();
+    });
 }
 
 function iris_wroom_mbadd_set_mode(mode) {
@@ -4704,6 +4790,7 @@ function iris_wroom_mbadd_set_mode(mode) {
     go.style.display = '';
     go.textContent = mode === 'guest' ? 'Invite' : 'Add';
     document.getElementById('iris-wr-mbadd-g-status').textContent = '';
+    if (mode === 'guest') iris_wroom_gaccess_fill('iris-wr-mbadd-g', null);
     ['user', 'guest'].forEach(function (m) {
         var b = document.getElementById('iris-wr-mbadd-mode-' + m);
         if (!b) return;
@@ -4763,6 +4850,14 @@ function iris_wroom_guest_invite() {
         status.textContent = 'Name and email are required.';
         return;
     }
+    var access = iris_wroom_gaccess_read('iris-wr-mbadd-g');
+    if (access.topic_scope === 'listed' && !access.topics.length) {
+        status.textContent = 'Pick at least one topic, or let the guest read all topics.';
+        return;
+    }
+    body.topic_scope = access.topic_scope;
+    body.case_access = access.case_access;
+    if (access.topics) body.topics = access.topics;
     status.textContent = 'Inviting\u2026';
     iris_wroom_api('POST', '/guests', body).then(function (res) {
         if (!res.ok) {
@@ -4778,6 +4873,19 @@ function iris_wroom_guest_invite() {
 function iris_wroom_guests_bind() {
     var mode = document.getElementById('iris-wr-mbadd-mode');
     if (!mode) return;
+    /* 2026-12-02: 'Only these topics' shows the topic list; Save in the Access dialog */
+    document.addEventListener('change', function (e) {
+        var sel = e.target.closest ? e.target.closest('.iris-wr-gaccess-scope') : null;
+        if (!sel) return;
+        var p = sel.getAttribute('data-gaccess');
+        var list = document.getElementById(p + '-tlist');
+        if (!list) return;
+        list.style.display = sel.value === 'listed' ? '' : 'none';
+        /* the list is filled when the dialog opens; one never filled yet loads now (# Main ticked) */
+        if (sel.value === 'listed' && !list.querySelector('input[type="checkbox"]')) iris_wroom_gaccess_load(p, ['main']);
+    });
+    var gsave = document.getElementById('iris-wr-gaccess-save');
+    if (gsave) gsave.addEventListener('click', iris_wroom_gaccess_save);
     mode.addEventListener('click', function (e) {
         var b = e.target.closest('button[data-mode]');
         if (b) iris_wroom_mbadd_set_mode(b.getAttribute('data-mode'));
@@ -4817,6 +4925,8 @@ function iris_wroom_guests_bind() {
                 if (!res.ok) { window.alert(res.j.message || 'Handle refused'); return; }
                 iris_wroom_load_room();
             });
+        } else if (act === 'access') {
+            iris_wroom_gaccess_open(gid);
         } else if (act === 'role') {
             var nr = a.getAttribute('data-role') === 'observer' ? 'observer' : 'responder';
             iris_wroom_api('PUT', '/guests/' + parseInt(gid, 10) + '/role', {role: nr}).then(function (res) {

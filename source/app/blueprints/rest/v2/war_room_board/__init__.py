@@ -66,8 +66,26 @@ def _resolve(room_id, min_role, guests=False):
 
 def _visible(room):
     from app.business.war_rooms import room_visible_case_ids
-    uid, _, guest = _ctx()
-    return room_visible_case_ids(room.id, uid, guest=guest)
+    uid, gid, guest = _ctx()
+    return room_visible_case_ids(room.id, uid, guest=(gid or True) if guest else False)
+
+
+def _rows(room, decisions, role, detail=False):
+    """Serialised decisions; for a guest who reads listed Stream topics only, no link to a /decision message of
+    another topic (2026-12-02)."""
+    from app.business import war_room_stream as ws
+    uid, gid, guest = _ctx()
+    out = wd.rows(decisions, uid, role, guest, _visible(room), detail=detail)
+    names = ws.guest_topics(gid) if guest else None
+    if names is not None:
+        ids = [r['chat_message_id'] for r in out if r.get('chat_message_id')]
+        from app.models.models import WarRoomMessage
+        readable = {i for (i,) in WarRoomMessage.query.with_entities(WarRoomMessage.id).filter(
+            WarRoomMessage.id.in_(ids), WarRoomMessage.topic.in_(sorted(names)))} if ids else set()
+        for r in out:
+            if r.get('chat_message_id') and r['chat_message_id'] not in readable:
+                r['chat_message_id'] = None
+    return out
 
 
 def _err(e):
@@ -85,8 +103,7 @@ def _decision(room, did):
 
 
 def _one(room, d, role, detail=True):
-    uid, _, guest = _ctx()
-    return wd.rows([d], uid, role, guest, _visible(room), detail=detail)[0]
+    return _rows(room, [d], role, detail=detail)[0]
 
 
 # ================================================================= decisions
@@ -102,7 +119,7 @@ def list_room_decisions(room_id):
     except DecisionError as e:
         return _err(e)
     uid, _, guest = _ctx()
-    return response_api_success({'decisions': wd.rows(decisions, uid, role, guest, _visible(room)),
+    return response_api_success({'decisions': _rows(room, decisions, role),
                                  'counts': wd.status_counts(room.id, request.args),
                                  'can_propose': (not guest) and role in ('responder', 'lead')
                                  and room.status != 'closed'})
@@ -253,8 +270,18 @@ def get_room_board(room_id):
     room, role, err = _resolve(room_id, 'observer', guests=True)
     if err is not None:
         return err
-    uid, _, guest = _ctx()
-    return response_api_success(wb.board(room, uid, guest, role))
+    uid, gid, guest = _ctx()
+    out = wb.board(room, uid, (gid or True) if guest else False, role)
+    # 2026-12-02: a guest who reads the room's own content only sees no case card or case figure
+    out['cases_shared'] = (not guest) or bool(_visible(room)) or _guest_shares_cases(gid)
+    return response_api_success(out)
+
+
+def _guest_shares_cases(gid):
+    from app import db
+    from app.business.war_room_guests import guest_shares_cases
+    from app.models.models import WarRoomGuest
+    return guest_shares_cases(db.session.get(WarRoomGuest, gid)) if gid else False
 
 
 @war_room_board_blueprint.route('/war-rooms/<int:room_id>/board/widgets', methods=['PUT'])

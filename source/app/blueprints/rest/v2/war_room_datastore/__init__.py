@@ -46,6 +46,7 @@ from app.blueprints.access_controls import ac_room_api_requires
 from app.blueprints.responses import response_error
 from app.blueprints.rest.endpoints import response_api_success
 from app.business import war_room_datastore as wd
+from app.business import war_room_stream as ws
 from app.business.errors import BusinessProcessingError
 from app.models import war_room_datastore_vocab as dv
 
@@ -102,7 +103,7 @@ def get_room_datastore(room_id):
     if err:
         return err
     uid, gid = _ctx()
-    out = wd.tree(room)
+    out = wd.tree(room, ws.guest_topics(gid))
     lead = role == 'lead'
     writable = room.status != 'closed'
     for f in out['folders']:
@@ -129,7 +130,9 @@ def list_room_datastore_files(room_id):
     folder = request.args.get('folder', dv.ROOT)
     try:
         if folder == dv.STREAM:
-            return response_api_success(_out({'folder': dv.STREAM, 'files': wd.stream_rows(wd.stream_files(room))}))
+            names = ws.guest_topics(_ctx()[1])
+            return response_api_success(_out({'folder': dv.STREAM,
+                                              'files': wd.stream_rows(wd.stream_files(room, names))}))
         files = wd.list_files(room, folder, request.args.get('q'))
     except BusinessProcessingError as e:
         return _err(e)

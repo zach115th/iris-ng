@@ -774,11 +774,16 @@
         return '<button type="button" class="btn btn-sm ' + (cls || 'btn-outline-secondary') + ' iris-rb-btn" data-wb="' + a + '"' + (extra || '') + '>' +
             ic(icon, '', 14) + '<span>' + label + '</span></button>';
     }
+    /* 2026-12-02: widgets drawn from the attached cases, left out for a guest who reads the room's own content only */
+    var CASE_WIDGETS = ['cases', 'kpi_compromised', 'kpi_exceptions', 'flags', 'vuln_open', 'vuln_exploited', 'vuln_overdue',
+                        'vuln_kev', 'vuln_assets'];
     function drawBoard() {
         var b = W.data, d = b.data, editing = W.editing, cust = W.customizing;
         var list = editing ? editing : (cust ? cust.all.filter(function (w) { return cust.hidden.indexOf(w.id) < 0; }) : arranged(b.widgets, personal()));
-        var sub = plural(d.cases_total, 'case') + (d.cases_total !== d.case_count ? ' (' + Number(d.case_count) + ' visible to you)' : '') +
-            ' &middot; updated ' + esc(clock(b.generated_at)) + ' &middot; refreshes every minute';
+        var roomOnly = b.cases_shared === false;
+        if (roomOnly) { list = list.filter(function (w) { return CASE_WIDGETS.indexOf(w.type) < 0; }); }
+        var sub = (roomOnly ? '' : plural(d.cases_total, 'case') + (d.cases_total !== d.case_count ? ' (' + Number(d.case_count) + ' visible to you)' : '') + ' &middot; ') +
+            'updated ' + esc(clock(b.generated_at)) + ' &middot; refreshes every minute';
         var head = '<div class="iris-rb-head"><div class="iris-rb-min0"><div class="d-flex align-items-center" style="gap:6px;"><h2 class="iris-rb-h1">Board</h2>' +
             IrisHelp.icon('room.board') + '</div><div class="iris-rb-muted" data-wb-sub>' + sub + '</div></div><div class="iris-rb-head-btns">';
         if (!editing && !cust) {

@@ -64,7 +64,7 @@
     },
     "room.membership_access": {
       "title": "Membership is not case access",
-      "text": "Adding someone to a war room gives them the room, not its cases. Each attached case keeps its own access rules: a member who cannot open a case sees its name with a lock, but none of its timeline, tasks, notes, activity or indicators in the room, and cannot peek into it.\n\nGuests are the exception: every case attached to a room is shared read-only with that room's guests, so attaching a case to a room with guests is the decision to share it with them.",
+      "text": "Adding someone to a war room gives them the room, not its cases. Each attached case keeps its own access rules: a member who cannot open a case sees its name with a lock, but none of its timeline, tasks, notes, activity or indicators in the room, and cannot peek into it.\n\nGuests are the exception: every case attached to a room is shared read-only with that room's guests, so attaching a case to a room with guests is the decision to share it with them - except a guest a lead set to the room's own content only.",
       "aka": ["case access", "acl", "permissions", "lock", "inaccessible"],
       "wiki": "War-Rooms#the-one-rule-that-governs-everything"
     },
@@ -77,7 +77,7 @@
     },
     "room.linked_case_content": {
       "title": "Linked case content",
-      "text": "Read-only material from the cases attached to the room: their timelines, tasks or notes, depending on the tab. The room only reads it; changes are made on the case, which stays the source of truth. A member sees only the cases they can open; a guest sees every attached case.",
+      "text": "Read-only material from the cases attached to the room: their timelines, tasks or notes, depending on the tab. The room only reads it; changes are made on the case, which stays the source of truth. A member sees only the cases they can open; a guest sees every attached case, unless a lead set them to the room's own content only.",
       "aka": ["case timelines", "case tasks", "case notes", "read-only"],
       "wiki": "War-Rooms#tasks-timelines-notes",
       "guest": true
@@ -115,14 +115,14 @@
     },
     "room.case_activity": {
       "title": "Case activity",
-      "text": "What happens on the attached cases (notes, IOCs, assets, evidence, tasks, timeline events, the case's lifecycle) shows in the Activity panel by default, each line with who did it and a link to its case. In the Activity settings you can mute a case or single kinds of its activity, and Quiet mode hides its \"updated\" lines. A member sees activity only from the cases they can open; a guest sees every attached case.",
+      "text": "What happens on the attached cases (notes, IOCs, assets, evidence, tasks, timeline events, the case's lifecycle) shows in the Activity panel by default, each line with who did it and a link to its case. In the Activity settings you can mute a case or single kinds of its activity, and Quiet mode hides its \"updated\" lines. A member sees activity only from the cases they can open; a guest sees every attached case, unless a lead set them to the room's own content only.",
       "aka": ["case lanes", "activity", "mute"],
       "wiki": "War-Rooms#the-stream",
       "guest": true
     },
     "room.topics": {
       "title": "Topics",
-      "text": "Channels inside the chat; # Main always exists. + or /topic <name> creates one. 'Posting to' above the message box shows and changes where your next message goes (marked post in this list). The dot shows or hides a topic's messages; a click on its name shows only that topic. A lead or the person who created a topic can archive it: its messages leave the chat and it turns read-only, listed under Archived until it is restored.",
+      "text": "Channels inside the chat; # Main always exists. + or /topic <name> creates one. 'Posting to' above the message box shows and changes where your next message goes (marked post in this list). The dot shows or hides a topic's messages; a click on its name shows only that topic. A lead or the person who created a topic can archive it: its messages leave the chat and it turns read-only, listed under Archived until it is restored. A lead can limit a guest to some topics; the others do not exist for that guest.",
       "aka": ["channel", "/topic", "main", "archive"],
       "wiki": "War-Rooms#the-stream",
       "guest": true
@@ -170,7 +170,7 @@
     },
     "room.polls": {
       "title": "Polls",
-      "text": "A question with 2 to 20 options posted to the stream. Everyone in the room votes, observers and guests included; clicking your choice again removes the vote. Multiple selections lets a voter pick several options.\n\nAnonymous voting hides who chose what from everyone, the poll's creator and leads included; the server never sends the names, and the counts stay visible. A poll closes when its creator or a lead closes it, or at the automatic close time, which is read as UTC. A closed room stops all voting.",
+      "text": "A question with 2 to 20 options posted to the stream. Everyone in the room votes, observers and guests included; clicking your choice again removes the vote. Multiple selections lets a voter pick several options.\n\nAnonymous voting hides who chose what from everyone, the poll's creator and leads included; the server never sends the names, and the counts stay visible. A poll closes when its creator or a lead closes it, or at the automatic close time, which is read as UTC. A closed room stops all voting. A poll belongs to the topic it was started in (an older one shows in every topic).",
       "aka": ["vote", "anonymous", "survey"],
       "wiki": "War-Rooms#the-stream",
       "guest": true
@@ -333,7 +333,7 @@
     },
     "guest.guests": {
       "title": "Guests",
-      "text": "Outside participants (the affected organisation's contact, a partner agency) invited into this one room. They are not IRIS-NG users: they sign in on the guest portal with email and password and reach nothing outside the room.\n\nA guest works at responder level on the room's own content (stream, polls, room tasks, notes, SitRep drafts, timelines, teams, ICS forms) and reads every case attached to the room. A guest cannot publish or delete SitReps, manage members, attach or detach cases, change the room's settings, use correlation or exports, or use any AI feature.",
+      "text": "Outside participants (the affected organisation's contact, a partner agency) invited into this one room. They are not IRIS-NG users: they sign in on the guest portal with email and password and reach nothing outside the room.\n\nA guest works at responder level on the room's own content (stream, polls, room tasks, notes, SitRep drafts, timelines, teams, ICS forms) and reads every Stream topic and every case attached to the room, unless a lead limits that (Access). A guest cannot publish or delete SitReps, manage members, attach or detach cases, change the room's settings, use correlation or exports, or use any AI feature.",
       "aka": ["guest", "external", "partner", "portal user"],
       "wiki": "Guest-Portal#what-a-guest-is",
       "guest": true
@@ -358,13 +358,20 @@
       "items": [
         {"name": "+14d", "text": "Extends the expiry by 14 days."},
         {"name": "Handle", "text": "Changes the guest's @-mention handle (unique in the room; blank derives it again from the name)."},
+        {"name": "Access", "text": "What the guest reads beyond the room's own content: every Stream topic or only the ones you tick, and the attached cases read-only or not at all (Room only)."},
         {"name": "Make observer / Make responder", "text": "Sets the guest's own role: an observer reads the room and posts nothing, a responder takes part. A team's role can raise it, never above responder."},
         {"name": "New link", "text": "A new invitation link, shown to you once and emailed when SMTP is configured; the previous link stops working. The password stays. Also lifts a revoke and restarts an expired guest's 14 days."},
         {"name": "Reset password", "text": "A new random password, shown to you once and emailed when SMTP is configured; the old one stops working and a lockout is cleared. The link stays."},
         {"name": "Revoke", "text": "Ends the guest's access on their next request."},
         {"name": "Remove", "text": "Deletes the guest and the invitation; their messages stay in the stream."}
       ],
-      "aka": ["extend", "new link", "reset password", "revoke", "remove guest", "handle"],
+      "aka": ["extend", "new link", "reset password", "revoke", "remove guest", "handle", "access"],
+      "wiki": "Guest-Portal#inviting-a-guest"
+    },
+    "guest.access": {
+      "title": "What a guest reads",
+      "text": "Two choices per guest, made at the invitation or later with Access on the guest's row.\n\nStream topics: All topics, or Only these topics. For a guest limited to some topics the others do not exist: no messages, polls, threads, pins, files or search results from them, and no email about them, even when mentioned. A topic created later is not added; one the guest starts is theirs.\n\nAttached cases: Shared, read-only (the default), or Room only: no case timeline, task, note, case card or case activity, and not which cases are attached. The room's own content stays open either way.",
+      "aka": ["guest topics", "room only", "limit a guest", "guest access"],
       "wiki": "Guest-Portal#inviting-a-guest"
     },
     "guest.invitation": {

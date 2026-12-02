@@ -291,8 +291,9 @@ def get_war_room(room_id):
     # Guests get the read-only view of every attached case (no customer, no
     # owner, no counts, no deep link); members get the ACL-shaped rows.
     out['cases'] = _guest_case_rows(room) if _is_guest() else _case_rows(room)
-    out['guests'] = [serialize_guest(gst, room) for gst in list_guests(room)]
-    out['viewer_guest'] = (serialize_guest(_principal().guest, room)
+    # 2026-12-02: members see each guest's access scope; a guest sees no other guest's
+    out['guests'] = [serialize_guest(gst, room, scope=not _is_guest()) for gst in list_guests(room)]
+    out['viewer_guest'] = (serialize_guest(_principal().guest, room, scope=True)
                            if _is_guest() else None)
     return response_api_success(out)
 
@@ -762,7 +763,11 @@ def _guest_case_rows(room):
     id, name, state, open date and the attachment note. Never the customer,
     the owner, task counts or a deep link into the case pages (a guest has
     no session there). `accessible` is True so the tab renderers list the
-    case; `guest_view` tells the page which shape it holds."""
+    case; `guest_view` tells the page which shape it holds. A guest who reads
+    the room's own content only (2026-12-02) gets no case at all."""
+    from app.business.war_rooms import room_visible_case_ids
+    if not room_visible_case_ids(room.id, None, guest=_gid() or True):
+        return []
     links = (db.session.query(WarRoomCaseLink, Cases)
              .join(Cases, Cases.case_id == WarRoomCaseLink.case_id)
              .filter(WarRoomCaseLink.room_id == room.id).all())
@@ -884,7 +889,7 @@ def list_war_room_messages(room_id):
     if err:
         return err
     msgs = list_messages(room, before_id=request.args.get('before_id'),
-                         limit=request.args.get('limit', 50))
+                         limit=request.args.get('limit', 50), guest_id=_gid())
     return response_api_success({'messages': [_message_row(m) for m in msgs]})
 
 
@@ -909,6 +914,8 @@ def post_war_room_message(room_id):
     except (BusinessProcessingError, ValueError, TypeError) as e:
         return response_api_error(str(e))
     row = _message_row(msg)
+    # 2026-12-02: @mentioned guests who do not read this topic got nothing - the poster is told
+    row['not_notified'] = list(getattr(msg, 'iris_not_notified', None) or [])
     if msg.kind == 'decision' and msg.guest_id is None:
         # GitHub #208: a member's /decision also enters the register, proposed; a guest's stays a chat message that a
         # member registers with 'From chat'. A refusal leaves the message posted and says why.
@@ -938,7 +945,7 @@ def pin_war_room_message(room_id, message_id):
     data = request.get_json(silent=True) or {}
     try:
         msg = set_message_pinned(room, message_id,
-                                 data.get('pinned', True))
+                                 data.get('pinned', True), guest_id=_gid())
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     return response_api_success(_message_row(msg))
@@ -967,7 +974,8 @@ def create_war_room_poll(room_id):
                            data.get('options'),
                            multiple=bool(data.get('multiple')),
                            anonymous=bool(data.get('anonymous')),
-                           closes_at=closes_at, guest_id=_gid())
+                           closes_at=closes_at, guest_id=_gid(),
+                           topic=data.get('topic') or 'main')
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     return response_api_success(_poll_response(poll))
@@ -1671,6 +1679,7 @@ from app.business.war_room_guests import portal_base_url
 from app.business.war_room_guests import portal_base_is_configured
 from app.business.war_room_guests import portal_base
 from app.business.war_room_guests import queue_invite_email
+from app.business.war_room_guests import set_guest_access
 from app.business.war_room_guests import reset_guest_password
 from app.business.war_room_guests import revoke_guest
 from app.business.war_room_guests import rotate_secret
@@ -1727,7 +1736,8 @@ def invite_war_room_guest(room_id):
         gst, secret, password = create_guest(room, current_user.id, data.get('email'),
                                              data.get('display_name'), data.get('organisation'),
                                              days=data.get('days'), password=data.get('password'),
-                                             role=data.get('role'))
+                                             role=data.get('role'), topic_scope=data.get('topic_scope'),
+                                             topics=data.get('topics'), case_access=data.get('case_access'))
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     url = invite_url(secret, request.url_root)
@@ -1788,6 +1798,23 @@ def update_war_room_guest(room_id, guest_id):
     data = request.get_json(silent=True) or {}
     try:
         gst = set_guest_handle(room, guest_id, data.get('handle'))
+    except BusinessProcessingError as e:
+        return response_api_error(str(e))
+    return response_api_success(serialize_guest(gst, room, manage=True))
+
+
+@war_rooms_blueprint.route('/war-rooms/<int:room_id>/guests/<int:guest_id>/access', methods=['PUT'])
+@ac_room_api_requires()
+def set_war_room_guest_access(room_id, guest_id):
+    """2026-12-02: a lead sets what the guest reads beyond the room's own content - body {topic_scope: all | listed,
+    topics: [names] (with listed), case_access: shared | room}; a part left out stays as it is."""
+    room, _, err = _resolve(room_id, 'lead')
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    try:
+        gst = set_guest_access(room, guest_id, topic_scope=data.get('topic_scope'), topics=data.get('topics'),
+                               case_access=data.get('case_access'))
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     return response_api_success(serialize_guest(gst, room, manage=True))
@@ -1863,7 +1890,7 @@ def war_room_timeline(room_id):
     room, _, err = _resolve(room_id, 'observer', guests=True)
     if err:
         return err
-    out = room_timeline(room, _uid(), guest=_is_guest(),
+    out = room_timeline(room, _uid(), guest=_gid() or False,
                         limit=request.args.get('limit', 500))
     for r in out['events']:
         r['event_date'] = _iso(r['event_date'])
@@ -2008,7 +2035,7 @@ def war_room_tasks(room_id):
     room, _, err = _resolve(room_id, 'observer', guests=True)
     if err:
         return err
-    rows = room_tasks(room, _uid(), guest=_is_guest(),
+    rows = room_tasks(room, _uid(), guest=_gid() or False,
                       limit=request.args.get('limit', 200))
     for r in rows:
         r['task_last_update'] = _iso(r['task_last_update'])
@@ -2022,7 +2049,7 @@ def war_room_notes(room_id):
     room, _, err = _resolve(room_id, 'observer', guests=True)
     if err:
         return err
-    out = room_notes(room, _uid(), guest=_is_guest(),
+    out = room_notes(room, _uid(), guest=_gid() or False,
                      limit=request.args.get('limit', 200))
     for r in out['case_notes']:
         r['note_lastupdate'] = _iso(r['note_lastupdate'])
@@ -2292,7 +2319,7 @@ def get_war_room_case_note(room_id, case_id, note_id):
         return err
     try:
         out = get_case_note_for_room(room, _uid(), case_id, note_id,
-                                     guest=_is_guest())
+                                     guest=_gid() or False)
     except BusinessProcessingError as e:
         return response_api_error(str(e))
     out['updated_at'] = _iso(out['updated_at'])

@@ -103,7 +103,7 @@ def get_room_stream(room_id):
     except StreamError as e:
         return _err(e)
     return response_api_success(_out({'stream': page['items'], 'next_cursor': page['next_cursor'],
-                                      'topics': [t['name'] for t in ws.topic_rows(room)]}))
+                                      'topics': [t['name'] for t in ws.topic_rows(room, gid)]}))
 
 
 @war_room_stream_blueprint.route('/war-rooms/<int:room_id>/stream/vocab', methods=['GET'])
@@ -121,7 +121,8 @@ def get_room_stream_index(room_id):
     room, _, err = _resolve(room_id, 'observer')
     if err:
         return err
-    return response_api_success(_out({'items': ws.room_index(room)}))
+    _, gid = _ctx()
+    return response_api_success(_out({'items': ws.room_index(room, gid)}))
 
 
 @war_room_stream_blueprint.route('/war-rooms/stream-preferences', methods=['GET', 'PUT'])
@@ -147,7 +148,8 @@ def get_room_topics(room_id):
     room, _, err = _resolve(room_id, 'observer')
     if err:
         return err
-    return response_api_success(_out({'topics': ws.topic_rows(room)}))
+    _, gid = _ctx()
+    return response_api_success(_out({'topics': ws.topic_rows(room, gid)}))
 
 
 @war_room_stream_blueprint.route('/war-rooms/<int:room_id>/topics', methods=['POST'])
@@ -161,7 +163,7 @@ def create_room_topic(room_id):
         row = ws.create_topic(room, _body().get('name'), user_id=uid, guest_id=gid)
     except BusinessProcessingError as e:
         return _err(e)
-    return response_api_success(_out({'id': row.id, 'name': row.name, 'topics': ws.topic_rows(room)}))
+    return response_api_success(_out({'id': row.id, 'name': row.name, 'topics': ws.topic_rows(room, gid)}))
 
 
 def _archive(room_id, topic_id, archived):
@@ -174,7 +176,7 @@ def _archive(room_id, topic_id, archived):
     except BusinessProcessingError as e:
         return _err(e)
     return response_api_success(_out({'id': row.id, 'name': row.name, 'archived': row.archived_at is not None,
-                                      'topics': ws.topic_rows(room)}))
+                                      'topics': ws.topic_rows(room, gid)}))
 
 
 @war_room_stream_blueprint.route('/war-rooms/<int:room_id>/topics/<int:topic_id>/archive', methods=['POST'])
@@ -318,8 +320,9 @@ def get_room_file(room_id, file_id):
     room, _, err = _resolve(room_id, 'observer')
     if err:
         return err
+    _, gid = _ctx()
     try:
-        f = ws.get_file(room, file_id)
+        f = ws.get_file(room, file_id, gid)
     except BusinessProcessingError as e:
         return _err(e)
     inline = f.mime_type.startswith('image/') and request.args.get('download') != '1'

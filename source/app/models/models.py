@@ -1692,6 +1692,12 @@ class WarRoomGuest(db.Model):
     # iris-ng (GitHub #196): the guest's own room role, observer or responder (never lead); a team that carries
     # a role can raise it, never past responder (business/war_rooms.effective_guest_role).
     role = Column(String(16), nullable=False, default='responder', server_default=text("'responder'"))
+    # iris-ng 2026-12-02: what the guest reads beyond the room's own content. topic_scope: 'all' (every Stream
+    # topic) or 'listed' (only the topics in war_room_guest_topic). case_access: 'shared' (every attached case,
+    # read-only) or 'room' (the room's own content only: no case timelines, tasks, notes, Cases tab, case cards or
+    # case activity). The defaults are what every guest had before.
+    topic_scope = Column(String(16), nullable=False, default='all', server_default=text("'all'"))
+    case_access = Column(String(16), nullable=False, default='shared', server_default=text("'shared'"))
 
     inviter = relationship('User', foreign_keys=[invited_by])
 
@@ -1699,12 +1705,23 @@ class WarRoomGuest(db.Model):
         UniqueConstraint('room_id', 'email', name='uq_war_room_guest_room_email'),
         UniqueConstraint('room_id', 'handle', name='uq_war_room_guest_room_handle'),
         CheckConstraint("role IN ('observer', 'responder')", name='ck_war_room_guest_role'),
+        CheckConstraint("topic_scope IN ('all', 'listed')", name='ck_war_room_guest_topic_scope'),
+        CheckConstraint("case_access IN ('shared', 'room')", name='ck_war_room_guest_case_access'),
     )
 
     @property
     def label(self) -> str:
         return (f'{self.display_name} ({self.organisation})'
                 if self.organisation else self.display_name)
+
+
+class WarRoomGuestTopic(db.Model):
+    """iris-ng 2026-12-02: a Stream topic a guest whose topic_scope is 'listed' may read - by NAME, as
+    war_room_message.topic keeps it (# Main is 'main'). Rows of a guest whose scope is 'all' are kept, unused."""
+    __tablename__ = 'war_room_guest_topic'
+
+    guest_id = Column(ForeignKey('war_room_guest.id', ondelete='CASCADE'), primary_key=True)
+    topic = Column(String(64), primary_key=True)
 
 
 class WarRoomCaseLink(db.Model):
@@ -1972,6 +1989,9 @@ class WarRoomPoll(db.Model):
     # iris-ng guests: creator when a guest opened the poll (created_by NULL).
     created_by_guest_id = Column(ForeignKey('war_room_guest.id', ondelete='SET NULL'),
                                  nullable=True)
+    # iris-ng 2026-12-02: the Stream topic the poll was started in (shown, filtered and hidden from a guest with
+    # it); NULL = a poll from before topics were recorded, shown in every topic.
+    topic = Column(String(64), nullable=True)
 
     creator = relationship('User', foreign_keys=[created_by])
     creator_guest = relationship('WarRoomGuest', foreign_keys=[created_by_guest_id])

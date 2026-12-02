@@ -465,6 +465,11 @@
         return api('GET', '/topics').then(function (res) {
             if (!res.ok) { return; }
             S.topics = res.j.topics || [];
+            /* 2026-12-02: a guest who does not read # Main posts to the first topic they read */
+            if (S.target === 'main' && S.topics.length && !topicRow('main')) {
+                var live = S.topics.filter(function (t) { return !t.archived; });
+                setTarget((live[0] || S.topics[0]).name);
+            }
             renderConv();
             renderTarget();
             render('chat');
@@ -740,6 +745,8 @@
     function chatVisible(i) {
         if (isMuted(i)) { return false; }
         if (i.kind === 'message') { return topicVisible(i.topic || 'main'); }
+        /* 2026-12-02: a poll belongs to its topic; one from before (no topic) shows with every topic */
+        if (i.kind === 'poll' && i.topic) { return topicVisible(i.topic); }
         return S.only === null;
     }
     function render(where, keepTop) {
@@ -776,7 +783,9 @@
             }
             prev = null;
             if (i.kind === 'poll' && i.poll) {
-                html.push('<div class="iris-st-poll" data-key="' + esc(i.key) + '">' + window.iris_wroom_render_poll(i.poll, stamp(d)) + '</div>');
+                html.push('<div class="iris-st-poll" data-key="' + esc(i.key) + '">' +
+                    (i.topic && i.topic !== 'main' && S.only === null ? '<span class="iris-st-kind">#' + esc(i.topic) + '</span>' : '') +
+                    window.iris_wroom_render_poll(i.poll, stamp(d)) + '</div>');
                 return;
             }
             html.push(evHtml(i, 'chat'));
@@ -1498,6 +1507,9 @@
                 S.pending.main = [];
                 renderAttach('main');
                 if (!topicRow(S.target)) { loadTopics(); }
+                /* 2026-12-02: an @mentioned guest who does not read this topic got no email */
+                var nn = (res.j && res.j.not_notified) || [];
+                if (nn.length) { status('Not emailed: ' + nn.join(', ') + ' - they do not read #' + (S.target === 'main' ? 'Main' : S.target) + '.'); }
             }
         });
     }

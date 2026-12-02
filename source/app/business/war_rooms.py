@@ -804,47 +804,62 @@ def seed_default_teams(room, user_id):
     return out
 
 
-def _notify_guest_mentions(room, content, title, body, actor_guest_id=None):
+def _notify_guest_mentions(room, content, title, body, actor_guest_id=None, topic=None):
     """@handle in a message emails that guest (guests have no in-app bell;
     maintainer decision 2026-09-30). Active guests only; a guest mentioning
     themself is skipped; trailing punctuation on the token is tolerated.
-    Fail-soft."""
+    2026-12-02: never a guest who does not read the message's topic - their
+    handles come back (the poster is told). Fail-soft."""
+    skipped = []
     try:
         import re as _re
         from app.business import war_room_guests as _wg
         by_handle = _wg.active_guests_by_handle(room)
         if not by_handle:
-            return
+            return skipped
         tokens = set()
         for tok in _re.findall(r'@([A-Za-z0-9][A-Za-z0-9._-]{0,63})', content or ''):
             tokens.add(tok.lower())
             tokens.add(tok.lower().rstrip('._-'))
         hit = [g for h, g in by_handle.items() if h in tokens and g.id != actor_guest_id]
         if not hit:
-            return
+            return skipped
         addr = _wg.room_portal_address(room)
         for g in hit:
+            if topic is not None and not _guest_reads_topic(g, topic):
+                skipped.append('@' + _wg.guest_handle(g))
+                continue
             _wg.queue_guest_email(
                 g, f'[IRIS-NG] {title}',
                 f'{title}\n\n{body}\n\n' + (f'Room address: {addr}\n' if addr else ''))
     except Exception:
         app.app.logger.exception('guest mention notify failed')
+    return skipped
 
 
-def _notify_team_mentions(room, content, title, body, actor_id):
+def _guest_reads_topic(g, topic):
+    from app.business import war_room_guests as _wg
+    names = _wg.guest_topic_names(g)
+    return names is None or (topic or 'main') in names
+
+
+def _notify_team_mentions(room, content, title, body, actor_id, topic=None):
     """@team-name in a message notifies every member of that team (v3).
     Recipients are intersected with CURRENT room members at send time —
-    someone who left the room stops receiving team pings. Fail-soft."""
+    someone who left the room stops receiving team pings. 2026-12-02: a
+    team's guest who does not read the message's topic gets no email (their
+    handles come back). Fail-soft."""
+    skipped = []
     try:
         import re as _re
         teams = WarRoomTeam.query.filter_by(room_id=room.id).all()
         if not teams:
-            return
+            return skipped
         tokens = {t.lower() for t in
                   _re.findall(r'@([A-Za-z0-9][A-Za-z0-9._-]{0,63})',
                               content or '')}
         if not tokens:
-            return
+            return skipped
         members = set(member_user_ids(room.id))
         recipients = set()
         guests = {}
@@ -852,6 +867,10 @@ def _notify_team_mentions(room, content, title, body, actor_id):
             if t.name.lower() in tokens:
                 recipients |= {m.user_id for m in t.members}
                 for g in team_guests(t):
+                    if topic is not None and not _guest_reads_topic(g, topic):
+                        from app.business import war_room_guests as _wg
+                        skipped.append('@' + _wg.guest_handle(g))
+                        continue
                     guests[g.id] = g
         recipients &= members
         if recipients:
@@ -868,6 +887,7 @@ def _notify_team_mentions(room, content, title, body, actor_id):
                     f'{title}\n\n{body}\n\n' + (f'Room address: {addr}\n' if addr else ''))
     except Exception:
         app.app.logger.exception('team mention notify failed')
+    return skipped
 
 
 MESSAGE_KINDS = ('message', 'note', 'decision')
@@ -898,12 +918,15 @@ def add_message(room, user_id, content, topic='main', kind='message',
         root = db.session.get(WarRoomMessage, parent.parent_id) if parent.parent_id else parent
         if root is None or root.deleted_at is not None:
             raise BusinessProcessingError('Invalid reply target')
+        if guest_id and not _ws.topic_readable(_ws.guest_topics(guest_id), root.topic):
+            # 2026-12-02: a thread of a topic the guest does not read does not exist for them
+            raise BusinessProcessingError('Invalid reply target')
         # A reply lives in its thread's topic.
         topic = root.topic
-    # iris-ng 2026-11-08: an archived topic is read-only; attachments must be files of this room.
-    _ws.assert_topic_open(room, topic)
-    _ws.check_message_files(room, content)
-    _ws.ensure_topic(room, topic, user_id=user_id, guest_id=guest_id)
+    # iris-ng 2026-11-08: an archived topic is read-only; attachments must be files of this room (2026-12-02: that
+    # the poster may read). A guest who reads listed topics only posts in theirs; a topic they start is theirs.
+    _ws.check_message_files(room, content, guest_id)
+    topic = _ws.admit_topic(room, topic, user_id=user_id, guest_id=guest_id)
     title = ' '.join((thread_title or '').split())[:_sv.THREAD_TITLE_MAX] or None
     msg = WarRoomMessage(room_id=room.id, user_id=user_id, guest_id=guest_id,
                          content=content,
@@ -938,23 +961,28 @@ def add_message(room, user_id, content, topic='main', kind='message',
                     body=content[:280], object_type='war_room',
                     object_id=room.id, url=f'/war-rooms/{room.id}?pane=stream',
                     actor_id=user_id, allowed_user_ids=members)
-    _notify_team_mentions(
+    skipped = _notify_team_mentions(
         room, content,
         f'{author_name} mentioned your team in war room "{room.name}"',
-        content[:280], user_id)
-    _notify_guest_mentions(
+        content[:280], user_id, topic=topic)
+    skipped += _notify_guest_mentions(
         room, content,
         f'{author_name} mentioned you in war room "{room.name}"',
-        content[:500], actor_guest_id=guest_id)
+        content[:500], actor_guest_id=guest_id, topic=topic)
+    # 2026-12-02: the guests a mention did not reach (they do not read this topic), for the poster
+    msg.iris_not_notified = sorted(set(skipped))
     if root is not None:
         _ws.notify_thread_reply(room, root, msg, author_name, actor_id=user_id, actor_guest_id=guest_id)
     return msg
 
 
-def set_message_pinned(room, message_id, pinned):
+def set_message_pinned(room, message_id, pinned, guest_id=None):
+    from app.business import war_room_stream as _ws
     _assert_writable(room)
     msg = db.session.get(WarRoomMessage, int(message_id))
     if msg is None or msg.room_id != room.id or msg.deleted_at is not None:
+        raise BusinessProcessingError('Invalid message')
+    if guest_id and not _ws.topic_readable(_ws.guest_topics(guest_id), msg.topic):
         raise BusinessProcessingError('Invalid message')
     msg.pinned = bool(pinned)
     db.session.commit()
@@ -1135,7 +1163,10 @@ def poll_is_closed(poll):
 
 
 def create_poll(room, user_id, question, options, multiple=False,
-                anonymous=False, closes_at=None, guest_id=None):
+                anonymous=False, closes_at=None, guest_id=None, topic='main'):
+    """2026-12-02: a poll belongs to the topic it is started in (# Main when
+    none is given), admitted as a message's topic is."""
+    from app.business import war_room_stream as _ws
     _assert_writable(room)
     question = (question or '').strip()
     if not question:
@@ -1143,10 +1174,11 @@ def create_poll(room, user_id, question, options, multiple=False,
     texts = [str(o).strip() for o in (options or []) if str(o).strip()]
     if len(texts) < 2 or len(texts) > 20:
         raise BusinessProcessingError('A poll needs 2 to 20 options')
+    topic = _ws.admit_topic(room, topic if isinstance(topic, str) else 'main', user_id=user_id, guest_id=guest_id)
     poll = WarRoomPoll(room_id=room.id, question=question,
                        multiple=bool(multiple), anonymous=bool(anonymous),
                        closes_at=closes_at, created_by=user_id,
-                       created_by_guest_id=guest_id)
+                       created_by_guest_id=guest_id, topic=topic)
     db.session.add(poll)
     db.session.flush()
     for pos, txt in enumerate(texts):
@@ -1156,9 +1188,12 @@ def create_poll(room, user_id, question, options, multiple=False,
     return poll
 
 
-def _get_room_poll(room, poll_id):
+def _get_room_poll(room, poll_id, guest_id=None):
+    from app.business import war_room_stream as _ws
     poll = db.session.get(WarRoomPoll, int(poll_id))
     if poll is None or poll.room_id != room.id:
+        raise BusinessProcessingError('Invalid poll')
+    if guest_id and poll.topic is not None and not _ws.topic_readable(_ws.guest_topics(guest_id), poll.topic):
         raise BusinessProcessingError('Invalid poll')
     return poll
 
@@ -1167,10 +1202,13 @@ def vote_poll(room, poll_id, user_id, option_id, guest_id=None):
     """Toggle a vote. Everyone with room access may vote (v3 wording), so
     the endpoint gates at observer. Single-choice polls replace the voter's
     previous vote."""
+    from app.business import war_room_stream as _ws
     _assert_writable(room)
-    poll = _get_room_poll(room, poll_id)
+    poll = _get_room_poll(room, poll_id, guest_id)
     if poll_is_closed(poll):
         raise BusinessProcessingError('Poll is closed')
+    if poll.topic is not None:
+        _ws.assert_topic_open(room, poll.topic)  # an archived topic is read-only (backlog #51), its polls too
     opt = db.session.get(WarRoomPollOption, int(option_id))
     if opt is None or opt.poll_id != poll.id:
         raise BusinessProcessingError('Invalid option')
@@ -1190,7 +1228,7 @@ def vote_poll(room, poll_id, user_id, option_id, guest_id=None):
 
 
 def close_poll(room, poll_id, user_id, is_lead, guest_id=None):
-    poll = _get_room_poll(room, poll_id)
+    poll = _get_room_poll(room, poll_id, guest_id)
     mine = ((user_id is not None and poll.created_by == user_id)
             or (guest_id is not None and poll.created_by_guest_id == guest_id))
     if not mine and not is_lead:
@@ -1213,7 +1251,7 @@ def serialize_poll(poll, viewer_id, viewer_guest_id=None):
     voters_total = len({_voter_key(v) for v in votes})
     me = (('u', viewer_id) if viewer_id is not None else ('g', viewer_guest_id))
     return {
-        'id': poll.id, 'question': poll.question,
+        'id': poll.id, 'question': poll.question, 'topic': poll.topic,
         'multiple': poll.multiple, 'anonymous': poll.anonymous,
         'closed': poll_is_closed(poll),
         'closes_at': poll.closes_at,
@@ -1242,12 +1280,16 @@ def room_topics(room):
     return [t['name'] for t in topic_rows(room)]
 
 
-def list_messages(room, before_id=None, limit=50):
-    """Keyset pagination on the (room_id, id) index, newest first."""
+def list_messages(room, before_id=None, limit=50, guest_id=None):
+    """Keyset pagination on the (room_id, id) index, newest first (a guest's: of the topics they read)."""
+    from app.business import war_room_stream as _ws
     limit = min(int(limit or 50), 100)
     # iris-ng (backlog #51): a deleted message is kept for the record but read by no one - this list returned its
     # content to every member and guest after the Stream had hidden it.
     q = WarRoomMessage.query.filter(WarRoomMessage.room_id == room.id, WarRoomMessage.deleted_at.is_(None))
+    names = _ws.guest_topics(guest_id)
+    if names is not None:
+        q = q.filter(WarRoomMessage.topic.in_(sorted(names)))
     if before_id:
         q = q.filter(WarRoomMessage.id < int(before_id))
     return q.order_by(desc(WarRoomMessage.id)).limit(limit).all()
@@ -1455,14 +1497,34 @@ def room_stream(room, viewer_id, limit=50, viewer_guest_id=None, kinds=None, bef
 
 # --------------------------------------------- read-only tab aggregations
 
+def _visibility_guest_id(guest):
+    """The guest a case-visibility call is for: their id, or True = the request's own guest (None outside a request,
+    where no principal exists)."""
+    if isinstance(guest, bool):
+        from flask import g as _g
+        from flask import has_app_context
+        p = getattr(_g, 'room_principal', None) if has_app_context() else None
+        return p.guest_id if (p is not None and getattr(p, 'is_guest', False)) else None
+    return int(guest)
+
+
 def room_visible_case_ids(room_id, viewer_id, guest=False):
     """Linked cases THIS viewer may read through the room. A user is bound
     by their case ACL (membership never grants case access). A guest has no
     ACL at all: by maintainer decision (2026-09-30) every case attached to
-    the room is shared with its guests, so attaching IS the sharing act.
-    A caller that does not say `guest=True` gets nothing for a guest."""
+    the room is shared with its guests, so attaching IS the sharing act -
+    unless the lead set the guest to the room's own content only
+    (case_access 'room', 2026-12-02): such a guest reads no case.
+    `guest` is the guest's id (or True for the request's own guest).
+    A caller that does not say `guest` gets nothing for a guest."""
     linked = room_case_ids(room_id)
     if guest:
+        gid = _visibility_guest_id(guest)
+        if gid is not None:
+            from app.business.war_room_guests import guest_shares_cases
+            gst = db.session.get(WarRoomGuest, gid)
+            if gst is None or gst.room_id != room_id or not guest_shares_cases(gst):
+                return []
         return linked
     if viewer_id is None:
         return []

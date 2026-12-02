@@ -318,8 +318,9 @@ def delete_folder(room, folder_id, user_id=None, guest_id=None, is_lead=False):
     return len(kids), len(files)
 
 
-def tree(room):
-    """Every folder with its file count, the top level's count and the Stream attachments' count."""
+def tree(room, names=None):
+    """Every folder with its file count, the top level's count and the Stream attachments' count (`names`: the topics
+    a guest reads, None = all)."""
     folders = sorted(_folders(room).values(), key=lambda f: (f.name.lower(), f.id))
     counts = dict(db.session.query(WarRoomDsFile.folder_id, func.count())
                   .filter(WarRoomDsFile.room_id == room.id).group_by(WarRoomDsFile.folder_id).all())
@@ -328,7 +329,7 @@ def tree(room):
                      'created_by': f.created_by, 'created_by_guest_id': f.created_by_guest_id}
                     for f in folders],
         'root_count': counts.get(None, 0),
-        'stream_count': len(stream_files(room)),
+        'stream_count': len(stream_files(room, names)),
     }
 
 
@@ -482,20 +483,24 @@ def file_rows(files):
 
 # ------------------------------------------------------------------------------- Stream attachments
 
-def stream_attachment_ids(room):
-    """Ids of the files a live (not deleted) message of the room carries as #[file:<id>|name] tokens."""
+def stream_attachment_ids(room, names=None):
+    """Ids of the files a live (not deleted) message of the room carries as #[file:<id>|name] tokens (`names`: only
+    messages of those topics - a guest who reads listed topics only; None = every topic)."""
     ids = set()
-    rows = (db.session.query(WarRoomMessage.content)
-            .filter(WarRoomMessage.room_id == room.id, WarRoomMessage.deleted_at.is_(None),
-                    WarRoomMessage.content.like('%#[file:%')).all())
+    q = (db.session.query(WarRoomMessage.content)
+         .filter(WarRoomMessage.room_id == room.id, WarRoomMessage.deleted_at.is_(None),
+                 WarRoomMessage.content.like('%#[file:%')))
+    if names is not None:
+        q = q.filter(WarRoomMessage.topic.in_(sorted(names)))
+    rows = q.all()
     for (content,) in rows:
         for m in sv.FILE_TOKEN_RE.finditer(content or ''):
             ids.add(int(m.group(1)))
     return ids
 
 
-def stream_files(room):
-    ids = stream_attachment_ids(room)
+def stream_files(room, names=None):
+    ids = stream_attachment_ids(room, names)
     if not ids:
         return []
     return (WarRoomFile.query.filter(WarRoomFile.room_id == room.id, WarRoomFile.id.in_(ids))
