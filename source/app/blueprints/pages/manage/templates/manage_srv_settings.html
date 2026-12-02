@@ -485,7 +485,7 @@
                                             <label class="form-check-label">
                                                 <input class="form-check-input" type="checkbox" id="mail_imap_ssl" name="mail_imap_ssl" {% if settings.mail_imap_ssl %}checked{% endif %}>
                                                 <span class="form-check-sign">SSL</span>
-                                            </label>
+                                            </label>{{ help_tip('settings.mail_imap_ssl') }}
                                         </div>
                                     </div>
                                     <div class="col-md-4">

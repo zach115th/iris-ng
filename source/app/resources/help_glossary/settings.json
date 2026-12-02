@@ -126,6 +126,11 @@
       "wiki": "Mail-Rules#the-polling-loop",
       "aka": ["imap", "mailbox", "email alerts", "inbox"]
     },
+    "settings.mail_imap_ssl": {
+      "title": "IMAP over SSL",
+      "text": "With SSL the connection is encrypted from the first byte (IMAPS, port 993 when the Port field is blank), and IRIS-NG checks the server's certificate and host name against the trust store of its image, as it does for outgoing mail: a certificate the store does not trust, or one issued for another name, is refused before the password is sent, and Test IMAP shows why. For a self-signed certificate or a certificate authority of your own, add that certificate to the trust store (point SSL_CERT_FILE at it for the app and the worker). Without SSL the connection is plain IMAP (port 143): the user name and password cross the network in clear.",
+      "aka": ["ssl", "tls", "imaps", "certificate", "self-signed"]
+    },
     "settings.mail_poll_interval": {
       "title": "Poll interval",
       "text": "The minimum number of minutes between automatic polls. The scheduler ticks every 60 seconds, so 1 is the shortest interval. Blank turns automatic polling off; Poll now on the Mail rules page still works. Only one poll runs at a time.",

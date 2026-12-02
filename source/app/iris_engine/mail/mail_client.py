@@ -24,6 +24,7 @@ import email.policy
 import imaplib
 import re
 import socket
+import ssl
 from datetime import timezone
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
@@ -155,8 +156,14 @@ class MailClient:
 
     def __enter__(self):
         socket.setdefaulttimeout(_SOCKET_TIMEOUT)
-        cls = imaplib.IMAP4_SSL if self._use_ssl else imaplib.IMAP4
-        self._conn = cls(self._host, self._port)
+        if self._use_ssl:
+            # The server's certificate and host name are verified against the system trust store (and SSL_CERT_FILE),
+            # as the SMTP sender does: imaplib's own default context checks neither, so the LOGIN reached whoever
+            # answered. A refusal raises ssl.SSLCertVerificationError, whose text names the reason.
+            self._conn = imaplib.IMAP4_SSL(self._host, self._port, ssl_context=ssl.create_default_context())
+        else:
+            # Plain IMAP, the administrator's choice: no TLS at all, the user name and password travel in clear.
+            self._conn = imaplib.IMAP4(self._host, self._port)
         self._conn.login(self._username, self._password)
         typ, _ = self._conn.select(self.folder)
         if typ != 'OK':
