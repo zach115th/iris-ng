@@ -18,14 +18,17 @@
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 import logging
 import os
+import re
 import shutil
 import uuid
-import re
 
 from pathlib import Path
+from urllib.parse import parse_qs
+from urllib.parse import urlsplit
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
 from docxtpl import DocxTemplate
 
+from docx_generator.exceptions.rendering_error import RenderingError
 from docx_generator.globals.picture_globals import PictureGlobals
 
 from app.datamgmt.datastore.datastore_db import datastore_get_local_file_path
@@ -67,8 +70,36 @@ def _patch_picture_globals_alignment():
 _patch_picture_globals_alignment()
 
 
+# The path of a datastore file's link, as the datastore's "Copy link" and Markdown link write it:
+# [https://<host>]/datastore/file/view/<file id>?cid=<case id>. Ids past 18 digits are refused before any query: a
+# number past bigint would abort the request's transaction.
+_DATASTORE_VIEW_PATH = re.compile(r'^/datastore/file/view/(\d{1,18})$', re.ASCII)
+_CASE_ID = re.compile(r'^\d{1,18}$', re.ASCII)
+
+NOT_FROM_DATASTORE = "only an image stored in this case's datastore is added to a report"
+FROM_ANOTHER_CASE = "the image is stored in another case's datastore"
+NOT_IN_DATASTORE = "the image is not in this case's datastore"
+FILE_MISSING = "the image's file is missing on the server"
+UNREADABLE = "the image could not be read"
+
+
+class ImageRefused(Exception):
+    """An image a report does not add; ``reason`` is the note written in its place (fixed text, no case content)."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
 class ImageHandler(PictureGlobals):
-    def __init__(self, template: DocxTemplate, base_path: str):
+    """The images a report's Markdown names (``![alt](link)``), for docx_generator's markdown filter.
+
+    Only a datastore file of the report's own case is added. Anything else - a remote URL (never fetched), a path on
+    the server, another case's file, a file that is missing or cannot be read - becomes a one-line note in the report,
+    which still renders. The route that generates a report has already checked the user's access to its case.
+    """
+
+    def __init__(self, template: DocxTemplate, base_path: str, case_id: int = None):
         # NOTE: We intentionally do NOT call PictureGlobals.__init__ here.
         # docx_generator (last released 2021) builds its alignment table with
         #   for member in WD_PARAGRAPH_ALIGNMENT.__members__:
@@ -86,29 +117,54 @@ class ImageHandler(PictureGlobals):
         self._available_alignment_values = list(WD_PARAGRAPH_ALIGNMENT.__members__)
 
         self._logger = logging.getLogger(__name__)
+        self._case_id = case_id
+
+    def add_picture(self, image_path: str, position: str = 'CENTER'):
+        os.makedirs(self._output_path, exist_ok=True)
+        try:
+            local_path = self._datastore_copy(image_path)
+            return self._process_local(local_path, position)
+        except ImageRefused as refused:
+            reason = refused.reason
+        except Exception as e:  # docx_generator's RenderingError, python-docx refusing the file, a failed copy
+            reason = UNREADABLE
+            self._logger.warning(f'Report image could not be read: {type(e).__name__}: {e}')
+
+        self._logger.warning(f'Report image not included ({reason}): {str(image_path)[:200]!r}')
+        return self._note(reason)
 
     def _process_remote(self, image_path: str) -> str:
-        """
-        Checks if the given Link is a datastore-link and if so, save the image locally for further processing.
-        :
-        A Datastore Links looks like this: https://localhost:4433/datastore/file/view/2?cid=1
-        """
-        res = re.search(r'datastore\/file\/view\/(\d+)\?cid=(\d+)', image_path)
-        if not res:
-            return super()._process_remote(image_path)
+        """docx_generator's downloader: never used for a report's Markdown (no URL is fetched)."""
+        raise ImageRefused(NOT_FROM_DATASTORE)
 
-        if image_path[:4] == 'http' and len(res.groups()) == 2:
-            file_id = res.groups(0)[0]
-            case_id = res.groups(0)[1]
-            has_error, dsf = datastore_get_local_file_path(file_id, case_id)
+    def _datastore_copy(self, image_path: str) -> str:
+        """A copy, in the report's output folder, of the datastore file the link names - only the report's case's."""
+        try:
+            parts = urlsplit(str(image_path).strip())
+        except ValueError:
+            raise ImageRefused(NOT_FROM_DATASTORE)
+        match = _DATASTORE_VIEW_PATH.match(parts.path)
+        if parts.scheme not in ('', 'http', 'https') or match is None:
+            raise ImageRefused(NOT_FROM_DATASTORE)
 
-            if has_error:
-                raise RenderingError(self._logger, f'File-ID {file_id} does not exist in Case {case_id}')
-            if not Path(dsf.file_local_name).is_file():
-                raise RenderingError(self._logger, f'File {dsf.file_local_name} does not exists on the server. Update or delete virtual entry')
+        cids = parse_qs(parts.query).get('cid') or []
+        if len(cids) != 1 or not _CASE_ID.match(cids[0]):
+            raise ImageRefused(NOT_FROM_DATASTORE)
+        if self._case_id is None or int(cids[0]) != int(self._case_id):
+            raise ImageRefused(FROM_ANOTHER_CASE)
 
-            file_ext = os.path.splitext(dsf.file_original_name)[1]
-            file_name = os.path.join(self._output_path, str(uuid.uuid4())) + file_ext
-            return_value = shutil.copy(dsf.file_local_name, file_name)
-            return return_value
-        return super()._process_remote(image_path)
+        has_error, dsf = datastore_get_local_file_path(int(match.group(1)), int(self._case_id))
+        if has_error:
+            raise ImageRefused(NOT_IN_DATASTORE)
+        if not Path(dsf.file_local_name).is_file():
+            raise ImageRefused(FILE_MISSING)
+
+        file_ext = os.path.splitext(dsf.file_original_name or '')[1]
+        file_name = os.path.join(self._output_path, str(uuid.uuid4())) + file_ext
+        return shutil.copy(dsf.file_local_name, file_name)
+
+    def _note(self, reason: str):
+        """The note written where a refused image would have been."""
+        sub_document = self._template.new_subdoc()
+        sub_document.add_paragraph(f'[Image not included: {reason}.]')
+        return sub_document

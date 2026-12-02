@@ -21,7 +21,6 @@
 import logging as log
 import os
 from datetime import datetime
-from docx_generator.docx_generator import DocxGenerator
 from docx_generator.exceptions import rendering_error
 from flask_login import current_user
 from sqlalchemy import desc
@@ -45,6 +44,7 @@ from app.models.models import IocAssetLink
 
 from app.iris_engine.reporter.ImageHandler import ImageHandler
 from app.iris_engine.reporter.docx_repair import repair_docx_for_word
+from app.iris_engine.reporter.report_render import IrisDocxGenerator
 from app.iris_engine.utils.common import IrisJinjaEnv
 
 LOG_FORMAT = '%(asctime)s :: %(levelname)s :: %(module)s :: %(funcName)s :: %(message)s'
@@ -342,11 +342,13 @@ class IrisMakeDocReport(IrisReportMaker):
         try:
 
             if not self._safe_mode:
-                image_handler = ImageHandler(template=None, base_path='/')
+                # Only the report's own case's datastore images are added (backlog #45)
+                image_handler = ImageHandler(template=None, base_path='/', case_id=self._caseid)
             else:
                 image_handler = None
 
-            generator = DocxGenerator(image_handler=image_handler)
+            # Case content printed into the report stays text in docx_generator's second pass (report_render.py)
+            generator = IrisDocxGenerator(image_handler=image_handler)
             generator.generate_docx("/",
                                     os.path.join(app.config['TEMPLATES_PATH'], report.internal_reference),
                                     case_info,

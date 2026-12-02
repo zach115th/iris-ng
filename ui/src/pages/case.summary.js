@@ -119,7 +119,8 @@ function report_template_selector() {
 function gen_report(safe) {
     url = '/case/report/generate-investigation/' + $("#select_report option:selected").val() + case_param();
     if (safe === true) {
-        url += '&safe=true';
+        // the parameter the report routes read (the page sent "safe", so Safe Mode never applied)
+        url += '&safe-mode=true';
     }
     window.open(url, '_blank');
 }
@@ -127,7 +128,7 @@ function gen_report(safe) {
 function gen_act_report(safe) {
     url = '/case/report/generate-activities/' + $("#select_report_act option:selected").val() + case_param();
     if (safe === true) {
-        url += '&safe=true';
+        url += '&safe-mode=true';
     }
     window.open(url, '_blank');
 }

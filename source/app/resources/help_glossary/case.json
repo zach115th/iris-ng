@@ -100,7 +100,7 @@
     },
     "case.reports": {
       "title": "Reports",
-      "text": "Generate report fills an Investigation report template with this case's data and downloads the result; Activity report does the same with an Activities template and the case's activity log. Timeline events taken out of the summary are left out of the investigation report. Safe Mode generates without images, for when embedding them fails. Templates are added under Manage > Report Templates.",
+      "text": "Generate report fills an Investigation report template with this case's data and downloads the result; Activity report does the same with an Activities template and the case's activity log. Timeline events taken out of the summary are left out of the investigation report. An image in the case's Markdown is added only when it is stored in this case's datastore; any other image (a web address, a file on the server, another case's file) is left out, with a note in its place. Safe Mode generates without images. Text in the case that looks like a template tag, such as {{ ... }}, is printed as written. Templates are added under Manage > Report Templates.",
       "aka": [
         "report",
         "docx",
