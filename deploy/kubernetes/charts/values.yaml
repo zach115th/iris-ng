@@ -174,6 +174,19 @@ irisapp:
   ## Ingress controller's concern, not this chart's.
   IRIS_ANALYTICS_SCRIPT_URL: ""
   IRIS_ANALYTICS_SITE_ID: ""
+  ## @param irisapp.extraEnv Extra environment variables for the app container
+  ##
+  ## Appended to the container's env as written: Kubernetes EnvVar entries
+  ## (name + value, or name + valueFrom). Empty by default. For example, a
+  ## mail server whose certificate comes from a private certificate authority
+  ## (Test IMAP and Test SMTP run in the app; the mail poller and the mail
+  ## IRIS sends run in the worker): with certificates.enabled the chart mounts
+  ## charts/certificates/rootCA/irisRootCACert.pem at /etc/irisRootCACert.pem,
+  ## and SSL_CERT_FILE names it - set it for the app and the worker:
+  ##   extraEnv:
+  ##     - name: SSL_CERT_FILE
+  ##       value: /etc/irisRootCACert.pem
+  extraEnv: []
   ## @param irisapp.securityContext securityContext for irisapp
   ##
   securityContext: {}
@@ -224,6 +237,19 @@ irisworker:
   POSTGRES_SERVER: postgres
   IRIS_SECRET_KEY: AVerySuperSecretKey-SoNotThisOne
   IRIS_SECURITY_PASSWORD_SALT: ARandomSalt-NotThisOneEither
+  ## @param irisworker.extraEnv Extra environment variables for the worker container
+  ##
+  ## Appended to the container's env as written: Kubernetes EnvVar entries
+  ## (name + value, or name + valueFrom). Empty by default. For example, a
+  ## mail server whose certificate comes from a private certificate authority
+  ## (Test IMAP and Test SMTP run in the app; the mail poller and the mail
+  ## IRIS sends run in the worker): with certificates.enabled the chart mounts
+  ## charts/certificates/rootCA/irisRootCACert.pem at /etc/irisRootCACert.pem,
+  ## and SSL_CERT_FILE names it - set it for the app and the worker:
+  ##   extraEnv:
+  ##     - name: SSL_CERT_FILE
+  ##       value: /etc/irisRootCACert.pem
+  extraEnv: []
   ## @param irisworker.securityContext securityContext for irisworker
   ##
   securityContext: {}
@@ -281,6 +307,12 @@ irisaiworker:
   POSTGRES_SERVER: postgres
   IRIS_SECRET_KEY: AVerySuperSecretKey-SoNotThisOne
   IRIS_SECURITY_PASSWORD_SALT: ARandomSalt-NotThisOneEither
+  ## @param irisaiworker.extraEnv Extra environment variables for the AI worker container
+  ##
+  ## Appended to the container's env as written: Kubernetes EnvVar entries
+  ## (name + value, or name + valueFrom). Empty by default (see
+  ## irisapp.extraEnv).
+  extraEnv: []
   ## @param irisaiworker.securityContext securityContext for irisaiworker
   ##
   securityContext: {}

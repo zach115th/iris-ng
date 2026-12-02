@@ -34,6 +34,32 @@ Copy `charts/values.yaml` and change at least:
 - **`ingress.tls[0].secretName`**: a TLS Secret for that hostname in the release's namespace (`kubectl create
   secret tls ...`). Remove `tls` if your controller provides the certificate itself.
 
+### Extra environment variables
+
+Each component takes a list of extra environment variables, appended to the container's own:
+`irisapp.extraEnv`, `irisworker.extraEnv` and `irisaiworker.extraEnv` (Kubernetes `env` entries: a `name` with a
+`value` or a `valueFrom`; empty by default).
+
+For example, a mail server whose certificate comes from a private certificate authority. Since IRIS-NG-v2.37.2 the
+IMAP mail poller and **Test IMAP** check the mail server's certificate, as outgoing mail always did. Put the
+authority's certificate in `charts/certificates/rootCA/irisRootCACert.pem` with the rest of the TLS material and set
+`certificates.enabled: true`: the chart mounts it at `/etc/irisRootCACert.pem`. Then name it in `SSL_CERT_FILE` for
+the app (**Test IMAP**, **Test SMTP**) and the worker (the mail poller, and the mail IRIS sends):
+
+```yaml
+irisapp:
+  extraEnv:
+    - name: SSL_CERT_FILE
+      value: /etc/irisRootCACert.pem
+irisworker:
+  extraEnv:
+    - name: SSL_CERT_FILE
+      value: /etc/irisRootCACert.pem
+```
+
+`SSL_CERT_FILE` replaces only OpenSSL's default certificate file; its default directory still answers, so public
+servers stay trusted.
+
 ### Settings that depend on your controller
 
 The chart sets nothing controller-specific; put such settings in `ingress.annotations` (values are quoted for

@@ -104,6 +104,9 @@ spec:
           - name: IRIS_WORKER_QUEUES
             value: "celery,ai_queue"
           {{- end }}
+          {{- with .Values.irisworker.extraEnv }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
 
 
           volumeMounts:

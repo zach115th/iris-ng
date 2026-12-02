@@ -99,6 +99,9 @@ spec:
 
           - name:  IRIS_SECURITY_PASSWORD_SALT
             value: {{ .Values.irisaiworker.IRIS_SECURITY_PASSWORD_SALT | quote }}
+          {{- with .Values.irisaiworker.extraEnv }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
 
           volumeMounts:
             - mountPath: /home/iris/downloads

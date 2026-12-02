@@ -107,6 +107,9 @@ spec:
 
           - name:  IRIS_ADM_PASSWORD
             value: {{ .Values.irisapp.IRIS_ADM_PASSWORD | quote }}
+          {{- with .Values.irisapp.extraEnv }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
 
           ports:
             - containerPort: 8000
