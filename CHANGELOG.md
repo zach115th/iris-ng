@@ -11,6 +11,47 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.37.3] — 2026-12-02
+
+A security fix for .docx reports. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app image
+changes; the nginx and database images and the guest-portal tunnel agent do not.
+
+### Fixed
+- **Case content was run as template code in a .docx report.** A .docx report is rendered a second time while the
+  result still holds anything that looks like a template tag, and that second pass read the case content the first one
+  had printed: a `{{ 7*7 }}` in a case field printed 49, a `{{p addSubDocument('<path>') }}` merged a .docx file from
+  the server's disk into the report, a `{% for %}` loop ran, and a placeholder such as `{{AI_PROMPT: ...}}` made the
+  whole report fail. An alert's description becomes the case description when the alert is escalated, so such text
+  could come from an email through a mail rule. Every value a report prints is now text: a zero-width space (U+200B)
+  follows the `{` that opens anything looking like a tag (`{{`, `{%`, `{#`, also when Markdown formatting or two
+  neighbouring values split it), so the report reads the same, and the template's own tags and sub-documents render as
+  before.
+- **A report fetched, read or copied the images its Markdown named.** An image in the case's Markdown was fetched by
+  the server from any web address, read from any path on the server's disk, or copied from any case's datastore. A
+  report now adds an image only when it is stored in the report's own case's datastore (the datastore's link, absolute
+  or relative). Any other image - a web address (never fetched), a path on the server, another case's file, a file that
+  is missing or is no image - is left out with a one-line note in its place (`[Image not included: ...]`), and the
+  report still renders: an image that could not be read used to make the whole report fail.
+- **Safe Mode never applied.** The case page's *Generate in Safe Mode* buttons sent a parameter the report routes do not
+  read; they send `safe-mode=true` now, and Safe Mode generates the report without images. The report dialog and its
+  help text say which images are added.
+
+### Compatibility
+- No route, reply shape or setting changes; the report routes read `safe-mode=true` as before.
+- Markdown and HTML report templates are rendered once and are unchanged.
+- The template functions (`addPicture`, `addSubDocument`, `addHyperlink`) are unchanged and remain the template
+  author's; case content can no longer call them.
+- Text copied out of a report keeps the zero-width space after the `{` of anything that looked like a tag.
+
+### Upgrading
+- A report whose case Markdown shows an image from the web, from a path on the server or from another case's datastore
+  now shows a note instead: upload the image to the case's datastore and use its link.
+- `scripts/update.sh --ref IRIS-NG-v2.37.3`, the 2.37.3 images, or chart 1.37.3. No migration and no setting. An
+  install on 2.37.1 or earlier also takes 2.37.2's changes (its entry below: the IMAP poller checks the mail server's
+  certificate - read its *Upgrading* section first).
+
+---
+
 ## [IRIS-NG-v2.37.2] — 2026-12-02
 
 A security fix for the mail poller. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app image
