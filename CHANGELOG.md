@@ -11,6 +11,62 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.39.1] — 2026-12-02
+
+War-room guest access: a lead chooses which Stream topics each guest reads, and whether the guest reads the attached
+cases or only the room's own content; a poll belongs to the topic it was started in. **One migration**,
+`e6c2a9f4b8d3` (on `d8a3f5c1e7b2`). Only the app image changes; the nginx and database images, the chart's templates
+and the guest-portal tunnel agent do not.
+
+### Added
+- **What a guest reads, per guest.** In a war room's Members tab a lead sets it with **Access** on the guest's row, or
+  in the invitation (**+ Add member** -> Guest):
+  - **Stream topics:** *All topics* (the default - what every guest read until now) or *Only these topics*, ticked
+    from the room's topics, at least one. For a guest limited to some topics the others do not exist: their messages,
+    polls, threads, pins, files, search results and activity lines are left out, and posting, replying, reacting,
+    voting, following or archiving there is refused. Nothing about them is emailed to the guest, not even a mention
+    or a reply in a thread the guest follows; whoever mentions a guest who does not read the topic is told so under
+    the message box ("Not emailed: @handle ..."). A topic created later is not added; a topic the guest starts is
+    theirs. A guest without # Main posts to its first topic.
+  - **Attached cases:** *Shared, read-only* (the default, as until now) or *Room only (no case content)*: no case
+    timeline, case task or linked case note, no Cases tab, no case card or case widget on the Board, no case activity
+    in the Stream and no line naming an attached case. The room's own notes (the ICS forms included), tasks,
+    timelines, SitReps and summary stay open.
+
+  Members see each guest's access on its row ("topics: 1", "room only"); a guest never sees another guest's. A change
+  reaches the guest at their next request.
+- **A poll belongs to the topic it was started in:** it shows in that topic's view and is hidden with the topic. A poll
+  from before this version has no topic and keeps showing in every topic, to every guest.
+
+### Changed
+- A vote on a poll of an archived topic is refused (an archived topic was already read-only for messages and
+  reactions).
+- A /decision posted in a topic a guest does not read stays in that guest's Decisions register, without its link to
+  the message.
+
+### Compatibility
+- **Migration `e6c2a9f4b8d3`:** `war_room_guest.topic_scope` (`all` | `listed`, default `all`) and
+  `war_room_guest.case_access` (`shared` | `room`, default `shared`) with their CHECKs, the table
+  `war_room_guest_topic`, and `war_room_poll.topic` (nullable). Every existing guest keeps what it had; every existing
+  poll keeps showing in every topic.
+- **API:** new `PUT /api/v2/war-rooms/<id>/guests/<guest_id>/access` `{topic_scope: all | listed, topics: [names],
+  case_access: shared | room}` (a lead; a part left out stays as it is; `listed` without a topic, an unknown topic or
+  nothing to change is a 400), and `POST .../guests` takes the same three fields. Guests carry `topic_scope`, `topics`
+  (null for all) and `case_access` in the members' view of the room, the lead's guest list and the guest's own
+  `viewer_guest`, never in another guest's view. `POST .../polls` takes `topic` (`main` when left out) and a poll
+  carries it; a member's `?topics=` view of the stream filters polls too. The reply to `POST .../messages` carries
+  `not_notified` (the handles of mentioned guests who got no email). For a guest limited to some topics the stream,
+  threads, Decisions & Pins, files, the plain message list, the datastore's Stream folder and a decision's
+  `chat_message_id` leave the other topics out, and a direct request answers 404 or 400. For a room-only guest the
+  cases, timeline, tasks, notes and board routes answer without case content, and the board carries
+  `cases_shared: false`.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.39.1` (it takes a database dump before the migration), the 2.39.1 images, or
+  chart 1.39.1. Nothing changes for anyone until a lead limits a guest.
+
+---
+
 ## [IRIS-NG-v2.39.0] — 2026-12-02
 
 Expanded role-based access control (GitHub issue #196): group permissions of their own for the features added since
