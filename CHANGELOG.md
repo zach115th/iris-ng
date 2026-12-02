@@ -11,6 +11,53 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.38.0] — 2026-12-02
+
+The .docx report engine becomes part of IRIS's source, on python-docx 1.2.0 and docxtpl 0.20.2, and the Helm chart can
+set extra environment variables. **No migration** - the database head stays at `b3f7d1a9c5e2`. The app image and the
+chart change; the nginx and database images and the guest-portal tunnel agent do not.
+
+### Changed
+- **The .docx report engine is part of IRIS's source.** Reports were rendered by a vendored wheel,
+  `source/dependencies/docx_generator-0.8.0-py3-none-any.whl`, which pinned its own python-docx, docxtpl and
+  mistletoe. Its source is now `source/docx_generator/`, file for file (LGPL-3.0, with the MIT notice of the Sarna code
+  two of its modules are adapted from), and `requirements.txt` pins what it needs: python-docx **1.1.2 -> 1.2.0**,
+  docxtpl **0.19.0 -> 0.20.2**, docxcompose 2.2.0 and mistletoe 0.7.2 (both unchanged). Reports rendered from the same
+  case data are identical, part for part: the bundled investigation and activities templates, two customised templates
+  and two templates that embed a sub-document. Case content printed into a report still stays text (2.37.3).
+- **A template's sub-document can call `addPicture`.** A sub-document a template merges with `addSubDocument` is
+  rendered in a second pass, where `addPicture` could not create its images folder and the whole report failed. The
+  folder is now created with its parents, so the picture is added (a fix from docx_generator 0.9.1).
+- **An error a template function raises is reported as raised.** A template naming a sub-document that does not exist
+  fails with `The path provided is not a correct file`, without the template's file name appended (also from 0.9.1).
+
+### Added
+- **Helm chart 1.38.0: extra environment variables.** `irisapp.extraEnv`, `irisworker.extraEnv` and
+  `irisaiworker.extraEnv` take Kubernetes `env` entries (a `name` with a `value` or a `valueFrom`), appended after the
+  chart's own; empty by default, and the chart renders as before without them. With `certificates.enabled`, the chart
+  mounts `charts/certificates/rootCA/irisRootCACert.pem` at `/etc/irisRootCACert.pem`, and `SSL_CERT_FILE` naming it in
+  the app's and the worker's lists makes **Test IMAP**, **Test SMTP**, the mail poller and the mail IRIS sends trust a
+  mail server whose certificate comes from a private certificate authority (`deploy/kubernetes/README.md`, *Extra
+  environment variables*). Tested on kind (Kubernetes 1.37).
+
+### Compatibility
+- No route, reply shape or setting changes. Markdown and HTML report templates are not rendered by this engine.
+- The engine keeps its package name, `docx_generator`; it is no longer installed into the image's Python environment
+  but read from the application folder (`/iriswebapp/docx_generator`).
+- Building an image from a copy of the source: `source/dependencies/` no longer holds the docx_generator wheel.
+- Dependabot now sees python-docx and docxtpl (minor and patch releases are proposed; majors are held) and holds
+  mistletoe.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.38.0`, the 2.38.0 images, or chart 1.38.0. No migration and no setting.
+- A report template of your own: generate a report from it after the update and compare it with one from before.
+- Kubernetes with a mail server behind a private certificate authority: set `SSL_CERT_FILE` in `irisapp.extraEnv` and
+  `irisworker.extraEnv` (above) instead of `kubectl set env`.
+- An install on 2.37.2 or earlier also takes 2.37.3's changes (its entry below: a report adds only images stored in its
+  own case's datastore - read its *Upgrading* section).
+
+---
+
 ## [IRIS-NG-v2.37.3] — 2026-12-02
 
 A security fix for .docx reports. **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app image
