@@ -11,6 +11,38 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.38.1] — 2026-12-02
+
+Two war-room fixes (GitHub issue #208). **No migration** - the database head stays at `b3f7d1a9c5e2`. Only the app
+image changes; the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Fixed
+- **/decision did not add a decision to the Decisions tab.** `/decision <text>` posted a chat message that reached the
+  decision register only when someone promoted it with the Decisions tab's **From chat**. A room member's /decision now
+  also adds a pending decision, linked to its message: its first line becomes the title (cut on a word to 256
+  characters) and the whole message the rationale when it says more. The message box names the D-number, an open
+  Decisions tab shows it without a reload, and the message's chip reads "decision D-n" and opens it. A guest's
+  /decision stays a chat message that a member adds with From chat; a poster the register refuses (an administrator who
+  is not a member of the room) still posts the message and is told why.
+- **The /command list did not complete from the keyboard.** The commands listed under the message box answered a
+  mouse click only: Tab left the box and Enter sent the half-typed command. The arrows now move the highlight, Tab
+  fills in the highlighted command and a space, and Escape closes the list; Enter still sends what is typed.
+
+### Compatibility
+- **API:** `POST /api/v2/war-rooms/<id>/messages` with `kind` `decision` from a room member also creates the decision;
+  the reply gains `decision` (`decision_id`, `ref`, `status`), or `decision_note` when the register refused it. Stream
+  items of /decision messages gain `decision` (null when the message is not in the register). An integration that
+  posted a /decision message and then registered it with `POST .../decisions` and its `chat_message_id` now gets 409
+  on that second call: the decision already exists.
+- /decision messages posted before the update are not changed; From chat still adds them.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.38.1`, the 2.38.1 images, or chart 1.38.1. No migration and no setting.
+- An install on 2.37.3 or earlier also takes 2.38.0's changes (its entry below: the report engine in the source tree -
+  compare a report from a template of your own after the update).
+
+---
+
 ## [IRIS-NG-v2.38.0] — 2026-12-02
 
 The .docx report engine becomes part of IRIS's source, on python-docx 1.2.0 and docxtpl 0.20.2, and the Helm chart can
