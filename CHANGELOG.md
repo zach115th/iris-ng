@@ -11,6 +11,28 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.40.1] — 2026-12-03
+
+A dependency release. **No migration** - the database head stays at `c7f2e9a4d1b3`. Only the app image changes; the
+nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Changed
+- **flask-marshmallow 1.5.0 → 1.6.0** (Dependabot #210), the layer between Flask, SQLAlchemy and IRIS's API schemas.
+  Its one code change is in the `FileSize` validator, which now measures an uploaded file by seeking to its end
+  instead of reading it, and puts the stream back where it was. IRIS uses no flask-marshmallow validator, so nothing
+  it does changes. The API schemas still load and dump the same way: a request that names an existing row's id still
+  cannot load that row.
+
+### Compatibility
+- flask-marshmallow 1.6.0 needs Python 3.11 or later; the images run Python 3.14.
+- The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.40.1`, the 2.40.1 images, or chart 1.40.1. No migration. An install on 2.39.x
+  or earlier also takes 2.40.0's changes (its entry below), with its migration.
+
+---
+
 ## [IRIS-NG-v2.40.0] — 2026-12-03
 
 Custom AI prompts: every AI feature's system prompt can be edited in Settings -> AI Prompts, with every version kept
