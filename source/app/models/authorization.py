@@ -85,6 +85,9 @@ class Permissions(enum.Enum):
     tutorials_manage = 0x800000
     banners_manage = 0x1000000
 
+    # iris-ng (GitHub #37, 2026-12-02): Settings -> AI Prompts, the system prompts every AI feature sends.
+    ai_prompts_manage = 0x2000000
+
 
 class Organisation(db.Model):
     __tablename__ = 'organisations'

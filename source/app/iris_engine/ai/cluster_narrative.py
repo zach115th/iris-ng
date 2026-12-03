@@ -23,6 +23,7 @@ import re
 from datetime import datetime
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app, db
 from app.iris_engine.ai.json_reply import ask_json, truncation_hint
 from app.iris_engine.ai.openai_client import AIClientError, OpenAIClient, build_default_client
@@ -47,8 +48,7 @@ _PROMPT_PATH = os.path.join(
 
 
 def _load_system_prompt() -> str:
-    with open(_PROMPT_PATH, encoding="utf-8") as fh:
-        return fh.read()
+    return load_prompt("cluster_narrative")
 
 
 def _build_payload(cluster: dict, case_meta: dict) -> dict[str, Any]:
@@ -354,7 +354,7 @@ def generate_cluster_narrative(
     art = CaseAiArtifact(
         case_id=anchor_case_id,
         kind=kind,
-        prompt_id=PROMPT_ID,
+        prompt_id=prompt_stamp(PROMPT_ID, system_prompt, "cluster_narrative"),
         model=client.model,
         input_hash=input_hash,
         content=json.dumps(result, ensure_ascii=False),
@@ -368,7 +368,7 @@ def generate_cluster_narrative(
         f"len={len(raw)} chars)"
     )
 
-    result["prompt_id"] = PROMPT_ID
+    result["prompt_id"] = prompt_stamp(PROMPT_ID, system_prompt, "cluster_narrative")
     result["model"] = client.model
     result["cluster_id"] = cluster_id
     result["cached"] = False

@@ -14,7 +14,8 @@
     Per-item permission gates mirror the sidebar gates the Advanced submenu
     carried (customers_read / case_templates_read / server_administrator), and since GitHub #196
     the permissions of their own (asset_flags_manage, mail_rules_*, clustering_rules_*,
-    investigation_flows_*, banners_manage, tutorials_manage); server_administrator opens every item.
+    investigation_flows_*, banners_manage, tutorials_manage; ai_prompts_manage since GitHub #37); server_administrator
+    opens every item.
     Deliberate v3 differences: no MCP Server / Chatbot entries (no such
     features here — an entry with nothing behind it is a dead control), and
     Server settings keeps everything v3 has no page for (AI backend, proxy,
@@ -149,6 +150,13 @@
     <a class="iris-msr-item {{ 'active' if settings_active == 'tutorials' }}" href="/manage/tutorials?cid={{ _cid }}" data-tour="settings-tutorials">
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
         <span>Tutorials</span>
+    </a>
+    {% endif %}
+    {% if user_has_perm(std_permissions.ai_prompts_manage, std_permissions.server_administrator) %}
+    {# iris-ng (GitHub #37): the system prompts every AI feature sends #}
+    <a class="iris-msr-item {{ 'active' if settings_active == 'ai_prompts' }}" href="/manage/ai-prompts?cid={{ _cid }}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/></svg>
+        <span>AI Prompts</span>
     </a>
     {% endif %}
     {% if user_has_perm(std_permissions.server_administrator) %}

@@ -63,6 +63,7 @@ import re
 from datetime import datetime
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import db
 from app.iris_engine.ai.json_reply import parse_or_none
 from app.iris_engine.ai.openai_client import AIClientError
@@ -134,8 +135,7 @@ class IcsDraftError(Exception):
 # --------------------------------------------------------------- payload
 
 def _load_system_prompt() -> str:
-    with open(_PROMPT_PATH, encoding='utf-8') as fh:
-        return fh.read()
+    return load_prompt("ics_draft")
 
 
 def _uname(u) -> str | None:
@@ -845,7 +845,7 @@ def run_ics_draft(room_id: int, actor_id: int | None, *, force: bool = False) ->
             raise
         art = AiArtifact(
             anchor_type=ANCHOR_TYPE, anchor_id=room_id, kind=KIND,
-            prompt_id=PROMPT_ID, model=client.model, input_hash=input_hash,
+            prompt_id=prompt_stamp(PROMPT_ID, system_prompt, 'ics_draft'), model=client.model, input_hash=input_hash,
             content=json.dumps(proposal, ensure_ascii=False), confidence=None)
         db.session.add(art)
         db.session.commit()
@@ -854,7 +854,7 @@ def run_ics_draft(room_id: int, actor_id: int | None, *, force: bool = False) ->
 
     merged = apply_ics_draft(room, proposal, actor_id, client.model)
     merged.update({
-        'cached': cached, 'model': client.model, 'prompt_id': PROMPT_ID,
+        'cached': cached, 'model': client.model, 'prompt_id': prompt_stamp(PROMPT_ID, system_prompt, 'ics_draft'),
         'artifact_id': art.id, 'room_id': room_id,
         'dropped_names': proposal.get('dropped_names') or [],
     })

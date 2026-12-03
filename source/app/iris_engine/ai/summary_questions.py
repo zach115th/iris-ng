@@ -25,6 +25,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app
 from app.iris_engine.ai.json_reply import ask_json
 from app.iris_engine.ai.json_reply import truncation_hint
@@ -69,7 +70,7 @@ class QuestionsResult:
 
 
 def _load_prompt(filename: str) -> str:
-    return (PROMPTS_DIR / filename).read_text(encoding="utf-8")
+    return load_prompt(Path(filename).stem)
 
 
 def _lower_tiers(tier: str | None) -> list[str]:
@@ -181,6 +182,7 @@ def build_questions(flags: list[dict[str, Any]], claims: list[dict[str, Any]], r
         return fallback_all("unavailable", "no backend for the verifier role; fixed options only")
 
     system = _load_prompt("case_summary_questions.md")
+    questions_pid = prompt_stamp(QUESTIONS_PROMPT_ID, system, "case_summary_questions")
     for i in range(0, len(flags), BATCH_FLAGS):
         batch = flags[i:i + BATCH_FLAGS]
         t0 = datetime.utcnow()
@@ -199,14 +201,14 @@ def build_questions(flags: list[dict[str, Any]], claims: list[dict[str, Any]], r
             if not isinstance(parsed, dict):
                 err = "reply is not the questions contract" + truncation_hint("Case Summary questions", reply)
                 failures.append(err)
-                steps.append(step_record("questions", client, QUESTIONS_PROMPT_ID, t0, outcome="failed", error=err,
+                steps.append(step_record("questions", client, questions_pid, t0, outcome="failed", error=err,
                                          usage=reply.response.get("usage")))
                 parsed = None
             else:
-                steps.append(step_record("questions", client, QUESTIONS_PROMPT_ID, t0, usage=reply.response.get("usage")))
+                steps.append(step_record("questions", client, questions_pid, t0, usage=reply.response.get("usage")))
         except AIClientError as exc:
             failures.append(str(exc))
-            steps.append(step_record("questions", client, QUESTIONS_PROMPT_ID, t0, outcome="failed", error=str(exc)))
+            steps.append(step_record("questions", client, questions_pid, t0, outcome="failed", error=str(exc)))
         for f in batch:
             claim = claims_by_id.get(f.get("claim_id") or "")
             entry = parsed.get(str(f["id"])) if parsed else None

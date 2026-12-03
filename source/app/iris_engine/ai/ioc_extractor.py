@@ -22,6 +22,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt
 from app import app
 from app.iris_engine.ai.json_reply import ask_json
 from app.iris_engine.ai.json_reply import truncation_hint
@@ -105,7 +106,7 @@ class IocExtractorError(Exception):
 
 
 def load_system_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+    return load_prompt("ioc_extractor")
 
 
 def _truncate(text: str | None, limit: int) -> str | None:

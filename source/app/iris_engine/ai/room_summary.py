@@ -63,6 +63,7 @@ from typing import Any
 
 from sqlalchemy import desc
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import db
 from app.iris_engine.ai.json_reply import ask_json
 from app.iris_engine.ai.json_reply import truncation_hint
@@ -213,8 +214,7 @@ def room_sector_slugs(room) -> list[str]:
 # ------------------------------------------------------------------ payload
 
 def _load_system_prompt() -> str:
-    with open(_PROMPT_PATH, 'r', encoding='utf-8') as fh:
-        return fh.read()
+    return load_prompt("room_summary")
 
 
 def _room_cases(room) -> list:
@@ -558,7 +558,7 @@ def generate_room_summary(room_id: int, *, force: bool = False) -> dict[str, Any
         anchor_type=ANCHOR_TYPE,
         anchor_id=room_id,
         kind=KIND,
-        prompt_id=PROMPT_ID,
+        prompt_id=prompt_stamp(PROMPT_ID, system_prompt, 'room_summary'),
         model=client.model,
         input_hash=input_hash,
         content=json.dumps(stored, ensure_ascii=False),

@@ -30,6 +30,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt
 from app import app
 from app.iris_engine.ai.json_reply import DEFAULT_COMPACT_SUFFIX
 from app.iris_engine.ai.json_reply import ask_json
@@ -65,7 +66,7 @@ class CaseTemplateSuggesterError(Exception):
 
 
 def load_system_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+    return load_prompt("case_template_suggester")
 
 
 def _truncate(text: str | None, limit: int) -> str | None:

@@ -228,6 +228,7 @@
 						{% elif user_has_perm(_sp.investigation_flows_read, _sp.investigation_flows_write) %}{% set _settings_home = '/manage/investigation-flows' %}
 						{% elif user_has_perm(_sp.banners_manage) %}{% set _settings_home = '/manage/banners' %}
 						{% elif user_has_perm(_sp.tutorials_manage) %}{% set _settings_home = '/manage/tutorials' %}
+						{% elif user_has_perm(_sp.ai_prompts_manage) %}{% set _settings_home = '/manage/ai-prompts' %}
 						{% else %}{% set _settings_home = '' %}{% endif %}
 						{% if _settings_home %}
 						<li class="nav-item">

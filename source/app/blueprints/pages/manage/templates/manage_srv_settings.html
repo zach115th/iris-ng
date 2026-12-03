@@ -311,28 +311,11 @@
                                    Values collected into ai_feature_overrides JSONB by update_settings();
                                    the update route checks every id exists. #}
                                 {% set _overrides = (settings.ai_feature_overrides or {}) %}
-                                {% set _features = [
-                                    ('case_summary',            'Case Summary (exec panel)'),
-                                    ('case_summary_verifier',   'Case Summary verifier (claim checks)'),
-                                    ('case_chat',               'Case Chat assistant'),
-                                    ('event_analysis',          'Per-event analysis drawer'),
-                                    ('asset_profile',           'Asset profile (Assets tab)'),
-                                    ('ioc_profile',             'Indicator profile (IOC tab)'),
-                                    ('attack_suggester',        'ATT&CK + UKC suggester'),
-                                    ('ioc_extractor',           'IOC extraction from notes'),
-                                    ('tag_suggester',           'Tag suggester'),
-                                    ('evidence_type_suggester', 'Evidence-type suggester'),
-                                    ('case_template_suggester', 'Case-template suggester (alert escalation)'),
-                                    ('timeline_analysis',       'Timeline analysis panel'),
-                                    ('working_event_explainer', 'Working-event Explain pill'),
-                                    ('cluster_narrative',       'Cluster narrative (Correlation tab)'),
-                                    ('mail_triage',             'Mail-ingest triage (severity + IOCs)'),
-                                    ('alert_cluster_triage',    'Alert-cluster triage narrative'),
-                                    ('sitrep_draft',            'War-room SitRep draft'),
-                                    ('room_summary',            'War-room operational summary (Summary tab)'),
-                                    ('ics_draft',               'War-room ICS forms AI pass'),
-                                    ('task_suggester',          'Task suggester (Tasks tab)'),
-                                ] %}
+                                {# GitHub #37: the rows are iris_engine/ai/prompt_registry.py's FEATURES (one list
+                                   with Settings -> AI Prompts; IOC deduplication joined it), each with a Prompts
+                                   cell: how many of the feature's prompts are customized, linking to that page. #}
+                                {% set _features = ai_features %}
+                                {% set _prompt_counts = ai_prompt_counts or {} %}
                                 <div class="mt-1 mb-4">
                                     <button class="btn btn-sm btn-outline-secondary" type="button"
                                             data-bs-toggle="collapse" data-bs-target="#ai-feature-overrides-panel"
@@ -350,8 +333,9 @@
                                         <table class="table table-sm" style="width: auto; min-width: 480px; font-size:0.84rem;">
                                             <thead>
                                                 <tr>
-                                                    <th style="width:55%;">Feature</th>
-                                                    <th style="width:45%;">Backend</th>
+                                                    <th style="width:48%;">Feature</th>
+                                                    <th style="width:32%;">Backend</th>
+                                                    <th style="width:20%;">Prompts{{ help_tip('aib.prompts') }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -369,6 +353,11 @@
                                                             <option value="{{ b.id }}" {% if _cur|string == b.id|string %}selected{% endif %}>{{ b.label }}{% if b.id == _active_id %} (active){% endif %}</option>
                                                             {% endfor %}
                                                         </select>
+                                                    </td>
+                                                    <td>
+                                                        {% set _n = _prompt_counts.get(feat_key, 0) %}
+                                                        <a href="/manage/ai-prompts?feature={{ feat_key }}&amp;cid={{ session['current_case'].case_id }}"
+                                                           class="iris-feat-prompts" data-feat="{{ feat_key }}" data-customized="{{ _n }}">{% if _n %}{{ _n }} customized{% else %}Default{% endif %}</a>
                                                     </td>
                                                 </tr>
                                                 {% endfor %}

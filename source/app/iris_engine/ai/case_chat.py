@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt
 from app import app
 from app.iris_engine.ai.case_summary import build_case_payload
 from app.iris_engine.ai.openai_client import AIClientError
@@ -69,17 +70,19 @@ class CaseChatError(Exception):
     """Raised when the chat assistant can't produce an answer."""
 
 
+# variant -> its prompt key in prompt_registry (GitHub #37: each prompt may be customized in Settings -> AI
+# Prompts); the key is looked up, never built from the caller's string.
+_PROMPT_KEY_BY_VARIANT: dict[str, str] = {v: "case_chat_" + v for v in _PROMPT_BY_VARIANT}
+
+
 def load_system_prompt(variant: str | None = None) -> str:
-    prompt = None
+    key = "case_chat"
     if variant:
-        v = variant.strip().lower()
-        candidate = _PROMPT_BY_VARIANT.get(v)
-        if candidate is not None and candidate.is_file():
-            prompt = candidate.read_text(encoding="utf-8")
-    if prompt is None:
-        prompt = DEFAULT_CHAT_PROMPT.read_text(encoding="utf-8")
-    if FOLLOWUPS_PROMPT.is_file():
-        prompt = prompt.rstrip() + "\n" + FOLLOWUPS_PROMPT.read_text(encoding="utf-8")
+        key = _PROMPT_KEY_BY_VARIANT.get(variant.strip().lower(), key)
+    prompt = load_prompt(key)
+    followups = load_prompt("case_chat_followups")
+    if followups.strip():
+        prompt = prompt.rstrip() + "\n" + followups
     return prompt
 
 

@@ -32,6 +32,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app
 from app.iris_engine.ai.json_reply import ask_json
 from app.iris_engine.ai.json_reply import truncation_hint
@@ -100,7 +101,7 @@ class VerifierResult:
 
 
 def _load_prompt(filename: str) -> str:
-    return (PROMPTS_DIR / filename).read_text(encoding="utf-8")
+    return load_prompt(Path(filename).stem)
 
 
 def parse_json_object(raw: str) -> dict:
@@ -301,6 +302,7 @@ def verify_summary(claims: list[dict], record: dict, *, status: str, is_closed: 
     failures: list[str] = []
 
     system_claims = _load_prompt("case_summary_verifier_claims.md")
+    claims_pid = prompt_stamp(VERIFIER_CLAIMS_PROMPT_ID, system_claims, "case_summary_verifier_claims")
     for batch_no, (batch, sources) in enumerate(claim_batches(claims, record), start=1):
         t0 = datetime.utcnow()
         user = ("Judge every claim below against ONLY its cited sources.\n\n```json\n"
@@ -313,17 +315,17 @@ def verify_summary(claims: list[dict], record: dict, *, status: str, is_closed: 
                              label=f"{label}: verifier claims batch {batch_no}")
         except AIClientError as exc:
             failures.append(f"claims batch {batch_no}: {exc}")
-            steps.append(step_record("verifier:claims", client, VERIFIER_CLAIMS_PROMPT_ID, t0, outcome="failed",
+            steps.append(step_record("verifier:claims", client, claims_pid, t0, outcome="failed",
                                      error=str(exc)))
             continue
         verdicts = reply.parsed.get("verdicts") if isinstance(reply.parsed, dict) else None
         if not isinstance(verdicts, dict):
             err = "reply is not the verdict contract" + truncation_hint("Case Summary verifier", reply)
             failures.append(f"claims batch {batch_no}: {err}")
-            steps.append(step_record("verifier:claims", client, VERIFIER_CLAIMS_PROMPT_ID, t0, outcome="failed",
+            steps.append(step_record("verifier:claims", client, claims_pid, t0, outcome="failed",
                                      error=err, usage=reply.response.get("usage")))
             continue
-        steps.append(step_record("verifier:claims", client, VERIFIER_CLAIMS_PROMPT_ID, t0,
+        steps.append(step_record("verifier:claims", client, claims_pid, t0,
                                  usage=reply.response.get("usage")))
         for c in batch:
             v = verdicts.get(c["id"])
@@ -332,6 +334,7 @@ def verify_summary(claims: list[dict], record: dict, *, status: str, is_closed: 
 
     t0 = datetime.utcnow()
     system_doc = _load_prompt("case_summary_verifier_document.md")
+    doc_pid = prompt_stamp(VERIFIER_DOCUMENT_PROMPT_ID, system_doc, "case_summary_verifier_document")
     doc_payload = {
         "status": status,
         "is_closed": bool(is_closed),
@@ -349,16 +352,16 @@ def verify_summary(claims: list[dict], record: dict, *, status: str, is_closed: 
                 or not isinstance(parsed.get("patterns"), list)):
             err = "reply is not the document contract" + truncation_hint("Case Summary verifier", reply)
             failures.append(f"document pass: {err}")
-            steps.append(step_record("verifier:document", client, VERIFIER_DOCUMENT_PROMPT_ID, t0, outcome="failed",
+            steps.append(step_record("verifier:document", client, doc_pid, t0, outcome="failed",
                                      error=err, usage=reply.response.get("usage")))
         else:
             raw_doc = parsed
-            steps.append(step_record("verifier:document", client, VERIFIER_DOCUMENT_PROMPT_ID, t0,
+            steps.append(step_record("verifier:document", client, doc_pid, t0,
                                      usage=reply.response.get("usage")))
             flags.extend(document_flags(parsed, claims_by_id, record))
     except AIClientError as exc:
         failures.append(f"document pass: {exc}")
-        steps.append(step_record("verifier:document", client, VERIFIER_DOCUMENT_PROMPT_ID, t0, outcome="failed",
+        steps.append(step_record("verifier:document", client, doc_pid, t0, outcome="failed",
                                  error=str(exc)))
 
     if failures:

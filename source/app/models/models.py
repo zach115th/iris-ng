@@ -2197,6 +2197,45 @@ class AiBackend(db.Model):
     )
 
 
+class AiPrompt(db.Model):
+    """A customized AI system prompt (iris-ng, GitHub #37; Settings -> AI Prompts). A row exists only while the
+    prompt differs from the shipped default (`resources/ai_prompts/<prompt_key>.md`, kept in the image); reverting
+    deletes it. `default_sha256` is the default's hash when the text was saved - another hash today means a release
+    changed the default since (the page says so; the custom text stays in use). Keys are validated against
+    `iris_engine/ai/prompt_registry.py`, not by a CHECK (the list moves with releases)."""
+    __tablename__ = 'ai_prompt'
+
+    prompt_key = Column(String(64), primary_key=True)
+    content = Column(Text, nullable=False)
+    default_sha256 = Column(String(64), nullable=False)
+    version_id = Column(BigInteger, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
+    updated_by_id = Column(ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+
+class AiPromptVersion(db.Model):
+    """Every change to an AI prompt, newest last (iris-ng, GitHub #37): a save or a restore keeps the text, a revert
+    to the shipped default keeps none. `missing_tokens` = the reply keys / markers the saved text no longer mentioned
+    (saved after a confirmation). Constraints on the ORM: db.create_all() runs before alembic."""
+    __tablename__ = 'ai_prompt_version'
+    __table_args__ = (
+        CheckConstraint("action IN ('save', 'restore', 'revert')", name='ck_ai_prompt_version_action'),
+        CheckConstraint("(action = 'revert') = (content IS NULL)", name='ck_ai_prompt_version_content'),
+        Index('ix_ai_prompt_version_key_id', 'prompt_key', 'id'),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    prompt_key = Column(String(64), nullable=False)
+    action = Column(String(16), nullable=False)
+    content = Column(Text, nullable=True)
+    content_sha256 = Column(String(64), nullable=True)
+    default_sha256 = Column(String(64), nullable=False)
+    missing_tokens = Column(JSONB, nullable=True)
+    restored_from_id = Column(BigInteger, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
+    created_by_id = Column(ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+
 class ServerSettings(db.Model):
     __table_name__ = "server_settings"
 

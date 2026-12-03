@@ -42,6 +42,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app
 from app.iris_engine.ai.json_reply import DEFAULT_COMPACT_SUFFIX
 from app.iris_engine.ai.json_reply import ask_json
@@ -74,7 +75,7 @@ class MailTriageError(Exception):
 
 
 def load_system_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+    return load_prompt("mail_triage")
 
 
 def _extract_json_block(content: str) -> str:
@@ -148,9 +149,10 @@ def triage_email(subject: str, body: str, from_addr: str) -> dict[str, Any]:
         f"{(body or '')[:_BODY_CAP]}"
     )
 
+    system_prompt = load_system_prompt()
     reply = ask_json(
         client,
-        [{"role": "system", "content": load_system_prompt()},
+        [{"role": "system", "content": system_prompt},
          {"role": "user", "content": user_message}],
         max_tokens=MAIL_TRIAGE_MAX_TOKENS, compact_suffix=DEFAULT_COMPACT_SUFFIX,
         parse=lambda t: json.loads(_extract_json_block(t)),
@@ -185,5 +187,5 @@ def triage_email(subject: str, body: str, from_addr: str) -> dict[str, Any]:
         'confidence': confidence,
         'iocs': _extract_mail_iocs(subject, body),
         'model': client.model,
-        'prompt_id': MAIL_TRIAGE_PROMPT_ID,
+        'prompt_id': prompt_stamp(MAIL_TRIAGE_PROMPT_ID, system_prompt, 'mail_triage'),
     }

@@ -28,6 +28,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app
 from app import db
 from app.iris_engine.ai.case_summary import _hash_inputs
@@ -76,7 +77,7 @@ class TaskSuggesterError(Exception):
 
 
 def load_system_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+    return load_prompt("task_suggester")
 
 
 def _extract_json_block(content: str) -> str:
@@ -447,7 +448,7 @@ def suggest_tasks(case_id: int, *, force: bool = False) -> dict[str, Any]:
     artifact = CaseAiArtifact(
         case_id=case_id,
         kind=TASK_SUGGESTIONS_KIND,
-        prompt_id=TASK_SUGGESTER_PROMPT_ID,
+        prompt_id=prompt_stamp(TASK_SUGGESTER_PROMPT_ID, system_prompt, "task_suggester"),
         model=client.model,
         input_hash=input_hash,
         content=json.dumps({"suggestions": suggestions}, ensure_ascii=False),

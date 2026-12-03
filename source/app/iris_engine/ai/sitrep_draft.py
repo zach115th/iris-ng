@@ -64,6 +64,7 @@ from typing import Any
 
 from sqlalchemy import desc
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import db
 from app.iris_engine.ai.json_reply import ask_json
 from app.iris_engine.ai.json_reply import truncation_hint
@@ -122,8 +123,7 @@ class SitrepDraftError(Exception):
 
 
 def _load_system_prompt() -> str:
-    with open(_PROMPT_PATH, encoding='utf-8') as fh:
-        return fh.read()
+    return load_prompt("sitrep_draft")
 
 
 def _latest_case_summary(case_id: int) -> str | None:
@@ -467,7 +467,7 @@ def generate_sitrep_draft(room_id: int, *, force: bool = False) -> dict[str, Any
         anchor_type=ANCHOR_TYPE,
         anchor_id=room_id,
         kind=KIND,
-        prompt_id=PROMPT_ID,
+        prompt_id=prompt_stamp(PROMPT_ID, system_prompt, 'sitrep_draft'),
         model=client.model,
         input_hash=input_hash,
         content=json.dumps(result, ensure_ascii=False),

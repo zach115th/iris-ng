@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app
 from app import db
 from app.iris_engine.ai.openai_client import AIClientError
@@ -37,7 +38,7 @@ class EventAnalysisError(Exception):
 
 
 def load_system_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+    return load_prompt("event_analysis")
 
 
 def _truncate(text: str | None, limit: int) -> str | None:
@@ -224,7 +225,7 @@ def generate_event_analysis(
     artifact = CaseAiArtifact(
         case_id=case_id,
         kind=_kind_for_event(event_id),
-        prompt_id=EVENT_ANALYSIS_PROMPT_ID,
+        prompt_id=prompt_stamp(EVENT_ANALYSIS_PROMPT_ID, system_prompt, "event_analysis"),
         model=client.model,
         input_hash=input_hash,
         content=content,

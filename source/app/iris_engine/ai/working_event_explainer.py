@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app
 from app import db
 from app.iris_engine.ai.openai_client import AIClientError
@@ -39,7 +40,7 @@ class WorkingEventExplainerError(Exception):
 
 
 def load_system_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+    return load_prompt("working_event_explainer")
 
 
 def _kind_for(working_id: int) -> str:
@@ -173,7 +174,7 @@ def explain_working_event(
     artifact = CaseAiArtifact(
         case_id=case_id,
         kind=_kind_for(working_id),
-        prompt_id=WORKING_EXPLAIN_PROMPT_ID,
+        prompt_id=prompt_stamp(WORKING_EXPLAIN_PROMPT_ID, system_prompt, "working_event_explainer"),
         model=client.model,
         input_hash=input_hash,
         content=content,

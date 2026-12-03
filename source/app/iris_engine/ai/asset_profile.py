@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app
 from app import db
 from app.iris_engine.ai.openai_client import AIClientError
@@ -65,7 +66,7 @@ class AssetProfileError(Exception):
 
 
 def load_system_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+    return load_prompt("asset_profile")
 
 
 def _truncate(text: str | None, limit: int) -> str | None:
@@ -301,7 +302,7 @@ def generate_asset_profile(case_id: int, asset_id: int, *,
     artifact = CaseAiArtifact(
         case_id=case_id,
         kind=_kind_for_asset(asset_id),
-        prompt_id=ASSET_PROFILE_PROMPT_ID,
+        prompt_id=prompt_stamp(ASSET_PROFILE_PROMPT_ID, system_prompt, "asset_profile"),
         model=client.model,
         input_hash=input_hash,
         content=content,

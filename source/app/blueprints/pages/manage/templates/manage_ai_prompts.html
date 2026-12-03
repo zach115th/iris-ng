@@ -1,0 +1,525 @@
+{% extends "layouts/default.html" %}
+
+{% block title %} AI Prompts {% endblock title %}
+
+{% block stylesheets %}
+<style>
+    .iris-aip-wrap { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .iris-aip-list { position: sticky; top: 70px; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 4px; }
+    .iris-aip-feat { margin-bottom: 10px; }
+    .iris-aip-feat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #9b9baa;
+        padding: 4px 8px; }
+    .iris-aip-item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 6px;
+        background: transparent; border: 0; border-radius: 6px; color: inherit; text-align: left;
+        font-size: 0.84rem; padding: 5px 8px 5px 14px; }
+    .iris-aip-item:hover { background: rgba(255, 255, 255, 0.05); }
+    .iris-aip-item.active { background: rgba(139, 92, 246, 0.18); }
+    .iris-aip-item:focus-visible { outline: 2px solid rgba(139, 92, 246, 0.8); outline-offset: 1px; }
+    .iris-aip-badges { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+    .iris-aip-badge { font-size: 10px; font-weight: 600; border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+    .iris-aip-badge.custom { background: rgba(139, 92, 246, 0.25); color: #d6c8ff; }
+    .iris-aip-badge.changed { background: rgba(245, 158, 11, 0.22); color: #fcd38d; }
+    .iris-aip-crumb { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #9b9baa; }
+    .iris-aip-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .iris-aip-panes.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .iris-aip-pane-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.82rem;
+        font-weight: 600; margin-bottom: 4px; min-height: 24px; }
+    textarea.iris-aip-textarea { height: 58vh; min-height: 320px; font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+        font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; resize: vertical; }
+    .iris-aip-token { display: inline-block; font-family: SFMono-Regular, Consolas, monospace; font-size: 11.5px;
+        border-radius: 4px; padding: 1px 6px; margin: 2px 4px 2px 0; }
+    .iris-aip-token.ok { background: rgba(34, 197, 94, 0.14); color: #a7f3c4; }
+    .iris-aip-token.miss { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    #iris-aip-versions td { vertical-align: middle; }
+    .iris-aip-sha { font-family: SFMono-Regular, Consolas, monospace; font-size: 11.5px; }
+</style>
+{% endblock stylesheets %}
+
+{% block content %}
+{% if current_user.is_authenticated %}
+<div class="page-inner">
+{% set settings_active = 'ai_prompts' %}
+<div class="iris-msr-wrap">
+{% include 'includes/manage_settings_rail.html' %}
+<div class="iris-msr-content">
+<form style="display:none;">{{ form.hidden_tag() }}</form>
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">AI Prompts {{ help_tip('aib.prompts') }}</div>
+            <div class="text-muted"><small>The system prompt each AI feature sends. Edit one to change how that
+                feature works; the shipped prompt stays one click away.{% if user_has_perm(std_permissions.server_administrator) %}
+                Which backend runs each feature: <a href="/manage/settings?cid={{ session['current_case'].case_id }}">Server settings</a>.{% endif %}</small></div>
+        </div>
+        <div class="card-body">
+            <div class="iris-aip-wrap">
+                <div class="iris-aip-list">
+                    <input type="search" class="form-control form-control-sm mb-2" id="iris-aip-filter"
+                           placeholder="Filter features and prompts" aria-label="Filter features and prompts">
+                    <nav id="iris-aip-features" aria-label="AI features and their prompts"></nav>
+                </div>
+                <div class="iris-aip-main">
+                    <div id="iris-aip-none" class="text-muted py-5 text-center">Pick a prompt on the left.</div>
+                    <div id="iris-aip-editor" style="display:none;">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                            <div>
+                                <div class="iris-aip-crumb" id="iris-aip-crumb"></div>
+                                <h4 class="mb-1" id="iris-aip-title"></h4>
+                                <div class="text-muted small"><code id="iris-aip-key"></code> <span id="iris-aip-state"></span></div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-primary" id="iris-aip-save">Save</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="iris-aip-discard">Discard changes</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" id="iris-aip-revert">Revert to default</button>
+                            </div>
+                        </div>
+                        <div class="alert alert-warning mt-3 mb-0" id="iris-aip-changed" role="status" style="display:none;">
+                            <strong>Default updated</strong>{{ help_tip('aip.default_changed') }}: a release changed this prompt's shipped
+                            default after it was customized. The customized text is still the one in use.
+                            <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" id="iris-aip-changed-compare">Compare with the new default</button>
+                        </div>
+                        <div class="alert alert-danger mt-3 mb-0" id="iris-aip-confirm" role="alert" style="display:none;">
+                            <div id="iris-aip-confirm-text"></div>
+                            <div class="mt-2">
+                                <button type="button" class="btn btn-sm btn-danger" id="iris-aip-confirm-yes">Save anyway</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ms-2" id="iris-aip-confirm-no">Keep editing</button>
+                            </div>
+                        </div>
+                        <div class="small mt-2" id="iris-aip-msg" role="status" aria-live="polite"></div>
+                        <div class="iris-aip-panes mt-2" id="iris-aip-panes">
+                            <div>
+                                <div class="iris-aip-pane-head">
+                                    <label for="iris-aip-text" class="mb-0">Prompt</label>
+                                    <span class="badge text-bg-warning" id="iris-aip-dirty" style="display:none;">Unsaved changes</span>
+                                </div>
+                                <textarea class="form-control iris-aip-textarea" id="iris-aip-text" spellcheck="false"></textarea>
+                                <div class="d-flex justify-content-between small text-muted mt-1">
+                                    <span id="iris-aip-count"></span>
+                                    <button type="button" class="btn btn-link btn-sm p-0" id="iris-aip-compare-default">Compare with the default</button>
+                                </div>
+                            </div>
+                            <div id="iris-aip-side" style="display:none;">
+                                <div class="iris-aip-pane-head">
+                                    <span id="iris-aip-side-title"></span>
+                                    <button type="button" class="btn btn-link btn-sm p-0" id="iris-aip-side-load">Copy into the editor</button>
+                                    <button type="button" class="btn btn-link btn-sm p-0" id="iris-aip-side-close">Close</button>
+                                </div>
+                                <textarea class="form-control iris-aip-textarea" id="iris-aip-side-text" readonly spellcheck="false"
+                                          aria-label="Text to compare"></textarea>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div class="fw-semibold small">What the feature reads from the reply{{ help_tip('aip.reply_format') }}</div>
+                            <div class="small" id="iris-aip-tokens"></div>
+                        </div>
+                        <div class="mt-4">
+                            <div class="fw-semibold">Versions{{ help_tip('aip.versions') }} <span class="text-muted small" id="iris-aip-vcount"></span></div>
+                            <div class="table-responsive">
+                            <table class="table table-sm mt-2" id="iris-aip-versions" style="display:none;">
+                                <thead><tr><th>#</th><th>Change</th><th>When</th><th>By</th><th>Text</th><th></th></tr></thead>
+                                <tbody id="iris-aip-vbody"></tbody>
+                            </table>
+                            </div>
+                            <div class="text-muted small" id="iris-aip-vnone">No changes yet: the shipped prompt is in use.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+<script>
+/* Settings -> AI Prompts (GitHub #37). Legacy envelope on /manage/ai-prompts/*; POSTs carry csrf_token in the JSON
+   body. Everything from the server reaches the page as text (textContent / value), never markup. The token rule
+   mirrors prompt_registry.token_present(): a key counts only quoted or in backticks, a marker anywhere. */
+var IRIS_AIP_STATE = {{ ai_prompts_state|tojson }};
+var IRIS_AIP = { key: null, detail: null, seq: 0, pending: null, side: null, busy: false };
+
+function iris_aip_cid() {
+    var cid = new URLSearchParams(location.search).get('cid');
+    return cid ? '?cid=' + encodeURIComponent(cid) : '';
+}
+function iris_aip_url(key, tail) {
+    return '/manage/ai-prompts/prompt/' + encodeURIComponent(key) + (tail || '') + iris_aip_cid();
+}
+function iris_aip_csrf() { return document.getElementById('csrf_token').value; }
+
+function iris_aip_request(method, url, body) {
+    var opts = { method: method, credentials: 'same-origin' };
+    if (method === 'POST') {
+        opts.headers = { 'Content-Type': 'application/json' };
+        var payload = body || {};
+        payload.csrf_token = iris_aip_csrf();
+        opts.body = JSON.stringify(payload);
+    }
+    return fetch(url, opts).then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (j) {
+            if (!r.ok) { throw { status: r.status, json: j }; }
+            return j ? j.data : null;
+        });
+    });
+}
+
+function iris_aip_utc(iso) { return iso ? iso.slice(0, 16).replace('T', ' ') + ' UTC' : ''; }
+
+function iris_aip_token_present(token, text) {
+    if (/^[A-Za-z0-9_]+$/.test(token)) {
+        return ['"', '`', "'"].some(function (q) { return text.indexOf(q + token + q) !== -1; });
+    }
+    return text.indexOf(token) !== -1;
+}
+
+function iris_aip_el(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) { el.className = cls; }
+    if (text !== undefined && text !== null) { el.textContent = text; }
+    return el;
+}
+
+/* ---- the feature list ---- */
+function iris_aip_render_list() {
+    var nav = document.getElementById('iris-aip-features');
+    var q = (document.getElementById('iris-aip-filter').value || '').trim().toLowerCase();
+    nav.textContent = '';
+    var shown = 0;
+    IRIS_AIP_STATE.features.forEach(function (f) {
+        var featHit = !q || f.label.toLowerCase().indexOf(q) !== -1 || f.key.indexOf(q) !== -1;
+        var prompts = f.prompts.filter(function (p) {
+            return featHit || p.label.toLowerCase().indexOf(q) !== -1 || p.key.indexOf(q) !== -1;
+        });
+        if (!prompts.length) { return; }
+        var box = iris_aip_el('div', 'iris-aip-feat');
+        box.dataset.feature = f.key;
+        var head = iris_aip_el('div', 'iris-aip-feat-head');
+        head.appendChild(iris_aip_el('span', null, f.label));
+        if (f.customized) { head.appendChild(iris_aip_el('span', 'iris-aip-badge custom', f.customized + ' customized')); }
+        box.appendChild(head);
+        prompts.forEach(function (p) {
+            var b = iris_aip_el('button', 'iris-aip-item' + (p.key === IRIS_AIP.key ? ' active' : ''));
+            b.type = 'button';
+            b.dataset.key = p.key;
+            if (p.key === IRIS_AIP.key) { b.setAttribute('aria-current', 'true'); }
+            b.appendChild(iris_aip_el('span', null, p.label));
+            var badges = iris_aip_el('span', 'iris-aip-badges');
+            if (p.default_changed) { badges.appendChild(iris_aip_el('span', 'iris-aip-badge changed', 'Default updated')); }
+            if (p.customized) { badges.appendChild(iris_aip_el('span', 'iris-aip-badge custom', 'Customized')); }
+            b.appendChild(badges);
+            b.addEventListener('click', function () { iris_aip_select(p.key); });
+            box.appendChild(b);
+            shown += 1;
+        });
+        nav.appendChild(box);
+    });
+    if (!shown) { nav.appendChild(iris_aip_el('div', 'text-muted small px-2', 'No feature or prompt matches.')); }
+}
+
+function iris_aip_reload_list() {
+    return iris_aip_request('GET', '/manage/ai-prompts/list' + iris_aip_cid()).then(function (d) {
+        IRIS_AIP_STATE = d;
+        iris_aip_render_list();
+    }).catch(function () { /* the list keeps its last state; the editor shows the outcome */ });
+}
+
+/* ---- the editor ---- */
+function iris_aip_text() { return document.getElementById('iris-aip-text'); }
+function iris_aip_dirty() { return !!IRIS_AIP.detail && iris_aip_text().value !== IRIS_AIP.detail.content; }
+
+function iris_aip_msg(text, kind) {
+    var m = document.getElementById('iris-aip-msg');
+    m.textContent = text || '';
+    m.className = 'small mt-2' + (kind === 'error' ? ' text-danger' : kind === 'ok' ? ' text-success' : ' text-muted');
+}
+
+function iris_aip_refresh_controls() {
+    var d = IRIS_AIP.detail;
+    if (!d) { return; }
+    var text = iris_aip_text().value;
+    var dirty = iris_aip_dirty();
+    document.getElementById('iris-aip-dirty').style.display = dirty ? '' : 'none';
+    document.getElementById('iris-aip-save').disabled = !dirty || IRIS_AIP.busy;
+    document.getElementById('iris-aip-discard').disabled = !dirty || IRIS_AIP.busy;
+    document.getElementById('iris-aip-revert').disabled = !d.customized || IRIS_AIP.busy;
+    var count = document.getElementById('iris-aip-count');
+    count.textContent = text.length.toLocaleString() + ' characters' +
+        (text.length > d.max_chars ? ' - more than the ' + d.max_chars.toLocaleString() + ' allowed' : '');
+    count.className = text.length > d.max_chars ? 'text-danger' : '';
+    var tokens = document.getElementById('iris-aip-tokens');
+    tokens.textContent = '';
+    if (!d.reply_tokens.length) {
+        tokens.appendChild(iris_aip_el('span', 'text-muted', 'Nothing: the reply is used as text.'));
+        return;
+    }
+    d.reply_tokens.forEach(function (t) {
+        var ok = iris_aip_token_present(t, text);
+        var chip = iris_aip_el('span', 'iris-aip-token ' + (ok ? 'ok' : 'miss'), t);
+        chip.title = ok ? 'Mentioned' : 'No longer mentioned';
+        chip.dataset.token = t;
+        chip.dataset.present = ok ? '1' : '0';
+        tokens.appendChild(chip);
+    });
+}
+
+function iris_aip_render_versions() {
+    var d = IRIS_AIP.detail;
+    var body = document.getElementById('iris-aip-vbody');
+    body.textContent = '';
+    document.getElementById('iris-aip-versions').style.display = d.versions.length ? '' : 'none';
+    document.getElementById('iris-aip-vnone').style.display = d.versions.length ? 'none' : '';
+    document.getElementById('iris-aip-vcount').textContent = d.versions_total > d.versions.length
+        ? '(newest ' + d.versions.length + ' of ' + d.versions_total + ')' : '';
+    var CHANGES = { save: 'Saved', restore: 'Restored', revert: 'Reverted to the default' };
+    d.versions.forEach(function (v) {
+        var tr = document.createElement('tr');
+        tr.dataset.version = String(v.id);
+        tr.appendChild(iris_aip_el('td', null, '#' + v.id));
+        var change = iris_aip_el('td', null, CHANGES[v.action] || v.action);
+        if (v.restored_from_id) { change.appendChild(iris_aip_el('span', 'text-muted', ' from #' + v.restored_from_id)); }
+        if (v.current) { change.appendChild(iris_aip_el('span', 'iris-aip-badge custom ms-1', 'In use')); }
+        if (v.missing_tokens.length) {
+            var w = iris_aip_el('div', 'small text-warning', 'Saved without: ' + v.missing_tokens.join(', '));
+            change.appendChild(w);
+        }
+        if (v.older_default && v.action !== 'revert') {
+            change.appendChild(iris_aip_el('div', 'small text-muted', 'Made against an earlier default'));
+        }
+        tr.appendChild(change);
+        var when = iris_aip_el('td');
+        when.appendChild(iris_aip_el('div', 'text-nowrap', (v.created_at || '').slice(0, 10)));
+        when.appendChild(iris_aip_el('div', 'text-nowrap text-muted small', (v.created_at || '').slice(11, 16) + ' UTC'));
+        tr.appendChild(when);
+        tr.appendChild(iris_aip_el('td', null, v.created_by || ''));
+        var txt = iris_aip_el('td');
+        if (v.sha8) {
+            txt.appendChild(iris_aip_el('div', 'iris-aip-sha', v.sha8));
+            txt.appendChild(iris_aip_el('div', 'text-muted small text-nowrap', v.chars.toLocaleString() + ' chars'));
+        } else {
+            txt.appendChild(iris_aip_el('span', 'text-muted', 'the shipped default'));
+        }
+        tr.appendChild(txt);
+        var act = iris_aip_el('td', 'text-end');
+        if (v.sha8) {
+            var view = iris_aip_el('button', 'btn btn-link btn-sm p-0', 'View');
+            view.type = 'button';
+            view.dataset.act = 'view';
+            view.addEventListener('click', function () { iris_aip_view_version(v.id); });
+            act.appendChild(view);
+            if (!v.current) {
+                var rs = iris_aip_el('button', 'btn btn-link btn-sm p-0 ms-3', 'Restore');
+                rs.type = 'button';
+                rs.dataset.act = 'restore';
+                rs.addEventListener('click', function () { iris_aip_restore(v.id, false); });
+                act.appendChild(rs);
+            }
+        }
+        tr.appendChild(act);
+        body.appendChild(tr);
+    });
+}
+
+function iris_aip_render_editor() {
+    var d = IRIS_AIP.detail;
+    document.getElementById('iris-aip-none').style.display = 'none';
+    var ed = document.getElementById('iris-aip-editor');
+    ed.style.display = '';
+    ed.dataset.key = d.key;
+    document.getElementById('iris-aip-crumb').textContent = d.feature_label;
+    document.getElementById('iris-aip-title').textContent = d.label;
+    document.getElementById('iris-aip-key').textContent = d.key;
+    var state = document.getElementById('iris-aip-state');
+    state.textContent = d.customized
+        ? 'Customized' + (d.updated_by ? ' by ' + d.updated_by : '') + ', ' + iris_aip_utc(d.updated_at) +
+          ' (text ' + d.content_sha8 + ')'
+        : 'The shipped default (text ' + d.default_sha8 + ')';
+    state.dataset.state = d.customized ? 'customized' : 'default';
+    document.getElementById('iris-aip-changed').style.display = d.default_changed ? '' : 'none';
+    document.getElementById('iris-aip-confirm').style.display = 'none';
+    iris_aip_text().value = d.content;
+    iris_aip_render_versions();
+    iris_aip_refresh_controls();
+    if (IRIS_AIP.side === 'default') { iris_aip_show_side('Shipped default (' + d.default_sha8 + ')', d.default, 'default'); }
+    else { iris_aip_hide_side(); }
+}
+
+function iris_aip_load(key) {
+    IRIS_AIP.seq += 1;
+    var seq = IRIS_AIP.seq;
+    document.getElementById('iris-aip-editor').dataset.loading = '1';
+    return iris_aip_request('GET', iris_aip_url(key)).then(function (d) {
+        if (seq !== IRIS_AIP.seq) { return; }
+        IRIS_AIP.key = d.key;
+        IRIS_AIP.detail = d;
+        iris_aip_render_editor();
+        iris_aip_render_list();
+        var base = location.href.split(/[?#]/)[0];
+        var params = new URLSearchParams(location.search);
+        params.delete('feature');
+        params.set('prompt', d.key);
+        history.replaceState(null, '', base + '?' + params.toString());
+    }).catch(function (e) {
+        if (seq !== IRIS_AIP.seq) { return; }
+        iris_aip_msg('Could not load the prompt (' + (e && e.status ? 'HTTP ' + e.status : 'network error') + ').', 'error');
+    }).then(function () {
+        if (seq === IRIS_AIP.seq) { delete document.getElementById('iris-aip-editor').dataset.loading; }
+    });
+}
+
+function iris_aip_select(key) {
+    if (IRIS_AIP.key === key) { return; }
+    if (iris_aip_dirty() && !window.confirm('Discard your unsaved changes to "' + IRIS_AIP.detail.label + '"?')) { return; }
+    iris_aip_msg('');
+    iris_aip_load(key);
+}
+
+function iris_aip_show_side(title, text, kind) {
+    IRIS_AIP.side = kind;
+    document.getElementById('iris-aip-side-title').textContent = title;
+    document.getElementById('iris-aip-side-text').value = text;
+    document.getElementById('iris-aip-side').style.display = '';
+    document.getElementById('iris-aip-panes').classList.add('two');
+}
+function iris_aip_hide_side() {
+    IRIS_AIP.side = null;
+    document.getElementById('iris-aip-side').style.display = 'none';
+    document.getElementById('iris-aip-panes').classList.remove('two');
+}
+
+function iris_aip_view_version(id) {
+    var key = IRIS_AIP.key;
+    iris_aip_request('GET', iris_aip_url(key, '/versions/' + id)).then(function (v) {
+        if (key !== IRIS_AIP.key) { return; }
+        iris_aip_show_side('Version #' + v.id + ' (' + v.sha8 + ')', v.content, 'version');
+    }).catch(function (e) {
+        iris_aip_msg('Could not load version #' + id + ' (HTTP ' + (e && e.status) + ').', 'error');
+    });
+}
+
+function iris_aip_after_change(result, okText) {
+    iris_aip_msg(okText, 'ok');
+    IRIS_AIP.pending = null;
+    return Promise.all([iris_aip_load(IRIS_AIP.key), iris_aip_reload_list()]);
+}
+
+function iris_aip_fail(e, action) {
+    IRIS_AIP.busy = false;
+    iris_aip_refresh_controls();
+    var j = e && e.json;
+    if (e && e.status === 409 && j && j.data && j.data.code === 'missing_reply_format') {
+        var box = document.getElementById('iris-aip-confirm');
+        document.getElementById('iris-aip-confirm-text').textContent =
+            'This text no longer mentions what the feature reads from the reply: ' + j.data.missing.join(', ') +
+            '. The model may stop writing it, and the feature would then fail or leave out what it cannot read.';
+        IRIS_AIP.pending = action;
+        box.style.display = '';
+        document.getElementById('iris-aip-confirm-yes').focus();
+        return;
+    }
+    iris_aip_msg((j && j.message) ? j.message : 'The change failed (' + (e && e.status ? 'HTTP ' + e.status : 'network error') + ').', 'error');
+}
+
+function iris_aip_save(accept) {
+    if (!IRIS_AIP.detail || IRIS_AIP.busy) { return; }
+    var key = IRIS_AIP.key;
+    document.getElementById('iris-aip-confirm').style.display = 'none';
+    IRIS_AIP.busy = true;
+    iris_aip_refresh_controls();
+    iris_aip_request('POST', iris_aip_url(key, '/save'), { content: iris_aip_text().value, accept_missing: !!accept })
+        .then(function (r) {
+            IRIS_AIP.busy = false;
+            var text = r.reverted ? 'Saved: the text equals the shipped default, so the prompt was reverted to it.'
+                : r.changed ? 'Saved as version #' + r.version_id + '. The feature uses it from its next run.' : 'Nothing changed.';
+            return iris_aip_after_change(r, text);
+        })
+        .catch(function (e) { iris_aip_fail(e, { kind: 'save' }); });
+}
+
+function iris_aip_restore(id, accept) {
+    if (!IRIS_AIP.detail || IRIS_AIP.busy) { return; }
+    if (!accept && iris_aip_dirty() && !window.confirm('Restore version #' + id + ' and discard your unsaved changes?')) { return; }
+    var key = IRIS_AIP.key;
+    document.getElementById('iris-aip-confirm').style.display = 'none';
+    IRIS_AIP.busy = true;
+    iris_aip_refresh_controls();
+    iris_aip_request('POST', iris_aip_url(key, '/versions/' + id + '/restore'), { accept_missing: !!accept })
+        .then(function (r) {
+            IRIS_AIP.busy = false;
+            var text = r.reverted ? 'Version #' + id + ' equals the shipped default: the prompt was reverted to it.'
+                : r.changed ? 'Version #' + id + ' restored as version #' + r.version_id + '.' : 'Nothing changed: that text is already in use.';
+            return iris_aip_after_change(r, text);
+        })
+        .catch(function (e) { iris_aip_fail(e, { kind: 'restore', id: id }); });
+}
+
+function iris_aip_revert() {
+    var d = IRIS_AIP.detail;
+    if (!d || !d.customized || IRIS_AIP.busy) { return; }
+    if (!window.confirm('Revert "' + d.label + '" to the shipped default? The customized text stays in the versions.')) { return; }
+    IRIS_AIP.busy = true;
+    iris_aip_refresh_controls();
+    iris_aip_request('POST', iris_aip_url(IRIS_AIP.key, '/revert'), {})
+        .then(function (r) {
+            IRIS_AIP.busy = false;
+            return iris_aip_after_change(r, 'Reverted to the shipped default.');
+        })
+        .catch(function (e) { iris_aip_fail(e, null); });
+}
+
+document.getElementById('iris-aip-text').addEventListener('input', function () {
+    document.getElementById('iris-aip-confirm').style.display = 'none';
+    iris_aip_refresh_controls();
+});
+document.getElementById('iris-aip-save').addEventListener('click', function () { iris_aip_save(false); });
+document.getElementById('iris-aip-discard').addEventListener('click', function () {
+    if (!IRIS_AIP.detail) { return; }
+    iris_aip_text().value = IRIS_AIP.detail.content;
+    document.getElementById('iris-aip-confirm').style.display = 'none';
+    iris_aip_msg('');
+    iris_aip_refresh_controls();
+});
+document.getElementById('iris-aip-revert').addEventListener('click', iris_aip_revert);
+document.getElementById('iris-aip-confirm-yes').addEventListener('click', function () {
+    var p = IRIS_AIP.pending;
+    if (!p) { return; }
+    if (p.kind === 'restore') { iris_aip_restore(p.id, true); } else { iris_aip_save(true); }
+});
+document.getElementById('iris-aip-confirm-no').addEventListener('click', function () {
+    IRIS_AIP.pending = null;
+    document.getElementById('iris-aip-confirm').style.display = 'none';
+    iris_aip_text().focus();
+});
+document.getElementById('iris-aip-compare-default').addEventListener('click', function () {
+    var d = IRIS_AIP.detail;
+    if (d) { iris_aip_show_side('Shipped default (' + d.default_sha8 + ')', d.default, 'default'); }
+});
+document.getElementById('iris-aip-changed-compare').addEventListener('click', function () {
+    var d = IRIS_AIP.detail;
+    if (d) { iris_aip_show_side('Shipped default (' + d.default_sha8 + ')', d.default, 'default'); }
+});
+document.getElementById('iris-aip-side-close').addEventListener('click', iris_aip_hide_side);
+document.getElementById('iris-aip-side-load').addEventListener('click', function () {
+    iris_aip_text().value = document.getElementById('iris-aip-side-text').value;
+    iris_aip_refresh_controls();
+    iris_aip_text().focus();
+});
+document.getElementById('iris-aip-filter').addEventListener('input', iris_aip_render_list);
+window.addEventListener('beforeunload', function (e) {
+    if (iris_aip_dirty()) { e.preventDefault(); e.returnValue = ''; }
+});
+
+iris_aip_render_list();
+(function () {
+    var params = new URLSearchParams(location.search);
+    var key = params.get('prompt');
+    var feature = params.get('feature');
+    var first = null;
+    IRIS_AIP_STATE.features.forEach(function (f) {
+        f.prompts.forEach(function (p) {
+            if (first === null && ((key && p.key === key) || (!key && feature && f.key === feature))) { first = p.key; }
+        });
+    });
+    if (first !== null) { iris_aip_load(first); }
+})();
+</script>
+</div>{# /iris-msr-content #}
+</div>{# /iris-msr-wrap #}
+</div>
+{% endif %}
+{% endblock content %}

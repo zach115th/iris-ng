@@ -27,7 +27,8 @@
         {"name": "customer_assets_manage", "text": "Delete Customer Assets registry entries, import a CSV into it and scan the cases and alerts into it."},
         {"name": "asset_flags_manage", "text": "Open Settings -> Asset Flags: define, edit, reorder and delete the flags set on case assets, and see how many assets carry each."},
         {"name": "tutorials_manage", "text": "Open Settings -> Tutorials: write, import, try, publish and delete tutorials."},
-        {"name": "banners_manage", "text": "Open Settings -> Banners: add, edit and delete the announcement banners."}
+        {"name": "banners_manage", "text": "Open Settings -> Banners: add, edit and delete the announcement banners."},
+        {"name": "ai_prompts_manage", "text": "Open Settings -> AI Prompts: edit, restore and revert the system prompts the AI features send. A prompt shapes the AI output every analyst sees, on every case."}
       ],
       "aka": ["rights", "roles", "privileges", "standard_user", "server_administrator", "admin"]
     },

@@ -109,6 +109,26 @@
       "wiki": "AI-Features#roles-settings-budgets",
       "aka": ["verifier", "second opinion", "claim checks"]
     },
+    "aib.prompts": {
+      "title": "AI prompts",
+      "text": "The system prompt each AI feature sends with its request: what to do with the case data, and the exact format of the reply. Settings -> AI Prompts lists every feature's prompts; a customized prompt is used instead of the shipped one until it is reverted. AI answers are cached by their prompt: after a change the next run asks the model again, and reverting finds the answers cached for the shipped prompt. The Prompts column of the per-feature table says which features run a customized prompt.",
+      "aka": ["prompt", "system prompt", "instructions", "custom prompt", "prompt engineering"]
+    },
+    "aip.reply_format": {
+      "title": "What the feature reads from the reply",
+      "text": "The keys and markers the feature's code reads from the model's reply, as the shipped prompt names them. A key counts as mentioned when it is written in quotes or backticks. Saving a prompt that no longer mentions one asks first: the model may stop writing it, and the feature then fails with its usual error or leaves out what it could not read. Prose features (profiles, narratives, chat answers) have none.",
+      "aka": ["reply format", "json", "output format", "contract"]
+    },
+    "aip.versions": {
+      "title": "Prompt versions",
+      "text": "Every save, restore and revert of the prompt, newest first, with who made it and when. The short code is the start of the text's SHA-256: AI output made with a customized prompt records it in its prompt id (for example TimelineNarrativeSystemPrompt-v5+custom.1a2b3c4d), so you can tell which text produced it. Restore makes an earlier text the prompt again; Revert to default goes back to the shipped prompt.",
+      "aka": ["history", "revisions", "restore", "undo"]
+    },
+    "aip.default_changed": {
+      "title": "Default updated",
+      "text": "An IRIS-NG release changed this prompt's shipped default after it was customized. The customized text stays in use: compare it with the new default and take over what you want, or revert to the default.",
+      "aka": ["upgrade", "new default", "release"]
+    },
     "settings.pinecone": {
       "title": "Vector database (Pinecone)",
       "text": "Optional grounding. When enabled with an API key and an index host, the ATT&CK suggester, the case-template suggester and IOC extraction's noise flags first look up matching Sigma rules in your Pinecone Sigma index; when off or unreachable they use the model alone. Only the Sigma index is queried in this version; the ATT&CK and Atomic hosts are stored but unused.\n\nThe embedding model must match the one the index was built with. Unlike the AI backend keys, the Pinecone key is not write-only: it is filled into this page.",

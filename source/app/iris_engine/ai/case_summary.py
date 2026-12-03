@@ -66,6 +66,7 @@ from typing import Any
 
 from sqlalchemy import func
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app
 from app import db
 from app.iris_engine.ai import summary_questions
@@ -169,7 +170,13 @@ class CaseSummaryError(Exception):
 
 
 def _load_prompt(filename: str) -> str:
-    return (PROMPTS_DIR / filename).read_text(encoding="utf-8")
+    return load_prompt(Path(filename).stem)
+
+
+def _writer_prompt_id() -> str:
+    """The writer's prompt id as stored: CASE_SUMMARY_PROMPT_ID, +custom.<sha8> while the writer prompt is
+    customized (GitHub #37)."""
+    return prompt_stamp(CASE_SUMMARY_PROMPT_ID, _load_prompt("case_summary_writer.md"), "case_summary_writer")
 
 
 def load_system_prompt() -> str:
@@ -764,6 +771,7 @@ def _call_domain_specialist(
     backend raises."""
     cfg = DOMAIN_CONFIG[domain]
     system_prompt = _load_prompt(cfg["prompt_file"])
+    prompt_id = prompt_stamp(cfg["prompt_id"], system_prompt, Path(cfg["prompt_file"]).stem)
     started = datetime.utcnow()
     step_name = f"specialist:{domain}"
 
@@ -793,7 +801,7 @@ def _call_domain_specialist(
 
     app.logger.info(
         f"Case #{case_id}: domain '{domain}' specialist call "
-        f"(model={client.model}, prompt={cfg['prompt_id']})"
+        f"(model={client.model}, prompt={prompt_id})"
     )
 
     try:
@@ -811,25 +819,25 @@ def _call_domain_specialist(
         )
     except AIClientError as exc:
         err = f"Domain '{domain}' specialist call failed: {exc}"
-        return None, step_record(step_name, client, cfg["prompt_id"], started, outcome="failed", error=err)
+        return None, step_record(step_name, client, prompt_id, started, outcome="failed", error=err)
 
     if reply.parsed is None:
         err = (f"Domain '{domain}' specialist did not return JSON"
                + truncation_hint("Case Summary", reply)
                + f" (finish_reason={reply.finish})")
-        return None, step_record(step_name, client, cfg["prompt_id"], started, outcome="failed", error=err,
+        return None, step_record(step_name, client, prompt_id, started, outcome="failed", error=err,
                                  usage=reply.response.get("usage"))
     try:
         _validate_specialist(domain, reply.parsed, payload)
     except CaseSummaryError as exc:
-        return None, step_record(step_name, client, cfg["prompt_id"], started, outcome="failed", error=str(exc),
+        return None, step_record(step_name, client, prompt_id, started, outcome="failed", error=str(exc),
                                  usage=reply.response.get("usage"))
 
     content = json.dumps(reply.parsed, ensure_ascii=False)
     artifact = CaseAiArtifact(
         case_id=case_id,
         kind=cfg["kind"],
-        prompt_id=cfg["prompt_id"],
+        prompt_id=prompt_id,
         model=client.model,
         input_hash=input_hash,
         content=content,
@@ -842,7 +850,7 @@ def _call_domain_specialist(
         f"Case #{case_id}: domain '{domain}' specialist persisted "
         f"(artifact_id={artifact.id}, len={len(content)} chars)"
     )
-    return artifact, step_record(step_name, client, cfg["prompt_id"], started, artifact_id=artifact.id,
+    return artifact, step_record(step_name, client, prompt_id, started, artifact_id=artifact.id,
                                  usage=reply.response.get("usage"))
 
 
@@ -1077,7 +1085,7 @@ def _call_writer(client, writer_model: str, payload: dict[str, Any], *, case_id:
                  previous_claims=None, flags=None) -> tuple[dict[str, Any], JsonReply, datetime]:
     started = datetime.utcnow()
     app.logger.info(
-        f"Case #{case_id}: writer pass {pass_no} (model={writer_model}, prompt={CASE_SUMMARY_PROMPT_ID}"
+        f"Case #{case_id}: writer pass {pass_no} (model={writer_model}, prompt={_writer_prompt_id()}"
         f"{f', configured={client.model}' if writer_model != client.model else ''})"
     )
     try:
@@ -1162,7 +1170,7 @@ def _persist_pass(*, case_id: int, markdown: str, input_hash: str, writer_model:
     artifact = CaseAiArtifact(
         case_id=case_id,
         kind=CASE_SUMMARY_KIND,
-        prompt_id=CASE_SUMMARY_PROMPT_ID,
+        prompt_id=_writer_prompt_id(),
         model=writer_model,
         input_hash=input_hash,
         content=markdown,
@@ -1211,7 +1219,7 @@ def _run_pass(*, case_id: int, case: Cases, client, writer_model: str, payload: 
     parsed, reply, writer_started = _call_writer(client, writer_model, payload, case_id=case_id, pass_no=pass_no,
                                                  previous_claims=previous_claims, flags=prior_flags)
     claims, status, low_flags = validate_claims(parsed, is_closed=is_closed)
-    writer_step = step_record("writer", client, CASE_SUMMARY_PROMPT_ID, writer_started, model=writer_model,
+    writer_step = step_record("writer", client, _writer_prompt_id(), writer_started, model=writer_model,
                               usage=reply.response.get("usage"))
 
     now = datetime.utcnow()
@@ -1424,7 +1432,7 @@ def apply_answers_pass(case_id: int, *, user_id: int | None = None) -> CaseAiArt
             client, writer_model, case_id=case_id, claims=new_claims, instructions=applied["instructions"],
             object_index=_object_index(notes_payload, timeline_payload, iocs_payload, assets_payload, tasks, evidence_payload))
         new_claims, low_flags, merge_notes = _merge_answer_claims(new_claims, parsed, applied["instructions"], is_closed=is_closed)
-        steps.append(step_record("writer", client, CASE_SUMMARY_PROMPT_ID, t0, model=writer_model,
+        steps.append(step_record("writer", client, _writer_prompt_id(), t0, model=writer_model,
                                  usage=reply.response.get("usage")))
     steps.insert(0, step_record("apply", None, PIPELINE_VERSION, started))
 
@@ -1628,7 +1636,7 @@ def generate_case_summary(case_id: int, *, force: bool = False) -> CaseAiArtifac
             db.session.rollback()
             app.logger.warning(f"Case #{case_id}: revise pass failed, keeping pass 1: {exc}")
             db.session.add(CaseSummaryStep(run_id=run.id, **step_record(
-                "writer", client, CASE_SUMMARY_PROMPT_ID, datetime.utcnow(), outcome="failed", error=str(exc),
+                "writer", client, _writer_prompt_id(), datetime.utcnow(), outcome="failed", error=str(exc),
                 model=writer_model)))
             f = make_flag("REVISE_FAILED", None,
                           f"The automatic revise pass did not complete; this is pass 1 as written: {exc}",

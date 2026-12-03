@@ -103,6 +103,18 @@ def manage_banners_view_route(caseid, url_redir) -> Union[str, Response]:
     return render_template('manage_banners.html', form=FlaskForm())
 
 
+@manage_settings_pages_blueprint.route('/manage/ai-prompts', methods=['GET'])
+@ac_requires(Permissions.ai_prompts_manage, Permissions.server_administrator, no_cid_required=True)
+def manage_ai_prompts_view_route(caseid, url_redir) -> Union[str, Response]:
+    """iris-ng (GitHub #37): the system prompts every AI feature sends - each editable, with its versions and a
+    revert to the shipped default. The feature list is embedded for the first paint; a prompt loads when picked."""
+    if url_redir:
+        return redirect(url_for('manage_settings_pages.manage_ai_prompts_view_route', cid=caseid))
+
+    from app.business.ai_prompts import list_state
+    return render_template('manage_ai_prompts.html', form=FlaskForm(), ai_prompts_state=list_state())
+
+
 @manage_settings_pages_blueprint.route('/manage/guest-portal', methods=['GET'])
 @ac_requires(Permissions.server_administrator, no_cid_required=True)
 def manage_guest_portal_view_route(caseid, url_redir) -> Union[str, Response]:

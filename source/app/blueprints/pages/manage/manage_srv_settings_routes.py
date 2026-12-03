@@ -73,5 +73,9 @@ def manage_settings(caseid, url_redir):
     # business.notifications.org_defaults_matrix — the single source).
     # iris-ng 2026-10-09: the AI tab renders one card per ai_backend row.
     from app.datamgmt.manage.manage_ai_backends_db import list_ai_backends
+    # GitHub #37: the per-feature table's rows come from the prompt registry (one list with Settings -> AI
+    # Prompts), each with how many of its prompts are customized.
+    from app.business.ai_prompts import feature_counts
+    from app.iris_engine.ai.prompt_registry import FEATURES
     return render_template('manage_srv_settings.html', form=form, settings=server_settings, versions=versions,
-                           ai_backends=list_ai_backends())
+                           ai_backends=list_ai_backends(), ai_features=FEATURES, ai_prompt_counts=feature_counts())

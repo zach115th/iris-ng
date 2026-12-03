@@ -24,6 +24,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.iris_engine.ai.prompt_store import load_prompt, prompt_stamp
 from app import app
 from app.iris_engine.ai.json_reply import ask_json
 from app.iris_engine.ai.json_reply import truncation_hint
@@ -53,7 +54,7 @@ class IocDedupError(Exception):
 
 
 def load_system_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+    return load_prompt("ioc_dedup")
 
 
 def _extract_json_block(content: str) -> str:
@@ -145,10 +146,11 @@ def suggest_ioc_duplicates(case_id: int) -> dict[str, Any]:
     )
     app.logger.info(f"IocDedup: case #{case_id} requesting AI pass "
                     f"(model={client.model}, rows={len(payload)}, truncated={truncated})")
+    system_prompt = load_system_prompt()
     try:
         reply = ask_json(
             client,
-            [{"role": "system", "content": load_system_prompt()},
+            [{"role": "system", "content": system_prompt},
              {"role": "user", "content": user_prompt}],
             max_tokens=IOC_DEDUP_MAX_TOKENS, compact_suffix=COMPACT_RETRY_SUFFIX,
             parse=lambda t: json.loads(_extract_json_block(t)),
@@ -171,4 +173,4 @@ def suggest_ioc_duplicates(case_id: int) -> dict[str, Any]:
                  for p in pairs]
     app.logger.info(f"IocDedup: case #{case_id} model proposed {len(out_pairs)} pair(s)")
     return {"pairs": out_pairs, "model": client.model, "ioc_count": len(iocs),
-            "sent": len(payload), "truncated": truncated, "prompt_id": IOC_DEDUP_PROMPT_ID}
+            "sent": len(payload), "truncated": truncated, "prompt_id": prompt_stamp(IOC_DEDUP_PROMPT_ID, system_prompt, "ioc_dedup")}
