@@ -11,6 +11,59 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.40.0] — 2026-12-03
+
+Custom AI prompts: every AI feature's system prompt can be edited in Settings -> AI Prompts, with every version kept
+and a revert to the shipped prompt, without building an image (GitHub #37). **One migration**, `c7f2e9a4d1b3` (on
+`e6c2a9f4b8d3`). Only the app image changes; the nginx and database images, the chart's templates and the
+guest-portal tunnel agent do not.
+
+### Added
+- **Settings -> AI Prompts** (the Manage IRIS menu): the AI features of the per-feature backend table and every system
+  prompt each one sends, 35 in all - the executive summary's five specialists and its writer, the verifier's two
+  passes and the review questions, Case Chat's prompt per tab and the follow-up questions added to each, and one
+  prompt for each other feature. Pick a prompt to edit it; **Compare with the default** shows the shipped prompt
+  beside it (**Copy into the editor** takes it over); **Revert to default** goes back to the shipped prompt. A saved
+  prompt is used from the feature's next run, in the app and in the AI worker alike. Saving the shipped text again is
+  a revert.
+- **Versions:** every save, restore and revert is kept with who made it, when, and the start of the text's SHA-256;
+  an earlier text can be viewed beside the editor or restored.
+- **The reply format is checked on save.** Most prompts end with the exact format the feature reads back (JSON keys,
+  the chat's follow-up marker), listed under the editor as *What the feature reads from the reply*. Saving a text that
+  no longer mentions one of them names it and asks first; the version records what was missing. A key counts as
+  mentioned when it is written in quotes or backticks.
+- **Default updated:** when a later release changes the default of a customized prompt, the page says so; the
+  customized text stays in use until it is changed or reverted.
+- **A permission of its own, `ai_prompts_manage`** (Manage -> Groups), beside Server administrator: the Administrators
+  group has it, no other group until granted.
+- **Server settings -> AI -> Per-feature backend overrides** gains a **Prompts** column (Default, or how many of the
+  feature's prompts are customized, linking to them) and a row for the IOC deduplication pass, which had none.
+
+### Changed
+- AI output made with a customized prompt records it in its prompt id: `<id>+custom.<the first 8 characters of the
+  text's SHA-256>` (for example `TimelineNarrativeSystemPrompt-v5+custom.1a2b3c4d`), in the API's AI artifacts and in
+  the executive summary's audit steps. AI answers are cached per prompt text: after a change the next run asks the
+  model again, and after a revert the answers cached for the shipped prompt are found again.
+
+### Compatibility
+- **Migration `c7f2e9a4d1b3`:** the tables `ai_prompt` (one row per customized prompt) and `ai_prompt_version` (every
+  save, restore and revert, with its CHECKs). Nothing existing changes: with no customization every feature sends
+  exactly the prompt it sent before.
+- **Permission `ai_prompts_manage` (0x2000000):** the Administrators group gets it at the next start; no migration
+  grants it to another group.
+- **API:** new `GET /manage/ai-prompts/list`, `GET /manage/ai-prompts/prompt/<key>`, `GET .../versions/<id>`,
+  `POST .../save` `{content, accept_missing}`, `POST .../revert` and `POST .../versions/<id>/restore` (the legacy
+  envelope; `ai_prompts_manage` or server administrator). A text that no longer mentions a reply key answers 409 with
+  `code: missing_reply_format` and the `missing` keys, until it is sent again with `accept_missing: true`. A stored
+  `prompt_id` may end in `+custom.<sha8>`.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.40.0` (it takes a database dump before the migration), the 2.40.0 images, or
+  chart 1.40.0. Nothing changes for anyone until a prompt is customized; to let users other than administrators edit
+  prompts, grant `ai_prompts_manage` in Manage -> Groups.
+
+---
+
 ## [IRIS-NG-v2.39.1] — 2026-12-02
 
 War-room guest access: a lead chooses which Stream topics each guest reads, and whether the guest reads the attached
