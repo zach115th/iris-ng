@@ -225,7 +225,8 @@
 
         el.addEventListener('click', function (ev) {
             var li = ev.target.closest('.iris-gr-li');
-            var b = ev.target.closest('[data-gr]');
+            // an action is a button: the list itself carries data-gr="list", so a row's nearest [data-gr] is the list
+            var b = ev.target.closest('button[data-gr]');
             if (li && !b) {
                 var lid = parseInt(li.getAttribute('data-id'), 10);
                 if (state.types.some(function (t) { return t.id === lid; })) { state.sel = lid; drawList(); drawDetail(); }
