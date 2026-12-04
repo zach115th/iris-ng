@@ -236,7 +236,8 @@ def export_case_for_portability(case_id: int) -> dict:
 
     # iris-ng 2026-12-03: the case graph's stored relations, each end by the key the import links by (an IOC's
     # value, an asset's name) and the type by its name (an optional block: an older import ignores it)
-    graph_block = _export_graph_relations(case_id)
+    # iris-ng 2026-12-04: a relation's supporting events by their position in `timeline`
+    graph_block = _export_graph_relations(case_id, {ev.event_id: i for i, ev in enumerate(events)})
 
     return {
         'schema_version': SCHEMA_VERSION,
@@ -257,9 +258,14 @@ def export_case_for_portability(case_id: int) -> dict:
     }
 
 
-def _export_graph_relations(case_id):
+def _export_graph_relations(case_id, event_index=None):
+    """The stored relations; `event_index` = {event id: its position in the export's timeline} (each relation's
+    supporting events go out as those positions)."""
     from app.datamgmt.case.case_graph_relations_db import relation_ends
+    from app.datamgmt.case.case_graph_relations_db import relation_events
     from app.datamgmt.case.case_graph_relations_db import stored_relations
+    event_index = event_index or {}
+    rel_events = relation_events(case_id)
     names = {a.asset_id: a.asset_name for a in CaseAssets.query.filter(CaseAssets.case_id == case_id).all()}
     values = {i.ioc_id: i.ioc_value for i in Ioc.query.filter(Ioc.case_id == case_id).all()}
 
@@ -272,25 +278,31 @@ def _export_graph_relations(case_id):
         source, target = relation_ends(rel)
         out.append({'type': rel.relation_type.name if rel.relation_type else None, 'source': end(source),
                     'target': end(target), 'origin': rel.origin, 'status': rel.status, 'note': rel.note,
-                    'confidence': rel.confidence})
+                    'confidence': rel.confidence,
+                    'events': sorted(event_index[e] for e, _d in rel_events.get(rel.id, []) if e in event_index)})
     return out
 
 
-def _import_graph_relations(case_id, rows, asset_name_to_id, ioc_value_to_id, user_id, warnings):
+def _import_graph_relations(case_id, rows, asset_name_to_id, ioc_value_to_id, user_id, warnings,
+                            timeline_event_ids=None):
     """The export's graph relations, linked by the keys the import uses (an IOC's value, an asset's name). A relation
-    whose type is unknown here, or whose end did not come in, is left out with a warning. Returns the count."""
+    whose type is unknown here, or whose end did not come in, is left out with a warning. `timeline_event_ids` = the
+    new event ids in the order of the export's timeline (a relation's `events` are positions in it). Returns the
+    count."""
     from app.business.graph_relation_types import type_by_ref
     from app.datamgmt.case.case_graph_relations_db import find_relation
     from app.datamgmt.case.case_graph_relations_db import normalise_ends
     from app.datamgmt.case.case_graph_relations_db import set_relation_ends
+    from app.datamgmt.case.case_graph_relations_db import set_relation_events
     from app.models import graph_relation_vocab as gv
     from app.models.models import CaseGraphRelation
+    timeline_event_ids = timeline_event_ids or []
     n = 0
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict):
             continue
         t = type_by_ref(row.get('type')) if isinstance(row.get('type'), str) else None
-        if t is None or t.name in gv.DERIVED_TYPES:
+        if t is None:
             warnings.append('Graph relation of unknown type %r left out' % (row.get('type'),))
             continue
         ends = []
@@ -319,6 +331,11 @@ def _import_graph_relations(case_id, rows, asset_name_to_id, ioc_value_to_id, us
         set_relation_ends(rel, source, target)
         db.session.add(rel)
         db.session.flush()
+        positions = row.get('events') if isinstance(row.get('events'), list) else []
+        event_ids = {timeline_event_ids[p] for p in positions
+                     if isinstance(p, int) and not isinstance(p, bool) and 0 <= p < len(timeline_event_ids)}
+        if event_ids:
+            set_relation_events(rel.id, sorted(event_ids)[:gv.RELATION_EVENTS_MAX])
         n += 1
     return n
 
@@ -726,6 +743,7 @@ def import_case_from_portability_dict(payload: dict) -> dict:
         counts['evidences'] += 1
 
     # --- Timeline events --------------------------------------------------
+    timeline_event_ids = []
     for ev in payload.get('timeline') or []:
         title = ev.get('title') or 'Untitled event'
         # Parse event date — fall back to now if missing/unparseable
@@ -768,6 +786,7 @@ def import_case_from_portability_dict(payload: dict) -> dict:
         db.session.add(new_event)
         db.session.flush()
         counts['timeline_events'] += 1
+        timeline_event_ids.append(new_event.event_id)
 
         # Category
         cat_id = _resolve_event_category(ev.get('category_name'), warnings, event_category_cache)
@@ -796,7 +815,7 @@ def import_case_from_portability_dict(payload: dict) -> dict:
 
     # --- Graph relations (iris-ng 2026-12-03) ---------------------------
     counts['graph_relations'] = _import_graph_relations(case_id, payload.get('graph_relations'), asset_name_to_id,
-                                                        ioc_value_to_id, user_id, warnings)
+                                                        ioc_value_to_id, user_id, warnings, timeline_event_ids)
 
     db.session.commit()
 

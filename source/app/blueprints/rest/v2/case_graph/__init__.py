@@ -24,10 +24,18 @@
   /api/v2/manage/graph-relations/reorder          POST {ids} (graph_relations_manage or administrator)
   /api/v2/cases/<cid>/graph                       GET ?layers=events,evidence,notes,alerts,cases,vulnerabilities
                                                   (case read access)
+  /api/v2/cases/<cid>/graph/events                GET ?q=words | #<id>: timeline events for the relation dialogs'
+                                                  picker, newest first (case read access)
   /api/v2/cases/<cid>/graph/relations             POST {type, source: {kind, id}, target: {kind, id}, note?,
-                                                  status?, origin?, confidence?} (full access)
-  /api/v2/cases/<cid>/graph/relations/<rid>       GET (read) / PUT {type?, note?, status?, confidence?, swap?}
-                                                  / DELETE (full access)
+                                                  status?, origin?, confidence?, events?} (full access)
+  /api/v2/cases/<cid>/graph/relations/<rid>       GET (read) / PUT {type?, note?, status?, confidence?, swap?,
+                                                  events?} / DELETE (full access)
+  /api/v2/cases/<cid>/graph/relations/materialise POST {source: {kind, id}, target: {kind, id}, note?}: store a
+                                                  derived "Seen together" pair with its events (full access)
+  /api/v2/cases/<cid>/graph/tags                  POST {objects: ["asset:<id>" | "ioc:<id>"], tag} (full access)
+  /api/v2/cases/<cid>/graph/paste-indicators      POST {asset: "asset:<id>", text, dry_run: true} = the preview;
+                                                  POST {asset, items: [{value, type_id}], tlp_id, relation_type?,
+                                                  direction?} = create the IOCs and join them (full access)
   /api/v2/cases/<cid>/graph/stix                  GET: STIX 2.1 bundle (case read access; X-IRIS-TLP-Withheld,
                                                   X-IRIS-Relations-Withheld)
 
@@ -211,6 +219,19 @@ def get_case_graph(cid):
     return response_api_success(payload)
 
 
+@case_graph_blueprint.route('/cases/<int:cid>/graph/events', methods=['GET'])
+@ac_api_requires()
+def search_case_graph_events(cid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_read(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    try:
+        return response_api_success(cg.search_events(cid, request.args.get('q', '')))
+    except GraphError as e:
+        return _err(e)
+
+
 @case_graph_blueprint.route('/cases/<int:cid>/graph/relations', methods=['POST'])
 @ac_api_requires()
 def create_case_relation(cid):
@@ -278,6 +299,66 @@ def delete_case_relation(cid, rid):
     db.session.commit()
     track_activity('deleted graph relation %s' % text, caseid=cid)
     return response_api_deleted()
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/relations/materialise', methods=['POST'])
+@ac_api_requires()
+def materialise_case_relation(cid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_write(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    try:
+        rel = cg.materialise_relation(cid, _json(), current_user.id)
+        text = cg.describe(rel, cg.object_labels(cid))
+        db.session.commit()
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    track_activity('stored graph relation %s from the timeline' % text, caseid=cid)
+    return response_api_created(cg.relation_row(rel, cg.user_names([rel.created_by_id])))
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/tags', methods=['POST'])
+@ac_api_requires()
+def tag_case_graph_objects(cid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_write(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    try:
+        out = cg.add_tag(cid, _json())
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    if out['changed']:
+        track_activity('added tag "%s" to %d object(s) from the graph' % (out['tag'], len(out['changed'])),
+                       caseid=cid)
+    return response_api_success(out)
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/paste-indicators', methods=['POST'])
+@ac_api_requires()
+def paste_case_graph_indicators(cid):
+    from app.business import indicator_paste
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_write(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    body = _json()
+    try:
+        if body.get('dry_run') is True:
+            return response_api_success(indicator_paste.preview(cid, body))
+        out = indicator_paste.commit(cid, body, current_user.id)
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    if out['created'] or out['linked']:
+        labels = cg.object_labels(cid)
+        track_activity('pasted %d indicator(s) on asset "%s" from the graph: %d IOC(s) created, %d joined' % (
+            len(out['results']), labels.get(out['asset'], out['asset']), out['created'], out['linked']),
+            caseid=cid)
+    return response_api_success(out)
 
 
 @case_graph_blueprint.route('/cases/<int:cid>/graph/stix', methods=['GET'])

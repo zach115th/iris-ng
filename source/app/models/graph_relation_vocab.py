@@ -85,7 +85,8 @@ BUILTINS = (
      'The source takes part in the target.'),
 )
 BUILTIN_NAMES = tuple(b[0] for b in BUILTINS)
-# Types drawn from the timeline only: never offered to draw, never stored.
+# Types drawn from the timeline: never offered to draw by hand. One is stored only when an analyst materialises a
+# derived pair (it then keeps its events whatever the timeline does).
 DERIVED_TYPES = ('co_occurs',)
 # The type an existing link (IOC <-> asset, note <-> IOC, evidence <-> asset) is shown as.
 LINK_TYPE = 'related_to'
@@ -101,6 +102,27 @@ STATUS_LABELS = {'accepted': 'Accepted', 'pending': 'Pending review', 'rejected'
 NOTE_MAX = 4000
 CONFIDENCE_MIN, CONFIDENCE_MAX = 0, 100
 RELATIONS_PER_CASE_MAX = 5000        # stored relations one case keeps
+RELATION_EVENTS_MAX = 100            # supporting timeline events one stored relation keeps (iris-ng 2026-12-04)
+
+# ------------------------------------------------------------------ actions on the canvas (iris-ng 2026-12-04)
+
+BULK_OBJECTS_MAX = 500               # objects one bulk action (a tag) changes
+TAG_MAX = 64                         # characters of one tag added from the graph
+PASTE_TEXT_MAX = 200000              # characters of pasted text read for indicators
+PASTE_ITEMS_MAX = 200                # indicators one paste creates / links
+# What a pasted indicator is detected as -> the IOC type names tried in order (the first this server has wins).
+PASTE_KINDS = (
+    ('ipv4', ('ip-dst', 'ip-any', 'ip-src')),
+    ('ipv6', ('ip-dst', 'ip-any', 'ip-src')),
+    ('url', ('url', 'uri')),
+    ('email', ('email', 'email-src', 'email-dst')),
+    ('domain', ('domain', 'hostname')),
+    ('md5', ('md5',)),
+    ('sha1', ('sha1',)),
+    ('sha256', ('sha256',)),
+    ('sha512', ('sha512',)),
+)
+PASTE_KIND_NAMES = tuple(k for k, _ in PASTE_KINDS)
 
 # ------------------------------------------------------------------ the graph payload
 
@@ -109,6 +131,9 @@ LAYERS = ('events', 'evidence', 'notes', 'alerts', 'cases', 'vulnerabilities')
 LAYER_LABELS = {'events': 'Timeline events', 'evidence': 'Evidence', 'notes': 'Notes', 'alerts': 'Alerts',
                 'cases': 'Other cases', 'vulnerabilities': 'Vulnerabilities'}
 EVENTS_PER_PAIR_MAX = 20             # event ids one derived relation lists (the count is complete)
+OBJECT_EVENTS_MAX = 50               # event ids one object lists, in time order (the count is complete)
+EVENT_SEARCH_MAX = 25                # timeline events one search of the relation dialogs' picker answers
+EVENT_SEARCH_TEXT_MAX = 200          # characters of that search
 LAYER_NODES_MAX = 500                # nodes one layer adds
 
 

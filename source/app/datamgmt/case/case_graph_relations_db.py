@@ -38,11 +38,14 @@ from app.models.models import AnalysisStatus
 from app.models.models import AssetsType
 from app.models.models import CaseAssets
 from app.models.models import CaseEventsAssets
+from app.models.models import CaseEventCategory
 from app.models.models import CaseEventsIoc
 from app.models.models import CaseGraphRelation
+from app.models.models import CaseGraphRelationEvent
 from app.models.models import CaseReceivedFile
 from app.models.models import Client
 from app.models.models import CustomerAsset
+from app.models.models import EventCategory
 from app.models.models import EvidenceAssetLink
 from app.models.models import GraphRelationType
 from app.models.models import Ioc
@@ -114,8 +117,8 @@ def count_case_relations(case_id):
 
 def transfer_ioc_relations(loser_id, survivor_id):
     """An IOC merge (#83): every relation of the loser moves to the survivor. One that would join the survivor to
-    itself, or repeat a relation the survivor already has, is deleted instead. Session only - the caller commits.
-    Returns (moved, dropped)."""
+    itself, or repeat a relation the survivor already has, is deleted instead - the supporting events of a repeat
+    join the relation it repeats. Session only - the caller commits. Returns (moved, dropped)."""
     moved = dropped = 0
     rels = CaseGraphRelation.query.filter(or_(CaseGraphRelation.source_ioc_id == loser_id,
                                               CaseGraphRelation.target_ioc_id == loser_id)).all()
@@ -125,7 +128,11 @@ def transfer_ioc_relations(loser_id, survivor_id):
         target = ('ioc', survivor_id) if target == ('ioc', loser_id) else target
         directed = bool(rel.relation_type.directed) if rel.relation_type is not None else True
         source, target = normalise_ends(directed, source, target)
-        if source == target or find_relation(rel.case_id, rel.type_id, source, target, exclude_id=rel.id):
+        dup = None if source == target else find_relation(rel.case_id, rel.type_id, source, target,
+                                                          exclude_id=rel.id)
+        if source == target or dup is not None:
+            if dup is not None:
+                add_relation_events(dup.id, relation_event_ids(rel.id))
             db.session.delete(rel)
             dropped += 1
             continue
@@ -133,6 +140,92 @@ def transfer_ioc_relations(loser_id, survivor_id):
         moved += 1
     db.session.flush()
     return moved, dropped
+
+
+# ---------------------------------------------------------------- a relation's supporting events
+
+def event_order(item):
+    """(event id, event date) pairs in time order, an undated event last, then by id."""
+    return (0, item[1], item[0]) if item[1] is not None else (1, 0, item[0])
+
+
+def case_event_ids(case_id, ids):
+    """The ids among `ids` that are timeline events of the case."""
+    ids = sorted({int(i) for i in ids})
+    if not ids:
+        return set()
+    return {r[0] for r in db.session.query(CasesEvent.event_id).filter(CasesEvent.case_id == case_id,
+                                                                       CasesEvent.event_id.in_(ids))}
+
+
+def relation_event_ids(relation_id):
+    return [r[0] for r in db.session.query(CaseGraphRelationEvent.event_id).filter(
+        CaseGraphRelationEvent.relation_id == relation_id).order_by(CaseGraphRelationEvent.event_id)]
+
+
+def relation_events(case_id, relation_ids=None):
+    """{relation id: [(event id, event date), ...] in time order} for the stored relations of the case (only those
+    in `relation_ids` when given). Event dates are the stored naive UTC instants."""
+    if relation_ids is not None and not relation_ids:
+        return {}
+    q = db.session.query(CaseGraphRelationEvent.relation_id, CasesEvent.event_id, CasesEvent.event_date).join(
+        CasesEvent, CasesEvent.event_id == CaseGraphRelationEvent.event_id
+    ).join(CaseGraphRelation, CaseGraphRelation.id == CaseGraphRelationEvent.relation_id).filter(
+        CaseGraphRelation.case_id == case_id, CasesEvent.case_id == case_id)
+    if relation_ids is not None:
+        q = q.filter(CaseGraphRelationEvent.relation_id.in_(sorted(relation_ids)))
+    out = {}
+    for r in q.all():
+        out.setdefault(r.relation_id, []).append((r.event_id, r.event_date))
+    for items in out.values():
+        items.sort(key=event_order)
+    return out
+
+
+def set_relation_events(relation_id, event_ids):
+    """Replaces the supporting events of a relation (the caller checked they are events of its case)."""
+    CaseGraphRelationEvent.query.filter(CaseGraphRelationEvent.relation_id == relation_id).delete(
+        synchronize_session=False)
+    for event_id in sorted(set(event_ids)):
+        db.session.add(CaseGraphRelationEvent(relation_id=relation_id, event_id=event_id))
+    db.session.flush()
+
+
+def add_relation_events(relation_id, event_ids):
+    """Adds events to a relation's own, keeping those it has."""
+    have = set(relation_event_ids(relation_id))
+    for event_id in sorted(set(event_ids) - have):
+        db.session.add(CaseGraphRelationEvent(relation_id=relation_id, event_id=event_id))
+    db.session.flush()
+
+
+def event_details(case_id, ids):
+    """{event id: (title, event date, event tz, category name)} for the timeline events of the case among `ids`."""
+    ids = sorted({int(i) for i in ids})
+    if not ids:
+        return {}
+    rows = db.session.query(CasesEvent.event_id, CasesEvent.event_title, CasesEvent.event_date, CasesEvent.event_tz,
+                            EventCategory.name.label('category')).outerjoin(
+        CaseEventCategory, CaseEventCategory.event_id == CasesEvent.event_id
+    ).outerjoin(EventCategory, EventCategory.id == CaseEventCategory.category_id).filter(
+        CasesEvent.case_id == case_id, CasesEvent.event_id.in_(ids)).all()
+    return {r.event_id: (r.event_title, r.event_date, r.event_tz, r.category) for r in rows}
+
+
+def search_events(case_id, event_id, words, limit):
+    """Rows of (event_id, event_title, event_date, event_tz, category) of the case's timeline events, newest first, at
+    most `limit`: the event `event_id` when given, else those whose title holds every one of `words` (ignoring case;
+    every event when there is none)."""
+    q = db.session.query(CasesEvent.event_id, CasesEvent.event_title, CasesEvent.event_date, CasesEvent.event_tz,
+                         EventCategory.name.label('category')).outerjoin(
+        CaseEventCategory, CaseEventCategory.event_id == CasesEvent.event_id
+    ).outerjoin(EventCategory, EventCategory.id == CaseEventCategory.category_id).filter(CasesEvent.case_id == case_id)
+    if event_id is not None:
+        q = q.filter(CasesEvent.event_id == event_id)
+    for w in words:
+        q = q.filter(CasesEvent.event_title.ilike(
+            '%' + w.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%', escape='\\'))
+    return q.order_by(CasesEvent.event_date.desc().nullslast(), CasesEvent.event_id.desc()).limit(limit).all()
 
 
 # ---------------------------------------------------------------- the objects

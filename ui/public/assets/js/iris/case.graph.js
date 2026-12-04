@@ -1,10 +1,17 @@
 /* The case Graph tab (iris-ng 2026-12-03): the case's assets and IOCs and the relations between them on a Cytoscape
  * canvas.
  *
- * Data: GET /api/v2/cases/<cid>/graph?layers=... (objects, relations - stored / link / derived -, data layers, the
- * relation types). Relations: POST / PUT / DELETE /api/v2/cases/<cid>/graph/relations[/<id>] (full access; the
- * payload's can_edit). What is drawn is decided by IrisGraphCore (graph_core.js); this file draws it and wires the
- * toolbar, the panels and the dialogs.
+ * Data: GET /api/v2/cases/<cid>/graph?layers=... (objects, relations - stored / link / derived -, the timeline events
+ * they are seen on, data layers, the relation types). Relations: POST / PUT / DELETE
+ * /api/v2/cases/<cid>/graph/relations[/<id>] and POST .../relations/materialise (full access; the payload's
+ * can_edit); the event picker reads GET .../graph/events?q=; POST .../graph/tags and .../graph/paste-indicators; a
+ * task through POST /api/v2/cases/<cid>/tasks, a flag through PUT /api/v2/cases/<cid>/assets/<aid>/flags/<fid>. What
+ * is drawn is decided by IrisGraphCore (graph_core.js); this file draws it and wires the toolbar, the panels and the
+ * dialogs.
+ *
+ * Selection (2026-12-04): a click selects one object or relation and opens its Details; Shift / Ctrl / Cmd + click
+ * and a Shift-drag box add to the selection, which then opens the panel for several (Cytoscape's own selection state
+ * is off: the selection is S.selection, painted with the class cg-sel).
  *
  * The view (layers, layout, overlays, toggles, objects added or removed by hand, pinned positions) is remembered per
  * case in this browser (localStorage, re-validated when read). Every server value reaches markup through esc(); ids
@@ -122,9 +129,9 @@
     /* ------------------------------------------------------------ state */
     var S = {
         cid: null, payload: null, types: {}, typeList: [], cy: null, byId: {}, layerNodes: {}, layerEdges: [],
-        edges: [], folds: {}, hidden: {}, query: C.parseQuery(''), selected: null, panel: null, offOpen: false,
-        legendOpen: false, drawFrom: null, loading: false, pathHighlight: null, fetchedLayers: '',
-        view: null
+        edges: [], folds: {}, hidden: {}, query: C.parseQuery(''), selected: null, selection: [], focus: null,
+        panel: null, offOpen: false, legendOpen: false, drawFrom: null, loading: false, pathHighlight: null,
+        fetchedLayers: '', view: null, pick: null, paste: null
     };
     function defaults() {
         return {layers: {}, layout: 'force', groupBy: null, overlays: {compromise: true, flags: true,
@@ -390,8 +397,8 @@
             'text-rotation': 'autorotate', 'text-background-color': '#0d0d12', 'text-background-opacity': 0.85,
             'text-background-padding': 2, 'text-background-shape': 'roundrectangle', 'min-zoomed-font-size': 8}},
         {selector: 'edge.cg-layeredge', style: {'label': '', 'curve-style': 'straight'}},
-        {selector: ':selected', style: {'underlay-color': '#8b5cf6', 'underlay-padding': 7, 'underlay-opacity': 0.45}},
-        {selector: 'edge:selected', style: {'underlay-padding': 4}},
+        {selector: '.cg-sel', style: {'underlay-color': '#8b5cf6', 'underlay-padding': 7, 'underlay-opacity': 0.45}},
+        {selector: 'edge.cg-sel', style: {'underlay-padding': 4}},
         {selector: '.cg-faded', style: {'opacity': 0.15}},
         {selector: '.cg-hit', style: {'underlay-color': '#f4c430', 'underlay-padding': 7, 'underlay-opacity': 0.4}},
         {selector: '.cg-path', style: {'underlay-color': '#22d3ee', 'underlay-padding': 6, 'underlay-opacity': 0.5}},
@@ -419,8 +426,9 @@
             S.cy.nodes().forEach(function (n) { prev[n.id()] = n.position(); });
             S.cy.destroy();
         }
+        // the selection is this page's (S.selection): Cytoscape's own is off, its Shift-drag box only reports what it holds
         S.cy = window.cytoscape({container: host, elements: els, style: STYLE,
-            minZoom: 0.08, maxZoom: 3, boxSelectionEnabled: false, autolock: S.view.locked});
+            minZoom: 0.08, maxZoom: 3, boxSelectionEnabled: true, autounselectify: true, autolock: S.view.locked});
         bindCy();
         var known = Object.keys(prev).length > 0 && !runLayout;
         if (known) {
@@ -432,6 +440,7 @@
         } else {
             layout();
         }
+        pruneSelection();
         applySearch();
         drawOffCanvas();
         drawLegend();
@@ -515,7 +524,7 @@
 
     /* ------------------------------------------------------------ canvas events */
     function bindCy() {
-        var cy = S.cy;
+        var cy = S.cy, boxed = [];
         cy.on('tap', 'node', function (ev) {
             var nid = ev.target.id();
             if (S.drawFrom) {
@@ -530,13 +539,25 @@
                 draw(false);
                 return;
             }
-            select(nid);
+            if (ev.target.data('isGroup')) { if (!additive(ev)) { select(null); } return; }
+            pick(nid, additive(ev));
         });
-        cy.on('tap', 'edge', function (ev) { select(ev.target.id()); });
+        cy.on('tap', 'edge', function (ev) { pick(ev.target.id(), additive(ev)); });
         cy.on('tap', function (ev) {
             if (ev.target === cy) {
                 if (S.drawFrom) { cancelDraw(); }
-                select(null);
+                if (!additive(ev)) { select(null); }
+            }
+        });
+        // a Shift-drag box: Cytoscape reports each element it holds once ('box'), then the batch joins the selection
+        cy.on('box', 'node, edge', function (ev) {
+            boxed.push(ev.target.id());
+            if (boxed.length === 1) {
+                setTimeout(function () {
+                    var ids = boxed;
+                    boxed = [];
+                    setSelection(S.selection.concat(ids));
+                }, 0);
             }
         });
         cy.on('cxttap', 'node', function (ev) { contextMenu(ev.target.id(), ev.originalEvent); });
@@ -604,29 +625,114 @@
         var q = S.query;
         S.cy.elements().removeClass('cg-faded cg-hit');
         var info = document.getElementById('iris-cg-search-info');
-        if (C.isEmpty(q)) { if (info) { info.textContent = ''; } return; }
-        var hits = S.cy.nodes().filter(function (n) {
-            var d = S.byId[n.id()] || S.layerNodes[n.id()];
-            return d ? C.matches(d, q) : false;
-        });
-        S.cy.elements().addClass('cg-faded');
-        hits.removeClass('cg-faded').addClass('cg-hit');
-        hits.connectedEdges().filter(function (e) { return hits.contains(e.source()) && hits.contains(e.target()); }).removeClass('cg-faded');
-        var off = S.payload.objects.filter(function (o) { return !S.on[o.id] && C.matches(o, q); }).length;
-        if (info) {
-            info.textContent = hits.length + ' on the canvas' + (off ? ', ' + off + ' off it' : '');
+        if (C.isEmpty(q)) {
+            if (info) { info.textContent = ''; }
+        } else {
+            var hits = S.cy.nodes().filter(function (n) {
+                var d = S.byId[n.id()] || S.layerNodes[n.id()];
+                return d ? C.matches(d, q) : false;
+            });
+            S.cy.elements().addClass('cg-faded');
+            hits.removeClass('cg-faded').addClass('cg-hit');
+            hits.connectedEdges().filter(function (e) { return hits.contains(e.source()) && hits.contains(e.target()); }).removeClass('cg-faded');
+            var off = S.payload.objects.filter(function (o) { return !S.on[o.id] && C.matches(o, q); }).length;
+            if (info) {
+                info.textContent = hits.length + ' on the canvas' + (off ? ', ' + off + ' off it' : '');
+            }
         }
+        applyFocus();
+    }
+
+    /* ------------------------------------------------------------ focus: one object and what touches it */
+    function applyFocus() {
+        var bar = document.getElementById('iris-cg-focusbar');
+        var f = S.focus && S.cy ? S.cy.getElementById(S.focus) : null;
+        if (!f || !f.length) {
+            S.focus = null;
+            if (bar) { bar.hidden = true; }
+            return;
+        }
+        S.cy.elements().not(f.closedNeighborhood()).addClass('cg-faded');
+        if (bar) {
+            bar.hidden = false;
+            bar.querySelector('span').textContent = 'Focused on ' + endLabel(S.focus) + ' and what touches it.';
+        }
+    }
+    function focusOn(nid) {
+        if (!S.cy || !S.cy.getElementById(nid).length) { return; }
+        S.focus = nid;
+        applySearch();
+        S.cy.animate({fit: {eles: S.cy.getElementById(nid).closedNeighborhood(), padding: 80}, duration: 250});
+    }
+    function unfocus() {
+        if (!S.focus) { return; }
+        S.focus = null;
+        applySearch();
+    }
+
+    /* Expand: the objects related to it that were hidden from the canvas come back, and its folded IOCs unfold. */
+    function expandFrom(nid) {
+        var add = [];
+        C.shownRelations(S.payload, S.view).forEach(function (r) {
+            var other = r.source === nid ? r.target : r.target === nid ? r.source : null;
+            if (other && S.byId[other] && !S.on[other] && add.indexOf(other) < 0) { add.push(other); }
+        });
+        var folded = Object.keys(S.folds).filter(function (fid) { return S.folds[fid].hub === nid; })
+            .reduce(function (n, fid) { return n + S.folds[fid].members.length; }, 0);
+        if (!add.length && !folded) {
+            toast('info', 'Every object related to ' + endLabel(nid) + ' is on the canvas already.');
+            return;
+        }
+        if (folded) { S.expanded = S.expanded || {}; S.expanded[nid] = true; }
+        if (add.length) { addToCanvas(add); } else { draw(false); }
+        var n = add.length + folded;
+        toast('info', n + ' object' + (n === 1 ? '' : 's') + ' related to ' + endLabel(nid) + ' brought back on the canvas.');
     }
 
     /* ------------------------------------------------------------ selection and the side panel */
-    function select(eid) {
-        S.selected = eid;
-        if (S.cy) {
-            S.cy.elements().unselect();
-            if (eid) { S.cy.getElementById(eid).select(); }
-        }
-        if (eid && S.panel !== 'paths') { S.panel = 'info'; }
+    function selectable(eid) {
+        return !!(S.byId[eid] || S.layerNodes[eid] || edgeById(eid));
+    }
+    /* The selection becomes `list` (what cannot be selected dropped, each once, at most the server's bulk limit);
+     * S.selected is its only member, else null. */
+    function setSelection(list) {
+        var seen = {}, max = (S.payload && S.payload.limits && S.payload.limits.bulk_objects) || 500;
+        S.selection = (list || []).filter(function (x) {
+            if (!x || seen[x] || !selectable(x)) { return false; }
+            seen[x] = true;
+            return true;
+        }).slice(0, max);
+        S.selected = S.selection.length === 1 ? S.selection[0] : null;
+        paintSelection();
+        if (S.selection.length && S.panel !== 'paths') { S.panel = 'info'; }
         drawPanel();
+        syncButtons();
+    }
+    function select(eid) { setSelection(eid ? [eid] : []); }
+    /* A click: this one alone, or (Shift / Ctrl / Cmd) in or out of the selection. */
+    function pick(eid, add) {
+        if (!add) { select(eid); return; }
+        var next = S.selection.slice(), i = next.indexOf(eid);
+        if (i >= 0) { next.splice(i, 1); } else { next.push(eid); }
+        setSelection(next);
+    }
+    function additive(ev) {
+        var o = ev && ev.originalEvent;
+        return !!(o && (o.shiftKey || o.ctrlKey || o.metaKey));
+    }
+    function paintSelection() {
+        if (!S.cy) { return; }
+        S.cy.elements('.cg-sel').removeClass('cg-sel');
+        S.selection.forEach(function (x) { S.cy.getElementById(x).addClass('cg-sel'); });
+    }
+    /* After a redraw, what is no longer drawn (an object hidden, a relation deleted) leaves the selection. */
+    function pruneSelection() {
+        S.selection = S.selection.filter(function (x) { return S.cy && S.cy.getElementById(x).length > 0 && selectable(x); });
+        S.selected = S.selection.length === 1 ? S.selection[0] : null;
+        paintSelection();
+    }
+    function centerOn(eid) {
+        if (S.cy && S.cy.getElementById(eid).length) { S.cy.animate({center: {eles: S.cy.getElementById(eid)}, duration: 200}); }
     }
 
     function panelHtml() {
@@ -664,9 +770,11 @@
     }
 
     function infoHtml() {
+        if (S.selection.length > 1) { return multiHtml(); }
         var eid = S.selected;
         if (!eid) {
-            return '<div class="iris-cg-muted">Select an object or a relation on the canvas.</div>';
+            return '<div class="iris-cg-muted">Select an object or a relation on the canvas. Shift (or Ctrl) and a click ' +
+                'adds one to the selection; Shift and a drag selects what a box holds.</div>';
         }
         var n = S.byId[eid] || S.layerNodes[eid];
         if (n) { return nodeInfo(n); }
@@ -697,33 +805,95 @@
         }
         if (n.ip) { h += '<div class="iris-cg-kv"><div class="k">IP</div><div class="v">' + esc(n.ip) + '</div></div>'; }
         if (n.domain) { h += '<div class="iris-cg-kv"><div class="k">Domain</div><div class="v">' + esc(n.domain) + '</div></div>'; }
-        if (n.first_seen || n.date) {
-            h += '<div class="iris-cg-kv"><div class="k">' + (n.first_seen ? 'First on the timeline' : 'Date') + '</div><div class="v">' +
-                esc(String(n.first_seen || n.date).replace('T', ' ').replace(/\.\d+Z$/, 'Z').replace('Z', ' UTC')) + '</div></div>';
+        var obj = !!S.byId[n.id];
+        if (obj && n.first_seen) {
+            h += kv('First seen', utc(n.first_seen));
+            if (n.last_seen && n.last_seen !== n.first_seen) { h += kv('Last seen', utc(n.last_seen)); }
+        } else if (!obj && n.date) {
+            h += kv('Date', utc(n.date));
         }
-        if (n.title) { h += '<div class="iris-cg-kv"><div class="k">Title</div><div class="v">' + esc(n.title) + '</div></div>'; }
-        if (n.client) { h += '<div class="iris-cg-kv"><div class="k">Customer</div><div class="v">' + esc(n.client) + '</div></div>'; }
+        if (n.title) { h += kv('Title', n.title); }
+        if (n.client) { h += kv('Customer', n.client); }
         if (n.description) { h += '<div class="iris-cg-desc">' + esc(n.description) + '</div>'; }
-        var href = pageOf(n);
-        var acts = [];
-        if (href) { acts.push('<a class="btn btn-sm btn-outline-secondary" href="' + esc(href) + '">Open</a>'); }
-        if (S.byId[n.id]) {
+        var acts = [actBtn('focus', 'eye', 'Focus', n.id, 'Dim everything but it and what touches it')];
+        if (obj) {
+            acts.push(actBtn('expand', 'maximize', 'Expand', n.id, 'Bring back the related objects hidden from the canvas, unfold its IOCs'));
+            acts.push(actBtn('pin', 'pin', S.view.pinned[n.id] ? 'Unpin' : 'Pin', n.id, 'Keep it where it is when the layout runs'));
+            acts.push(actBtn('remove', 'x', 'Hide', n.id, 'Take it off the canvas (it waits in the list off the canvas)'));
+            acts.push(actBtn('pathsfrom', 'route', 'Paths', n.id, 'The chains of relations from it to another object'));
             if (S.payload.can_edit) {
-                acts.push('<button type="button" class="btn btn-sm btn-primary" data-cg="addrel" data-node="' + esc(n.id) + '">' + svg('plus', 12) + ' Add relation</button>');
-                acts.push('<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="draw" data-node="' + esc(n.id) + '">Draw from here</button>');
+                acts.push(actBtn('draw', 'link', 'Connect', n.id, 'Draw a relation: click the object it goes to'));
+                acts.push(actBtn('addrel', 'plus', 'Relation', n.id, 'Add a relation from it'));
             }
-            acts.push('<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="pin" data-node="' + esc(n.id) + '">' +
-                (S.view.pinned[n.id] ? 'Unpin' : 'Pin') + '</button>');
-            acts.push('<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="remove" data-node="' + esc(n.id) + '">Remove from canvas</button>');
         }
-        if (acts.length) { h += '<div class="iris-cg-acts">' + acts.join('') + '</div>'; }
-        if (S.byId[n.id]) {
+        h += '<div class="iris-cg-agrid">' + acts.join('') + '</div>';
+        var href = pageOf(n);
+        if (href) { h += '<a class="btn btn-sm btn-outline-secondary w-100" href="' + esc(href) + '">Open its page</a>'; }
+        if (obj && n.kind === 'asset' && S.payload.can_edit) {
+            h += '<button type="button" class="btn btn-sm btn-outline-primary w-100 mt-1" data-cg="paste" data-node="' + esc(n.id) + '">' +
+                svg('download', 12) + ' Paste indicators linked to it</button>';
+        }
+        if (obj) {
+            h += eventsHtml(n.event_ids, n.events, 'It is on no timeline event included in the graph.');
             var rels = (S.payload.relations || []).filter(function (r) { return r.source === n.id || r.target === n.id; });
             h += '<div class="iris-cg-sec">Relations (' + rels.length + ')</div>';
             h += rels.length ? rels.map(function (r) { return relRow(r, n.id); }).join('') :
                 '<div class="iris-cg-muted">No relation yet.</div>';
         }
         return h;
+    }
+    function kv(k, v) {
+        return '<div class="iris-cg-kv"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div></div>';
+    }
+    function actBtn(action, icon, label, nid, title) {
+        return '<button type="button" class="iris-cg-act" data-cg="' + action + '"' + (nid ? ' data-node="' + esc(nid) + '"' : '') +
+            (title ? ' title="' + esc(title) + '"' : '') + '>' + svg(icon, 15) + '<span>' + esc(label) + '</span></button>';
+    }
+
+    /* ------------------------------------------------------------ timeline events (supporting a relation, naming an object) */
+    function utc(iso) {
+        return iso ? String(iso).replace('T', ' ').replace(/\.\d+Z$/, 'Z').replace(/Z$/, ' UTC') : '';
+    }
+    function eventOf(e) {
+        var k = String(e);
+        return (S.payload && S.payload.events && S.payload.events[k]) || (S.pick && S.pick.extra[k]) ||
+            {id: e, title: 'Event #' + k};
+    }
+    /* Event ids in time order (undated last), each once. */
+    function byTime(ids) {
+        var seen = {};
+        return (ids || []).map(id).filter(function (x) {
+            if (!x || seen[x]) { return false; }
+            seen[x] = true;
+            return true;
+        }).map(Number).sort(function (a, b) {
+            var da = eventOf(a).date || '', db = eventOf(b).date || '';
+            if (da !== db) { return !da ? 1 : !db ? -1 : (da < db ? -1 : 1); }
+            return a - b;
+        });
+    }
+    /* The case timeline showing these events: one through ?shared=, several through its search (event_id:1 AND
+     * event_id:2 reads as "any of these" there). */
+    function timelineHref(ids) {
+        var clean = (ids || []).map(id).filter(Boolean);
+        var cid = id(S.cid);
+        if (clean.length === 1) { return '/case/timeline?cid=' + cid + '&shared=' + clean[0]; }
+        return '/case/timeline?cid=' + cid + '&filter=' + encodeURIComponent(clean.map(function (x) { return 'event_id:' + x; }).join(' AND '));
+    }
+    function eventsHtml(ids, total, none) {
+        ids = byTime(ids);
+        total = Math.max(parseInt(total, 10) || 0, ids.length);
+        var h = '<div class="iris-cg-sec">On the timeline (' + total + ') ' + IrisHelp.icon('graph.events') + '</div>';
+        if (!ids.length) { return h + '<div class="iris-cg-muted">' + esc(none) + '</div>'; }
+        h += '<a class="iris-cg-evall" href="' + esc(timelineHref(ids)) + '">' + svg('calendar', 13) + ' Open the ' + ids.length +
+            ' event' + (ids.length === 1 ? '' : 's') + ' in the timeline</a>';
+        if (total > ids.length) { h += '<div class="iris-cg-muted small">The first ' + ids.length + ' of ' + total + ', in time order.</div>'; }
+        return h + '<ul class="iris-cg-evlist">' + ids.map(function (e) {
+            var ev = eventOf(e);
+            return '<li><a href="' + esc(timelineHref([e])) + '"><span class="iris-cg-evdate">' + esc(utc(ev.date) || 'No date') + '</span>' +
+                '<span class="iris-cg-evtitle">' + esc(ev.title || 'Event #' + e) + '</span></a>' +
+                (ev.category ? '<span class="iris-cg-evcat">' + esc(ev.category) + '</span>' : '') + '</li>';
+        }).join('') + '</ul>';
     }
 
     function endLabel(nid) {
@@ -737,37 +907,186 @@
         var dir = t.directed ? (r.source === from ? '→ ' : '← ') : '— ';
         var color = r.status === 'pending' ? PENDING : hex(t.color);
         var h = '<div class="iris-cg-rel" data-rel="' + esc(r.id) + '">' +
-            '<div><span class="iris-cg-swatch" style="background:' + color + ';"></span><b>' + esc(relLabel(r)) + '</b> ' +
+            '<div><span class="iris-cg-swatch" style="background:' + color + ';"></span><button type="button" class="iris-cg-linkbtn" ' +
+            'data-cg="selrel" data-rel="' + esc(r.id) + '" title="Select this relation">' + esc(relLabel(r)) + '</button> ' +
             esc(dir) + '<a href="#" data-cg="goto" data-node="' + esc(other) + '">' + esc(endLabel(other)) + '</a></div>' +
             '<div class="iris-cg-muted">' + esc(originText(r)) + (r.created_by ? ' · ' + esc(r.created_by.name) : '') + '</div>';
-        if (r.note) { h += '<div class="iris-cg-note">' + esc(r.note) + '</div>'; }
-        if (r.kind === 'stored' && S.payload.can_edit) {
-            h += '<div class="iris-cg-acts">';
-            if (r.status !== 'accepted') { h += '<button type="button" class="btn btn-xs btn-outline-success" data-cg="relstatus" data-status="accepted" data-rel="' + esc(r.id) + '">Accept</button>'; }
-            if (r.status !== 'rejected') { h += '<button type="button" class="btn btn-xs btn-outline-warning" data-cg="relstatus" data-status="rejected" data-rel="' + esc(r.id) + '">Reject</button>'; }
-            h += '<button type="button" class="btn btn-xs btn-outline-secondary" data-cg="reledit" data-rel="' + esc(r.id) + '">Edit</button>';
-            if (t.directed) { h += '<button type="button" class="btn btn-xs btn-outline-secondary" data-cg="relswap" data-rel="' + esc(r.id) + '" title="Turn around">' + svg('swap', 11) + '</button>'; }
-            h += '<button type="button" class="btn btn-xs btn-outline-danger" data-cg="reldel" data-rel="' + esc(r.id) + '">Delete</button></div>';
-        } else if (r.kind === 'derived') {
-            var evs = (r.event_ids || []).map(function (e) {
-                return '<a href="/case/timeline?cid=' + id(S.cid) + '&amp;shared=' + id(e) + '">#' + id(e) + '</a>';
-            });
-            h += '<div class="iris-cg-muted">Events: ' + evs.join(', ') + (r.events > evs.length ? ' …' : '') + '</div>';
-        } else if (r.kind === 'link') {
-            h += '<div class="iris-cg-muted">Changed on the IOC page (its linked assets).</div>';
+        if (r.kind !== 'link' && r.events > 0) {
+            h += '<div class="iris-cg-muted">' + esc(r.events + ' event' + (r.events === 1 ? '' : 's') + seenSpan(r)) + ' · ' +
+                '<a href="' + esc(timelineHref(r.event_ids)) + '">timeline</a></div>';
         }
-        return h + '</div>';
+        if (r.note) { h += '<div class="iris-cg-note">' + esc(r.note) + '</div>'; }
+        if (r.kind === 'link') { h += '<div class="iris-cg-muted">Changed on the IOC page (its linked assets).</div>'; }
+        return h + relActs(r) + '</div>';
+    }
+    /* ", 2026-01-02 to 2026-01-05" (days, UTC) from a row's first and last seen. */
+    function seenSpan(r) {
+        var a = r.first_seen ? String(r.first_seen).slice(0, 10) : '', b = r.last_seen ? String(r.last_seen).slice(0, 10) : '';
+        return a ? ', ' + a + (b && b !== a ? ' to ' + b : '') : '';
+    }
+    function relActs(r) {
+        if (!S.payload.can_edit) { return ''; }
+        var t = typeOf(r.type) || {};
+        var rid = esc(r.id), h = '';
+        if (r.kind === 'stored') {
+            if (r.status !== 'accepted') { h += '<button type="button" class="btn btn-xs btn-outline-success" data-cg="relstatus" data-status="accepted" data-rel="' + rid + '">Accept</button>'; }
+            if (r.status !== 'rejected') { h += '<button type="button" class="btn btn-xs btn-outline-warning" data-cg="relstatus" data-status="rejected" data-rel="' + rid + '">Reject</button>'; }
+            h += '<button type="button" class="btn btn-xs btn-outline-secondary" data-cg="reledit" data-rel="' + rid + '">Edit</button>';
+            if (t.directed) { h += '<button type="button" class="btn btn-xs btn-outline-secondary" data-cg="relswap" data-rel="' + rid + '" title="Reverse: turn it around">' + svg('swap', 11) + ' Reverse</button>'; }
+            h += '<button type="button" class="btn btn-xs btn-outline-danger" data-cg="reldel" data-rel="' + rid + '">Delete</button>';
+        } else if (r.kind === 'derived') {
+            h += '<button type="button" class="btn btn-xs btn-outline-primary" data-cg="materialise" data-rel="' + rid + '" ' +
+                'title="Store this pair as a relation that keeps its events, whatever the timeline does afterwards">Materialise</button>';
+        }
+        return h ? '<div class="iris-cg-acts">' + h + '</div>' : '';
     }
 
+    var STATUS_CHIP = {accepted: ['Accepted', '#22c55e'], pending: ['To review', PENDING], rejected: ['Rejected', '#6b7280']};
+    var ORIGIN_CHIP = {analyst: 'By an analyst', module: 'By a module', 'import': 'By an import', ai: 'AI suggestion',
+        timeline: 'From the timeline', link: 'IOC-asset link'};
+
+    /* The relation panel: its ends, its type, who and when, its events; several when the line bundles them. */
     function edgeInfo(e) {
         if (e.kind === 'layer') {
             var n = S.layerNodes[e.source] || S.layerNodes[e.target];
             return '<div class="iris-cg-ititle">' + esc(n ? kindLabel(n) : 'Link') + '</div><div class="iris-cg-muted">' +
                 esc(endLabel(e.source)) + ' — ' + esc(endLabel(e.target)) + '</div>';
         }
-        var h = '<div class="iris-cg-ititle">' + (e.count > 1 ? esc(e.count + ' relations') : esc(relLabel(e.rels[0]))) + '</div>' +
-            '<div class="iris-cg-isub">' + esc(endLabel(e.source)) + ' — ' + esc(endLabel(e.target)) + '</div>';
-        return h + e.rels.map(function (r) { return relRow(r, r.source); }).join('');
+        var many = e.count > 1;
+        var h = many ? '<div class="iris-cg-ititle">' + esc(e.count + ' relations') + '</div>' + endsCard(e.source, e.target, false) : '';
+        return h + e.rels.map(function (r) { return relCard(r, many); }).join('');
+    }
+    function endsCard(a, b, directed) {
+        function end(nid) {
+            var o = S.byId[nid] || S.layerNodes[nid] || {};
+            var icon = o.kind === 'asset' ? assetIcon(o.type) : o.kind === 'ioc' ? iocIcon(o.type) : (LAYER_ICON[o.kind] || 'info');
+            return '<a href="#" class="iris-cg-end" data-cg="goto" data-node="' + esc(nid) + '">' + svg(icon, 15) +
+                '<span><b>' + esc(endLabel(nid)) + '</b><small>' + esc(kindLabel(o) + (o.type ? ' · ' + o.type : '')) + '</small></span></a>';
+        }
+        return '<div class="iris-cg-ends">' + end(a) + '<div class="iris-cg-endsep" aria-hidden="true">' + (directed ? '↓' : '|') + '</div>' +
+            end(b) + '</div>';
+    }
+    function relCard(r, many) {
+        var t = typeOf(r.type) || {};
+        var color = r.status === 'pending' ? PENDING : hex(t.color);
+        var h = '<div class="iris-cg-rcard" data-rel="' + esc(r.id) + '"><div class="iris-cg-rhead"><span class="iris-cg-swatch" style="background:' + color + ';"></span>' +
+            '<b>' + esc(relLabel(r)) + '</b>' + (t.directed ? ' <span class="iris-cg-muted">(directed)</span>' : '') + '</div>';
+        if (!many) { h += endsCard(r.source, r.target, !!t.directed); }
+        else if (t.directed) { h += '<div class="iris-cg-isub">' + esc(endLabel(r.source)) + ' → ' + esc(endLabel(r.target)) + '</div>'; }
+        if (t.description) { h += '<div class="iris-cg-muted small mb-1">' + esc(t.description) + '</div>'; }
+        // a status only where someone reviews it: a stored relation (a timeline pair or an IOC-asset link has none)
+        var st = r.kind === 'stored' ? (STATUS_CHIP[r.status] || STATUS_CHIP.accepted) : null;
+        h += '<div class="iris-cg-chips">' + (st ? chip(st[0], st[1]) : '') + chip(ORIGIN_CHIP[r.origin] || ORIGIN_CHIP[r.kind] || 'Relation', '#94a3b8') + '</div>';
+        if (r.created_at) { h += kv('Added', utc(r.created_at) + (r.created_by ? ' by ' + r.created_by.name : '')); }
+        if (r.reviewed_at) { h += kv('Reviewed', utc(r.reviewed_at) + (r.reviewed_by ? ' by ' + r.reviewed_by.name : '')); }
+        if (r.confidence != null) { h += kv('Confidence', r.confidence + '%'); }
+        if (r.first_seen) {
+            h += kv('First seen', utc(r.first_seen));
+            if (r.last_seen && r.last_seen !== r.first_seen) { h += kv('Last seen', utc(r.last_seen)); }
+        }
+        if (r.note) { h += '<div class="iris-cg-note">' + esc(r.note) + '</div>'; }
+        if (r.kind === 'link') { h += '<div class="iris-cg-muted mt-1">An IOC-asset link: changed on the IOC page (its linked assets).</div>'; }
+        h += relActs(r);
+        if (r.kind === 'stored') {
+            h += eventsHtml(r.event_ids, r.events, 'No supporting event recorded' + (S.payload.can_edit ? ': Edit adds some.' : '.'));
+        } else if (r.kind === 'derived') {
+            h += eventsHtml(r.event_ids, r.events, '');
+        }
+        return h + '</div>';
+    }
+    function edgeOfRel(rid) {
+        for (var i = 0; i < S.edges.length; i++) {
+            if (S.edges[i].kind === 'rel' && S.edges[i].rels.some(function (r) { return r.id === rid; })) { return S.edges[i]; }
+        }
+        return null;
+    }
+
+    /* ------------------------------------------------------------ several selected */
+    function selectionParts() {
+        var p = {objs: [], assets: [], iocs: [], others: [], rels: [], stored: [], edges: 0};
+        S.selection.forEach(function (x) {
+            if (S.byId[x]) {
+                p.objs.push(x);
+                (S.byId[x].kind === 'asset' ? p.assets : p.iocs).push(x);
+            } else if (S.layerNodes[x]) {
+                p.others.push(x);
+            } else {
+                var e = edgeById(x);
+                if (e && e.kind === 'rel') { p.edges += 1; p.rels = p.rels.concat(e.rels); }
+            }
+        });
+        p.stored = p.rels.filter(function (r) { return r.kind === 'stored'; });
+        p.nodes = p.objs.concat(p.others);
+        return p;
+    }
+    function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+    function multiHtml() {
+        var p = selectionParts();
+        var parts = [];
+        if (p.assets.length) { parts.push(plural(p.assets.length, 'asset')); }
+        if (p.iocs.length) { parts.push(plural(p.iocs.length, 'IOC')); }
+        if (p.rels.length) { parts.push(plural(p.rels.length, 'relation')); }
+        if (p.others.length) { parts.push(plural(p.others.length, 'other object')); }
+        var h = '<div class="iris-cg-ititle">' + svg('layers', 16) + ' <span>' + S.selection.length + ' selected</span></div>' +
+            '<div class="iris-cg-isub">' + esc(parts.join(' · ')) + '</div>';
+        var acts = [actBtn('mzoom', 'search', 'Zoom to', null, 'Fit the selection in the view')];
+        if (p.nodes.length) {
+            var allPinned = p.nodes.every(function (x) { return !!S.view.pinned[x]; });
+            acts.push(actBtn('mpin', 'pin', allPinned ? 'Unpin' : 'Pin', null, allPinned ? 'Unpin them all' : 'Pin them where they are'));
+        }
+        if (p.objs.length) { acts.push(actBtn('mhide', 'x', 'Hide', null, 'Take the selected assets and IOCs off the canvas')); }
+        acts.push(actBtn('selclear', 'refresh', 'Clear', null, 'Clear the selection'));
+        h += '<div class="iris-cg-agrid">' + acts.join('') + '</div>';
+        if (S.payload.can_edit && (p.objs.length || p.stored.length)) {
+            h += '<div class="iris-cg-sec">Act on them</div><div class="iris-cg-mlist">';
+            if (p.objs.length) {
+                h += '<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="mtask">Create a task about ' + esc(plural(p.objs.length, 'object')) + '</button>';
+                h += '<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="mtag">Add a tag to ' + esc(plural(p.objs.length, 'object')) + '</button>';
+            }
+            if (p.assets.length) { h += '<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="mflag">Flag ' + esc(plural(p.assets.length, 'asset')) + '</button>'; }
+            if (p.stored.length) { h += '<button type="button" class="btn btn-sm btn-outline-danger" data-cg="mdelrels">Delete ' + esc(plural(p.stored.length, 'stored relation')) + '</button>'; }
+            h += '</div>';
+        }
+        var evs = [];
+        p.objs.forEach(function (x) { evs = evs.concat(S.byId[x].event_ids || []); });
+        p.rels.forEach(function (r) { evs = evs.concat(r.event_ids || []); });
+        evs = byTime(evs);
+        var cap = (S.payload.limits && S.payload.limits.relation_events) || 100;
+        h += eventsHtml(evs.slice(0, cap), evs.length, 'None of them is on a timeline event included in the graph.');
+        h += '<div class="iris-cg-sec">Selected</div><ul class="iris-cg-sellist">' + S.selection.map(function (x) {
+            var o = S.byId[x] || S.layerNodes[x], e = o ? null : edgeById(x);
+            var icon = o ? (o.kind === 'asset' ? assetIcon(o.type) : o.kind === 'ioc' ? iocIcon(o.type) : (LAYER_ICON[o.kind] || 'info')) : 'link';
+            var label = o ? o.label : e && e.kind === 'rel' ? (e.count > 1 ? e.count + ' relations' : relLabel(e.rels[0])) : 'Link';
+            var sub = o ? kindLabel(o) + (o.type ? ' · ' + o.type : '') : e ? endLabel(e.source) + ' — ' + endLabel(e.target) : '';
+            return '<li><button type="button" class="iris-cg-selrow" data-cg="selonly" data-sel="' + esc(x) + '" title="Select only this one">' + svg(icon, 14) +
+                '<span><b>' + esc(label) + '</b><small>' + esc(sub) + '</small></span></button>' +
+                '<button type="button" class="iris-cg-x" data-cg="seldrop" data-sel="' + esc(x) + '" aria-label="Take it out of the selection">' + svg('x', 12) + '</button></li>';
+        }).join('') + '</ul>';
+        return h;
+    }
+    function selectionCollection() {
+        var eles = S.cy.collection();
+        S.selection.forEach(function (x) { eles = eles.union(S.cy.getElementById(x)); });
+        return eles;
+    }
+    function hideObjects(ids) {
+        var v = S.view;
+        ids.forEach(function (nid) {
+            if (v.removed.indexOf(nid) < 0) { v.removed.push(nid); }
+            var i = v.added.indexOf(nid);
+            if (i >= 0) { v.added.splice(i, 1); }
+        });
+        saveView();
+        draw(false);
+    }
+    function pinNodes(ids) {
+        if (!S.cy) { return; }
+        var all = ids.every(function (x) { return !!S.view.pinned[x]; });
+        ids.forEach(function (x) {
+            if (all) { delete S.view.pinned[x]; } else if (S.cy.getElementById(x).length) { S.view.pinned[x] = S.cy.getElementById(x).position(); }
+        });
+        saveView();
+        draw(false);
     }
 
     function relById(rid) {
@@ -1023,16 +1342,23 @@
     function contextMenu(nid, oe) {
         var n = S.byId[nid];
         if (!n || !oe) { return; }
-        select(nid);
+        if (S.selection.indexOf(nid) < 0) { select(nid); }   // a right-click inside a selection keeps it
         var m = document.getElementById('iris-cg-menu');
         S.menu = 'context';
         var h = '<div class="dropdown-header">' + esc(n.label) + '</div>';
+        var node = ' data-node="' + esc(nid) + '"';
+        h += '<button type="button" class="dropdown-item" data-cg="focus"' + node + '>Focus on it</button>';
+        h += '<button type="button" class="dropdown-item" data-cg="expand"' + node + '>Expand</button>';
+        h += '<button type="button" class="dropdown-item" data-cg="pathsfrom"' + node + '>Paths from here…</button>';
         if (S.payload.can_edit) {
-            h += '<button type="button" class="dropdown-item" data-cg="draw" data-node="' + esc(nid) + '">Draw a relation from here</button>';
-            h += '<button type="button" class="dropdown-item" data-cg="addrel" data-node="' + esc(nid) + '">Add relation…</button>';
+            h += '<div class="dropdown-divider"></div>';
+            h += '<button type="button" class="dropdown-item" data-cg="draw"' + node + '>Connect: draw a relation from here</button>';
+            h += '<button type="button" class="dropdown-item" data-cg="addrel"' + node + '>Add relation…</button>';
+            if (n.kind === 'asset') { h += '<button type="button" class="dropdown-item" data-cg="paste"' + node + '>Paste indicators linked to it…</button>'; }
         }
-        h += '<button type="button" class="dropdown-item" data-cg="pin" data-node="' + esc(nid) + '">' + (S.view.pinned[nid] ? 'Unpin' : 'Pin here') + '</button>';
-        h += '<button type="button" class="dropdown-item" data-cg="remove" data-node="' + esc(nid) + '">Remove from canvas</button>';
+        h += '<div class="dropdown-divider"></div>';
+        h += '<button type="button" class="dropdown-item" data-cg="pin"' + node + '>' + (S.view.pinned[nid] ? 'Unpin' : 'Pin here') + '</button>';
+        h += '<button type="button" class="dropdown-item" data-cg="remove"' + node + '>Hide from the canvas</button>';
         var href = pageOf(n);
         if (href) { h += '<a class="dropdown-item" href="' + esc(href) + '">Open its page</a>'; }
         m.innerHTML = h;
@@ -1075,9 +1401,16 @@
         if (el._irisOpen === false) { el._irisClose = true; return; }
         window.bootstrap.Modal.getOrCreateInstance(el).hide();
     }
-    function modal(title, body, okLabel, onOk) {
+    function modal(title, body, okLabel, onOk, wide) {
         var el = document.getElementById('iris-cg-modal');
         el.querySelector('.modal-title').textContent = title;
+        el.querySelector('.modal-dialog').classList.toggle('modal-lg', !!wide);
+        step(el, body, okLabel, onOk);
+        openModal(el);
+        return el;
+    }
+    /* The dialog's body, OK label and OK action (a dialog in several steps calls it again for the next one). */
+    function step(el, body, okLabel, onOk) {
         el.querySelector('.modal-body').innerHTML = body + '<div class="iris-cg-merr text-danger small mt-2" role="alert"></div>';
         var ok = el.querySelector('[data-cg="mok"]');
         ok.textContent = okLabel;
@@ -1089,8 +1422,6 @@
                 if (done) { closeModal(el); }
             }, function () { ok.disabled = false; });
         };
-        openModal(el);
-        return el;
     }
     function modalError(el, msg) { el.querySelector('.iris-cg-merr').textContent = msg || ''; }
 
@@ -1106,8 +1437,10 @@
             }).join('') + '</optgroup>';
         }).join('');
     }
-    function typeOptions(selected) {
-        return S.typeList.filter(function (t) { return !t.derived; }).map(function (t) {
+    /* The types one can draw; `keepCurrent` also lists the selected one when it is drawn from the timeline (a
+     * materialised Seen together keeps its type on Save unless another is chosen). */
+    function typeOptions(selected, keepCurrent) {
+        return S.typeList.filter(function (t) { return !t.derived || (keepCurrent && t.name === selected); }).map(function (t) {
             return '<option value="' + esc(t.name) + '"' + (t.name === selected ? ' selected' : '') + '>' + esc(t.label) +
                 (t.directed ? ' →' : '') + '</option>';
         }).join('');
@@ -1120,24 +1453,106 @@
             '<div class="d-flex align-items-center" style="gap:4px;"><label class="iris-cg-lbl" for="iris-cg-rtype">Relation</label>' + IrisHelp.icon('graph.relation_types') + '</div><select id="iris-cg-rtype" class="form-select form-select-sm">' + typeOptions(o.type || 'related_to') + '</select>' +
             '<div class="iris-cg-muted small" id="iris-cg-rtypedesc"></div>' +
             '<label class="iris-cg-lbl mt-2" for="iris-cg-rdst">To</label><select id="iris-cg-rdst" class="form-select form-select-sm">' + objectOptions(o.target) + '</select>' +
-            '<label class="iris-cg-lbl mt-2" for="iris-cg-rnote">Note</label><textarea id="iris-cg-rnote" class="form-control form-control-sm" rows="2" maxlength="4000" placeholder="Why the two are related (optional)"></textarea>';
+            '<label class="iris-cg-lbl mt-2" for="iris-cg-rnote">Note</label><textarea id="iris-cg-rnote" class="form-control form-control-sm" rows="2" maxlength="4000" placeholder="Why the two are related (optional)"></textarea>' +
+            pickerHtml();
+        pickerStart([], null);
         var el = modal('Add a relation', body, 'Add', function (m) {
             var s = C.nodeId(m.querySelector('#iris-cg-rsrc').value), t = C.nodeId(m.querySelector('#iris-cg-rdst').value);
             if (!s || !t) { modalError(m, 'Choose both objects.'); return false; }
             if (s === t) { modalError(m, 'A relation joins two different objects.'); return false; }
+            var events = pickedEvents(m);
+            if (!events) { return false; }
             var ps = s.split(':'), pt = t.split(':');
             return api(base() + '/relations', 'POST', {
                 type: m.querySelector('#iris-cg-rtype').value,
                 source: {kind: ps[0], id: parseInt(ps[1], 10)}, target: {kind: pt[0], id: parseInt(pt[1], 10)},
-                note: m.querySelector('#iris-cg-rnote').value
+                note: m.querySelector('#iris-cg-rnote').value, events: events
             }).then(function (res) {
                 if (!res.ok) { modalError(m, errText(res)); return false; }
                 toast('success', 'Relation added.');
                 reload().then(function () { select(s); });
                 return true;
             });
-        });
+        }, true);
         describeType(el);
+        drawPicker(el);
+    }
+
+    /* ------------------------------------------------------------ the supporting events picker (Add / Edit relation):
+     * the events of the two ends (from the graph), the ones the relation has, and any found by a search of the case
+     * timeline (GET .../graph/events?q=) */
+    function pickerHtml() {
+        return '<div class="d-flex align-items-center mt-3" style="gap:4px;"><span class="iris-cg-lbl mb-0">Supporting events</span>' +
+            IrisHelp.icon('graph.events') + '<span id="iris-cg-evcount" class="iris-cg-muted small ms-auto" role="status"></span></div>' +
+            '<div id="iris-cg-evpick" class="iris-cg-evpick" role="group" aria-label="Supporting events"></div>' +
+            '<div class="input-group input-group-sm mt-1"><input id="iris-cg-evq" type="search" class="form-control" maxlength="200" ' +
+            'autocomplete="off" placeholder="Find another event: words of its title, or #id" aria-label="Find another event of the timeline">' +
+            '<button type="button" class="btn btn-outline-secondary" data-cg="evsearch">Find</button></div>' +
+            '<div id="iris-cg-evfound" class="iris-cg-evpick mt-1" role="group" aria-label="Events found" hidden></div>';
+    }
+    function pickerStart(checked, ends) {
+        S.pick = {checked: {}, extra: {}, ends: ends || null};
+        (checked || []).forEach(function (e) { var x = id(e); if (x) { S.pick.checked[x] = true; } });
+    }
+    function pickerEnds(m) {
+        var s = m.querySelector('#iris-cg-rsrc'), t = m.querySelector('#iris-cg-rdst');
+        var ends = s && t ? [C.nodeId(s.value), C.nodeId(t.value)] : (S.pick.ends || []);
+        return ends.filter(Boolean);
+    }
+    function evRow(e, on) {
+        var ev = eventOf(e);
+        return '<label class="iris-cg-evrow"><input type="checkbox" data-ev="' + id(e) + '"' + (on ? ' checked' : '') + '>' +
+            '<span class="iris-cg-evdate">' + esc(utc(ev.date) || 'No date') + '</span><span class="iris-cg-evtitle">' +
+            esc(ev.title || 'Event #' + e) + '</span></label>';
+    }
+    function drawPicker(m) {
+        var box = m.querySelector('#iris-cg-evpick');
+        if (!box || !S.pick) { return; }
+        var ids = Object.keys(S.pick.checked);
+        pickerEnds(m).forEach(function (nid) { ids = ids.concat((S.byId[nid] || {}).event_ids || []); });
+        var list = byTime(ids);
+        box.innerHTML = list.length ? list.map(function (e) { return evRow(e, !!S.pick.checked[String(e)]); }).join('') :
+            '<div class="iris-cg-muted small p-1">' + (pickerEnds(m).length === 2 ? 'Neither object is on a timeline event included in the graph: find one below.' :
+                'Choose the two objects: the events they are on are listed here.') + '</div>';
+        pickerCount(m);
+    }
+    function pickerCount(m) {
+        var n = Object.keys(S.pick.checked).length;
+        var out = m.querySelector('#iris-cg-evcount');
+        if (out) { out.textContent = n ? n + ' chosen' : 'None chosen'; }
+    }
+    /* A box ticked or unticked: in the found list, the event joins the list above; both lists show the same state. */
+    function pickerToggle(m, box) {
+        var x = id(box.getAttribute('data-ev'));
+        if (!x || !S.pick) { return; }
+        if (box.checked) { S.pick.checked[x] = true; } else { delete S.pick.checked[x]; }
+        if (box.closest('#iris-cg-evfound')) { drawPicker(m); } else { pickerCount(m); }
+        m.querySelectorAll('input[data-ev]').forEach(function (cb) {
+            if (cb !== box && id(cb.getAttribute('data-ev')) === x) { cb.checked = box.checked; }
+        });
+    }
+    function pickerSearch(m) {
+        var q = ((m.querySelector('#iris-cg-evq') || {}).value || '').trim();
+        var out = m.querySelector('#iris-cg-evfound');
+        if (!out || !S.pick) { return; }
+        out.hidden = false;
+        out.textContent = 'Searching…';
+        api(base() + '/events?q=' + encodeURIComponent(q)).then(function (res) {
+            if (!res.ok) { out.textContent = errText(res); return; }
+            var rows = (res.j && res.j.events) || [];
+            rows.forEach(function (ev) { var x = id(ev.id); if (x) { S.pick.extra[x] = ev; } });
+            out.innerHTML = rows.length ? '<div class="iris-cg-muted small px-1">' + (res.j.truncated ? 'The newest ' + rows.length +
+                ' that match (narrow the search for others):' : plural(rows.length, 'event') + ' found:') + '</div>' +
+                rows.map(function (ev) { return evRow(ev.id, !!S.pick.checked[id(ev.id)]); }).join('') :
+                '<div class="iris-cg-muted small p-1">No event of this case matches.</div>';
+        });
+    }
+    /* The ticked events as ids, or null (with the dialog's error) over the server's limit. */
+    function pickedEvents(m) {
+        var ids = Object.keys(S.pick ? S.pick.checked : {}).map(id).filter(Boolean).map(Number);
+        var max = (S.payload.limits && S.payload.limits.relation_events) || 100;
+        if (ids.length > max) { modalError(m, 'At most ' + max + ' supporting events.'); return null; }
+        return byTime(ids);
     }
     function describeType(el) {
         var sel = el.querySelector('#iris-cg-rtype');
@@ -1149,20 +1564,25 @@
 
     function editRelationDialog(r) {
         var body = '<div class="iris-cg-isub mb-2">' + esc(endLabel(r.source)) + ' — ' + esc(endLabel(r.target)) + '</div>' +
-            '<label class="iris-cg-lbl" for="iris-cg-rtype">Relation</label><select id="iris-cg-rtype" class="form-select form-select-sm">' + typeOptions(r.type) + '</select>' +
+            '<label class="iris-cg-lbl" for="iris-cg-rtype">Relation</label><select id="iris-cg-rtype" class="form-select form-select-sm">' + typeOptions(r.type, true) + '</select>' +
             '<div class="iris-cg-muted small" id="iris-cg-rtypedesc"></div>' +
-            '<label class="iris-cg-lbl mt-2" for="iris-cg-rnote">Note</label><textarea id="iris-cg-rnote" class="form-control form-control-sm" rows="3" maxlength="4000"></textarea>';
+            '<label class="iris-cg-lbl mt-2" for="iris-cg-rnote">Note</label><textarea id="iris-cg-rnote" class="form-control form-control-sm" rows="3" maxlength="4000"></textarea>' +
+            pickerHtml();
+        pickerStart(r.event_ids, [r.source, r.target]);
         var el = modal('Edit the relation', body, 'Save', function (m) {
+            var events = pickedEvents(m);
+            if (!events) { return false; }
             return api(base() + '/relations/' + id(r.rel_id), 'PUT', {type: m.querySelector('#iris-cg-rtype').value,
-                note: m.querySelector('#iris-cg-rnote').value}).then(function (res) {
+                note: m.querySelector('#iris-cg-rnote').value, events: events}).then(function (res) {
                 if (!res.ok) { modalError(m, errText(res)); return false; }
                 toast('success', 'Relation saved.');
                 reload();
                 return true;
             });
-        });
+        }, true);
         el.querySelector('#iris-cg-rnote').value = r.note || '';
         describeType(el);
+        drawPicker(el);
     }
 
     var lookups = {};
@@ -1251,6 +1671,270 @@
             toast('success', 'Created.');
             reload().then(function () { if (newId) { select(newId); } });
             return true;
+        });
+    }
+
+    /* ------------------------------------------------------------ paste indicators linked to an asset: the text, then
+     * the indicators found (each checked before anything is added), then what happened */
+    function pasteDialog(nid) {
+        var asset = S.byId[nid];
+        if (!asset || asset.kind !== 'asset' || !S.payload.can_edit) { return; }
+        var lim = S.payload.limits || {};
+        S.paste = {asset: nid, items: []};
+        var body = '<div class="iris-cg-isub mb-2">' + svg(assetIcon(asset.type), 13) + ' ' + esc(asset.label) + '</div>' +
+            '<label class="iris-cg-lbl" for="iris-cg-ptext">Text holding indicators</label>' +
+            '<textarea id="iris-cg-ptext" class="form-control form-control-sm" rows="9" spellcheck="false" maxlength="' + (parseInt(lim.paste_text, 10) || 200000) + '" ' +
+            'placeholder="A report, an e-mail, a log, a list…"></textarea>' +
+            '<div class="iris-cg-muted small mt-1">IP addresses, domains, URLs, e-mail addresses and MD5 / SHA-1 / SHA-256 / SHA-512 ' +
+            'hashes are found, defanged ones too (hxxp, [.], [at]). Nothing is added before you check the list. ' + IrisHelp.icon('graph.paste') + '</div>';
+        modal('Paste indicators linked to it', body, 'Find the indicators', pasteFind, true);
+    }
+    function pasteFind(m) {
+        var text = m.querySelector('#iris-cg-ptext').value;
+        if (!text.trim()) { modalError(m, 'Paste some text first.'); return false; }
+        return Promise.all([api(base() + '/paste-indicators', 'POST', {asset: S.paste.asset, text: text, dry_run: true}),
+            lookup('/manage/ioc-types/list'), lookup('/manage/tlp/list')]).then(function (r) {
+            var res = r[0];
+            if (!res.ok) { modalError(m, errText(res)); return false; }
+            S.paste.items = ((res.j && res.j.items) || []).map(function (it) {
+                return {value: String(it.value || ''), type_id: id(it.type_id), existing: id(it.existing_ioc_id), linked: it.linked === true};
+            });
+            S.paste.found = parseInt(res.j.found, 10) || S.paste.items.length;
+            if (!S.paste.items.length) { modalError(m, 'No indicator found in this text.'); return false; }
+            pasteReview(m, r[1] || [], r[2] || []);
+            return false;
+        });
+    }
+    function pasteReview(m, types, tlps) {
+        function typeOpts(sel) {
+            return '<option value="">Choose…</option>' + types.map(function (t) {
+                var tid = id(t.type_id);
+                return '<option value="' + tid + '"' + (tid === sel ? ' selected' : '') + '>' + esc(t.type_name) + '</option>';
+            }).join('');
+        }
+        var rows = S.paste.items.map(function (it, i) {
+            var state = it.linked ? 'Linked already' : it.existing ? 'In the case (IOC #' + it.existing + ')' : 'New';
+            return '<tr><td><input type="checkbox" data-pi="' + i + '"' + (!it.linked && it.type_id ? ' checked' : '') + ' aria-label="Add ' + esc(it.value) + '"></td>' +
+                '<td class="iris-cg-pval">' + esc(it.value) + '</td>' +
+                '<td><select class="form-select form-select-sm" data-pt="' + i + '" aria-label="IOC type of ' + esc(it.value) + '">' + typeOpts(it.type_id) + '</select></td>' +
+                '<td class="iris-cg-muted small">' + esc(state) + '</td></tr>';
+        }).join('');
+        var rels = '<option value="related_to" selected>Related to (an IOC-asset link)</option>' + S.typeList.filter(function (t) {
+            return !t.derived && t.name !== 'related_to';
+        }).map(function (t) { return '<option value="' + esc(t.name) + '">' + esc(t.label) + (t.directed ? ' →' : '') + '</option>'; }).join('');
+        var found = S.paste.found > S.paste.items.length ? 'The first ' + S.paste.items.length + ' of ' + S.paste.found + ' found' :
+            plural(S.paste.items.length, 'indicator') + ' found';
+        var body = '<div class="iris-cg-muted small mb-2">' + esc(found) + ' in the text. Uncheck what should not be added; an IOC already in the case is linked, not created again.</div>' +
+            '<div class="iris-cg-ptable-wrap"><table class="iris-cg-ptable"><thead><tr><th><input type="checkbox" id="iris-cg-pall" aria-label="Check them all"></th>' +
+            '<th>Indicator</th><th>IOC type</th><th>In the case</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            '<div class="iris-cg-pgrid mt-2"><div><label class="iris-cg-lbl" for="iris-cg-ptlp">TLP of the new IOCs</label><select id="iris-cg-ptlp" class="form-select form-select-sm">' +
+            tlps.map(function (t) { return '<option value="' + id(t.tlp_id) + '"' + (String(t.tlp_name).toLowerCase() === 'amber' ? ' selected' : '') + '>' + esc(t.tlp_name) + '</option>'; }).join('') +
+            '</select></div><div><label class="iris-cg-lbl" for="iris-cg-prel">Relation to the asset</label><select id="iris-cg-prel" class="form-select form-select-sm">' + rels + '</select></div>' +
+            '<div id="iris-cg-pastedirbox" hidden><label class="iris-cg-lbl" for="iris-cg-pastedir">Direction</label><select id="iris-cg-pastedir" class="form-select form-select-sm">' +
+            '<option value="from_asset">The asset → the IOC</option><option value="to_asset">The IOC → the asset</option></select></div></div>';
+        step(m, body, 'Add', pasteCommit);
+        pasteCount(m);
+    }
+    function pasteCount(m) {
+        var boxes = m.querySelectorAll('input[data-pi]');
+        var n = Array.prototype.filter.call(boxes, function (cb) { return cb.checked; }).length;
+        var all = m.querySelector('#iris-cg-pall');
+        if (all) { all.checked = n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
+        m.querySelector('[data-cg="mok"]').textContent = 'Add ' + plural(n, 'indicator');
+    }
+    function pasteDirection(m) {
+        var t = typeOf(m.querySelector('#iris-cg-prel').value);
+        m.querySelector('#iris-cg-pastedirbox').hidden = !(t && t.directed && t.name !== 'related_to');
+    }
+    function pasteCommit(m) {
+        var items = [], missing = 0;
+        m.querySelectorAll('input[data-pi]').forEach(function (cb) {
+            if (!cb.checked) { return; }
+            var i = parseInt(cb.getAttribute('data-pi'), 10);
+            var it = i >= 0 ? S.paste.items[i] : null;
+            if (!it) { return; }
+            var sel = m.querySelector('select[data-pt="' + i + '"]');
+            var tid = sel ? id(sel.value) : null;
+            if (!tid) { missing += 1; return; }
+            items.push({value: it.value, type_id: parseInt(tid, 10)});
+        });
+        if (missing) { modalError(m, plural(missing, 'checked indicator has', 'checked indicators have') + ' no IOC type: choose one or uncheck them.'); return false; }
+        if (!items.length) { modalError(m, 'Check the indicators to add.'); return false; }
+        var rname = m.querySelector('#iris-cg-prel').value;
+        var t = rname === 'related_to' ? null : typeOf(rname);
+        if (rname !== 'related_to' && !t) { modalError(m, 'Choose the relation.'); return false; }
+        var body = {asset: S.paste.asset, items: items, tlp_id: parseInt(id(m.querySelector('#iris-cg-ptlp').value), 10),
+            relation_type: t ? t.name : 'related_to'};
+        if (t && t.directed) { body.direction = m.querySelector('#iris-cg-pastedir').value === 'to_asset' ? 'to_asset' : 'from_asset'; }
+        return api(base() + '/paste-indicators', 'POST', body).then(function (res) {
+            if (!res.ok) { modalError(m, errText(res)); return false; }
+            pasteResults(m, res.j || {});
+            reload();
+            return false;
+        });
+    }
+    function pasteResults(m, j) {
+        var results = j.results || [];
+        var exists = results.filter(function (r) { return r.link === 'exists'; }).length;
+        var lines = [plural(parseInt(j.created, 10) || 0, 'IOC') + ' created', (parseInt(j.linked, 10) || 0) + ' newly related to the asset'];
+        if (exists) { lines.push(exists + ' related to it already'); }
+        if (j.failed) { lines.push(j.failed + ' refused'); }
+        var fails = results.filter(function (r) { return r.error; }).map(function (r) {
+            return '<li><b>' + esc(r.value) + '</b>: ' + esc(r.error) + '</li>';
+        }).join('');
+        step(m, '<div class="iris-cg-presult" role="status">' + esc(lines.join(', ')) + '.</div>' +
+            (fails ? '<div class="iris-cg-sec">Refused</div><ul class="iris-cg-pfail">' + fails + '</ul>' : ''), 'Done', function () { return true; });
+    }
+
+    /* ------------------------------------------------------------ acting on the selection */
+    function taskDialog(objIds) {
+        Promise.all([lookup('/manage/task-status/list'), lookup('/case/users/list?cid=' + id(S.cid))]).then(function (lists) {
+            var statuses = lists[0] || [];
+            var users = (lists[1] || []).filter(function (u) {
+                return u.user_active !== false && ((parseInt(u.user_access_level, 10) || 0) & 4);
+            }).sort(function (a, b) { return String(a.user_name).toLowerCase() < String(b.user_name).toLowerCase() ? -1 : 1; });
+            var todo = statuses.filter(function (s) { return /^to ?do$/i.test(String(s.status_name || '').trim()); })[0] || statuses[0] || {};
+            var objs = objIds.map(function (x) { return S.byId[x]; }).filter(Boolean);
+            var title = objs.length === 1 ? 'Investigate ' + objs[0].label : 'Investigate ' + objs.length + ' objects from the case graph';
+            var desc = 'From the case graph:\n' + objs.map(function (o) {
+                return '- ' + kindLabel(o) + ': ' + o.label + (o.type ? ' (' + o.type + ')' : '');
+            }).join('\n');
+            var body = '<label class="iris-cg-lbl" for="iris-cg-ttitle">Title *</label><input id="iris-cg-ttitle" class="form-control form-control-sm" maxlength="255">' +
+                '<label class="iris-cg-lbl mt-2" for="iris-cg-tdesc">Description</label><textarea id="iris-cg-tdesc" class="form-control form-control-sm" rows="6"></textarea>' +
+                '<div class="iris-cg-pgrid mt-2"><div><label class="iris-cg-lbl" for="iris-cg-tstatus">Status</label><select id="iris-cg-tstatus" class="form-select form-select-sm">' +
+                statuses.map(function (s) { return '<option value="' + id(s.id) + '"' + (s === todo ? ' selected' : '') + '>' + esc(s.status_name) + '</option>'; }).join('') +
+                '</select></div><div><label class="iris-cg-lbl" for="iris-cg-tuser">Assignee</label><select id="iris-cg-tuser" class="form-select form-select-sm">' +
+                '<option value="">Nobody yet</option>' + users.map(function (u) { return '<option value="' + id(u.user_id) + '">' + esc(u.user_name) + '</option>'; }).join('') +
+                '</select></div></div>';
+            var el = modal('Create a task', body, 'Create', function (m) {
+                var t = m.querySelector('#iris-cg-ttitle').value.trim();
+                if (t.length < 2) { modalError(m, 'Give the task a title (2 characters at least).'); return false; }
+                var st = id(m.querySelector('#iris-cg-tstatus').value), uid = id(m.querySelector('#iris-cg-tuser').value);
+                if (!st) { modalError(m, 'Choose a status.'); return false; }
+                return api('/api/v2/cases/' + id(S.cid) + '/tasks', 'POST', {task_title: t, task_description: m.querySelector('#iris-cg-tdesc').value,
+                    task_status_id: parseInt(st, 10), task_assignees_id: uid ? [parseInt(uid, 10)] : [], task_tags: ''}).then(function (res) {
+                    if (!res.ok) { modalError(m, errText(res)); return false; }
+                    toast('success', 'Task created: ' + t + '.');
+                    return true;
+                });
+            });
+            el.querySelector('#iris-cg-ttitle').value = title.slice(0, 255);
+            el.querySelector('#iris-cg-tdesc').value = desc;
+        });
+    }
+
+    function tagDialog(objIds) {
+        var known = {};
+        S.payload.objects.forEach(function (o) { (o.tags || []).forEach(function (t) { known[t] = true; }); });
+        var max = parseInt((S.payload.limits || {}).tag_max, 10) || 64;
+        var body = '<label class="iris-cg-lbl" for="iris-cg-tag">Tag *</label><input id="iris-cg-tag" class="form-control form-control-sm" maxlength="' + max + '" list="iris-cg-taglist" autocomplete="off">' +
+            '<datalist id="iris-cg-taglist">' + Object.keys(known).sort().slice(0, 300).map(function (t) { return '<option value="' + esc(t) + '"></option>'; }).join('') + '</datalist>' +
+            '<div class="iris-cg-muted small mt-2">Added to each of the ' + esc(plural(objIds.length, 'selected asset or IOC', 'selected assets and IOCs')) +
+            ' that lacks it, as an edit on its page would.</div>';
+        modal('Add a tag', body, 'Add the tag', function (m) {
+            var tag = m.querySelector('#iris-cg-tag').value.trim();
+            if (!tag) { modalError(m, 'Type the tag.'); return false; }
+            if (tag.indexOf(',') >= 0) { modalError(m, 'One tag at a time: no comma.'); return false; }
+            return api(base() + '/tags', 'POST', {objects: objIds, tag: tag}).then(function (res) {
+                if (!res.ok) { modalError(m, errText(res)); return false; }
+                var changed = ((res.j && res.j.changed) || []).length, same = parseInt(res.j && res.j.unchanged, 10) || 0;
+                toast('success', 'Tag "' + tag + '" added to ' + plural(changed, 'object') + (same ? '; ' + same + ' had it already.' : '.'));
+                reload();
+                return true;
+            });
+        });
+    }
+
+    function flagDialog(assetIds) {
+        var refs = assetIds.map(function (x) { return id((S.byId[x] || {}).ref_id); }).filter(Boolean);
+        if (!refs.length) { return; }
+        api('/api/v2/manage/asset-flags').then(function (res) {
+            var flags = res.ok && Array.isArray(res.j) ? res.j : [];
+            if (!flags.length) { toast('error', res.ok ? 'No asset flag is defined yet (Settings -> Asset flags).' : errText(res)); return; }
+            var needDecision = flags.some(function (f) { return f.requires_decision; });
+            var cands = needDecision ? Promise.all(refs.slice(0, 100).map(function (aid) {
+                return api('/api/v2/cases/' + id(S.cid) + '/assets/' + aid + '/flag-decisions').then(function (r) { return r.ok && Array.isArray(r.j) ? r.j : []; });
+            })) : Promise.resolve([]);
+            cands.then(function (lists) {
+                // a decision every selected asset may cite
+                var common = (lists[0] || []).filter(function (d) {
+                    return lists.every(function (l) { return l.some(function (x) { return x.decision_id === d.decision_id; }); });
+                });
+                S.flagState = {flags: flags, decisions: common};
+                var body = '<label class="iris-cg-lbl" for="iris-cg-mflag">Flag</label><select id="iris-cg-mflag" class="form-select form-select-sm">' +
+                    flags.map(function (f) { return '<option value="' + id(f.id) + '">' + esc(f.name) + '</option>'; }).join('') + '</select>' +
+                    '<div id="iris-cg-mflagdesc" class="iris-cg-muted small mt-1"></div>' +
+                    '<label class="iris-cg-lbl mt-2" for="iris-cg-mreason" id="iris-cg-mreasonlbl">Reason</label><textarea id="iris-cg-mreason" class="form-control form-control-sm" rows="2" maxlength="2000"></textarea>' +
+                    '<div id="iris-cg-mdecbox" hidden><label class="iris-cg-lbl mt-2" for="iris-cg-mdec">Approved decision it rests on</label>' +
+                    '<select id="iris-cg-mdec" class="form-select form-select-sm">' + (common.length ? common.map(function (d) {
+                        return '<option value="' + id(d.decision_id) + '">' + esc(d.ref + ' ' + d.title + (d.room_name ? ' (' + d.room_name + ')' : '')) + '</option>';
+                    }).join('') : '<option value="">No approved decision covers every selected asset</option>') + '</select></div>' +
+                    '<div class="iris-cg-muted small mt-2">Set on each of the ' + esc(plural(refs.length, 'selected asset')) + '; one that has it already keeps it, with this reason.</div>';
+                var el = modal('Flag ' + plural(refs.length, 'asset'), body, 'Flag them', function (m) {
+                    var f = flagById(m.querySelector('#iris-cg-mflag').value);
+                    if (!f) { modalError(m, 'Choose a flag.'); return false; }
+                    var reason = m.querySelector('#iris-cg-mreason').value.trim();
+                    if (f.requires_reason && !reason) { modalError(m, '"' + f.name + '" needs a reason.'); return false; }
+                    var dec = f.requires_decision ? id(m.querySelector('#iris-cg-mdec').value) : null;
+                    if (f.requires_decision && !dec) { modalError(m, '"' + f.name + '" needs an approved decision.'); return false; }
+                    var body2 = {reason: reason || null};
+                    if (dec) { body2.decision_id = parseInt(dec, 10); }
+                    return sequence(refs, function (aid) {
+                        return api('/api/v2/cases/' + id(S.cid) + '/assets/' + aid + '/flags/' + id(f.id), 'PUT', body2);
+                    }).then(function (out) {
+                        if (!out.ok) { modalError(m, 'Refused for every asset: ' + out.firstError); return false; }
+                        toast(out.failed ? 'error' : 'success', '"' + f.name + '" set on ' + plural(out.ok, 'asset') +
+                            (out.failed ? '; refused for ' + out.failed + ': ' + out.firstError : '.'));
+                        reload();
+                        return true;
+                    });
+                });
+                flagFields(el);
+            });
+        });
+    }
+    function flagById(v) {
+        var x = id(v);
+        return ((S.flagState && S.flagState.flags) || []).filter(function (f) { return id(f.id) === x; })[0] || null;
+    }
+    function flagFields(m) {
+        var f = flagById(m.querySelector('#iris-cg-mflag').value) || {};
+        m.querySelector('#iris-cg-mflagdesc').textContent = f.description || '';
+        m.querySelector('#iris-cg-mreasonlbl').textContent = f.requires_reason ? 'Reason *' : 'Reason (optional)';
+        m.querySelector('#iris-cg-mdecbox').hidden = !f.requires_decision;
+    }
+    /* One request after the other; {ok: count, failed: count, firstError}. */
+    function sequence(items, send) {
+        var out = {ok: 0, failed: 0, firstError: ''};
+        return items.reduce(function (p, item) {
+            return p.then(function () {
+                return send(item).then(function (res) {
+                    if (res.ok) { out.ok += 1; } else { out.failed += 1; out.firstError = out.firstError || errText(res); }
+                });
+            });
+        }, Promise.resolve()).then(function () { return out; });
+    }
+
+    function deleteRelations(rels) {
+        if (!rels.length) { return; }
+        if (!window.confirm('Delete the ' + plural(rels.length, 'stored relation') + ' selected? Seen together lines and IOC-asset links are not touched.')) { return; }
+        sequence(rels, function (r) { return api(base() + '/relations/' + id(r.rel_id), 'DELETE'); }).then(function (out) {
+            toast(out.failed ? 'error' : 'success', plural(out.ok, 'relation') + ' deleted' + (out.failed ? '; ' + out.failed + ' refused: ' + out.firstError : '.'));
+            reload();
+        });
+    }
+
+    /* A derived "Seen together" pair stored as a relation keeping its events. */
+    function materialise(r) {
+        var a = C.nodeId(r.source), b = C.nodeId(r.target);
+        if (!a || !b) { return; }
+        var pa = a.split(':'), pb = b.split(':');
+        api(base() + '/relations/materialise', 'POST', {source: {kind: pa[0], id: parseInt(pa[1], 10)},
+            target: {kind: pb[0], id: parseInt(pb[1], 10)}}).then(function (res) {
+            if (!res.ok) { toast('error', errText(res)); return; }
+            toast('success', 'Stored as a relation with its ' + plural(parseInt(res.j.events, 10) || 0, 'event') + '.');
+            var rid = 'rel:' + id(res.j.rel_id);
+            reload().then(function () { var e = edgeOfRel(rid); if (e) { select(e.id); } });
         });
     }
 
@@ -1412,7 +2096,42 @@
         }
         case 'pfind': findPaths(); return;
         case 'path': highlightPath(parseInt(t.getAttribute('data-i'), 10)); return;
-        case 'goto': if (nid && S.cy && S.cy.getElementById(nid).length) { select(nid); S.cy.animate({center: {eles: S.cy.getElementById(nid)}, duration: 200}); } return;
+        case 'goto': if (nid && S.cy && S.cy.getElementById(nid).length) { select(nid); centerOn(nid); } return;
+        case 'focus': closeMenu(); if (nid) { focusOn(nid); } return;
+        case 'unfocus': unfocus(); return;
+        case 'expand': closeMenu(); if (nid && S.byId[nid]) { expandFrom(nid); } return;
+        case 'pathsfrom': closeMenu(); if (nid && S.byId[nid]) { select(nid); S.panel = 'paths'; drawPanel(); syncButtons(); } return;
+        case 'paste': closeMenu(); if (nid) { pasteDialog(nid); } return;
+        case 'selrel': {
+            var sr = relById(String(t.getAttribute('data-rel') || ''));
+            var se = sr ? edgeOfRel(sr.id) : null;
+            if (se) { select(se.id); centerOn(se.id); } else if (sr) { toast('info', 'That relation is not drawn: an end is off the canvas.'); }
+            return;
+        }
+        case 'selonly': case 'seldrop': {
+            var si = S.selection.indexOf(String(t.getAttribute('data-sel') || ''));
+            if (si < 0) { return; }
+            if (a === 'selonly') { var sx = S.selection[si]; select(sx); centerOn(sx); } else {
+                var rest = S.selection.slice();
+                rest.splice(si, 1);
+                setSelection(rest);
+            }
+            return;
+        }
+        case 'selclear': select(null); return;
+        case 'mzoom': if (S.cy && S.selection.length) { S.cy.animate({fit: {eles: selectionCollection(), padding: 80}, duration: 250}); } return;
+        case 'mhide': hideObjects(selectionParts().objs); return;
+        case 'mpin': pinNodes(selectionParts().nodes); return;
+        case 'mtask': if (S.payload.can_edit) { taskDialog(selectionParts().objs); } return;
+        case 'mtag': if (S.payload.can_edit) { tagDialog(selectionParts().objs); } return;
+        case 'mflag': if (S.payload.can_edit) { flagDialog(selectionParts().assets); } return;
+        case 'mdelrels': if (S.payload.can_edit) { deleteRelations(selectionParts().stored); } return;
+        case 'materialise': {
+            var dr = relById(String(t.getAttribute('data-rel') || ''));
+            if (dr && dr.kind === 'derived' && S.payload.can_edit) { materialise(dr); }
+            return;
+        }
+        case 'evsearch': pickerSearch(document.getElementById('iris-cg-modal')); return;
         case 'addrel': closeMenu(); relationDialog({source: nid || (S.byId[S.selected] ? S.selected : null)}); return;
         case 'draw': closeMenu(); if (nid) { startDraw(nid); } return;
         case 'canceldraw': cancelDraw(); return;
@@ -1424,17 +2143,7 @@
                 draw(false);
             }
             return;
-        case 'remove':
-            closeMenu();
-            if (nid) {
-                if (v.removed.indexOf(nid) < 0) { v.removed.push(nid); }
-                var ai = v.added.indexOf(nid);
-                if (ai >= 0) { v.added.splice(ai, 1); }
-                saveView();
-                if (S.selected === nid) { S.selected = null; }
-                draw(false);
-            }
-            return;
+        case 'remove': closeMenu(); if (nid && S.byId[nid]) { hideObjects([nid]); } return;
         case 'addexisting': closeMenu(); S.offOpen = true; drawOffCanvas(); var fi = document.getElementById('iris-cg-off-filter'); if (fi) { fi.focus(); } return;
         case 'newasset': closeMenu(); newAssetDialog(); return;
         case 'newioc': closeMenu(); newIocDialog(); return;
@@ -1525,9 +2234,23 @@
         // outside the workspace closes the menu; the event's path, not its target - a toggle redraws the menu, so the
         // clicked item is no longer in the page when this runs
         document.addEventListener('click', function (ev) { if (ev.composedPath().indexOf(root) < 0) { closeMenu(); } });
-        document.getElementById('iris-cg-modal').addEventListener('click', onClick);
-        document.getElementById('iris-cg-modal').addEventListener('change', function (ev) {
-            if (ev.target.id === 'iris-cg-rtype') { describeType(document.getElementById('iris-cg-modal')); }
+        var dlg = document.getElementById('iris-cg-modal');
+        dlg.addEventListener('click', onClick);
+        dlg.addEventListener('change', function (ev) {
+            var tg = ev.target;
+            if (tg.id === 'iris-cg-rtype') { describeType(dlg); }
+            else if (tg.id === 'iris-cg-rsrc' || tg.id === 'iris-cg-rdst') { drawPicker(dlg); }
+            else if (tg.hasAttribute('data-ev')) { pickerToggle(dlg, tg); }
+            else if (tg.id === 'iris-cg-pall') {
+                dlg.querySelectorAll('input[data-pi]').forEach(function (cb) { cb.checked = tg.checked; });
+                pasteCount(dlg);
+            }
+            else if (tg.hasAttribute('data-pi')) { pasteCount(dlg); }
+            else if (tg.id === 'iris-cg-prel') { pasteDirection(dlg); }
+            else if (tg.id === 'iris-cg-mflag') { flagFields(dlg); }
+        });
+        dlg.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && ev.target.id === 'iris-cg-evq') { ev.preventDefault(); pickerSearch(dlg); }
         });
         root.addEventListener('change', function (ev) {
             if (ev.target.id === 'iris-cg-fold') {
@@ -1561,7 +2284,7 @@
             mm.addEventListener('mousemove', function (ev) { if (dragging) { minimapPan(ev); } });
         }
         document.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape') { if (S.drawFrom) { cancelDraw(); } closeMenu(); }
+            if (ev.key === 'Escape') { if (S.drawFrom) { cancelDraw(); } closeMenu(); unfocus(); }
         });
         window.addEventListener('resize', function () { if (S.cy) { S.cy.resize(); minimap(); } });
         document.addEventListener('fullscreenchange', function () { setTimeout(function () { if (S.cy) { S.cy.resize(); fitView(); minimap(); } }, 60); });

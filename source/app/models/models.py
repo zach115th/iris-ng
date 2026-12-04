@@ -3436,3 +3436,14 @@ class CaseGraphRelation(db.Model):
         CheckConstraint('confidence IS NULL OR (confidence >= 0 AND confidence <= 100)',
                         name='ck_case_graph_relation_confidence'),
     )
+
+
+class CaseGraphRelationEvent(db.Model):
+    """A timeline event that supports a stored relation (iris-ng 2026-12-04): picked when the relation is drawn or
+    edited, or copied from the timeline when an analyst materialises a derived "Seen together" pair. Deleting the
+    relation or the event deletes the row in the database itself."""
+    __tablename__ = 'case_graph_relation_event'
+
+    relation_id = Column(BigInteger, ForeignKey('case_graph_relation.id', ondelete='CASCADE'), primary_key=True)
+    event_id = Column(BigInteger, ForeignKey('cases_events.event_id', ondelete='CASCADE'), primary_key=True,
+                      index=True)

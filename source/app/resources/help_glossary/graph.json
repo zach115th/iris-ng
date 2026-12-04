@@ -24,10 +24,10 @@
     },
     "graph.relations": {
       "title": "Relations on the graph",
-      "text": "A line joins two of the case's objects. An object is on the canvas when a line touches it or when you added it; the others wait in the list off the canvas.",
+      "text": "A line joins two of the case's objects. An object is on the canvas when a line touches it or when you added it; the others wait in the list off the canvas. A click on an object or a line opens its details; Shift (or Ctrl, or Cmd) and a click adds one to the selection, and Shift and a drag selects what a box holds - the details then offer what applies to all of them (hide, pin, a task, a tag, a flag, deleting the stored relations).",
       "items": [
-        {"name": "Stored", "text": "Drawn by an analyst, or sent by a module or an import through the API. Drawn with its type's colour and line, an arrow when the type has a direction. Edited, turned around and deleted from the details panel (full access to the case)."},
-        {"name": "Seen together", "text": "Both objects are on the same timeline event included in the graph; the more events, the thicker the line. Two IOCs are joined only when they are the only two objects on that event. Changed on the timeline."},
+        {"name": "Stored", "text": "Drawn by an analyst, or sent by a module or an import through the API. Drawn with its type's colour and line, an arrow when the type has a direction. Edited (its supporting events too), turned around and deleted from the details panel (full access to the case)."},
+        {"name": "Seen together", "text": "Both objects are on the same timeline event included in the graph; the more events, the thicker the line. Two IOCs are joined only when they are the only two objects on that event. Changed on the timeline, or kept: Materialise stores the pair as a relation holding its events, whatever the timeline does afterwards."},
         {"name": "IOC-asset link", "text": "An IOC linked to an asset on the IOC or Assets page, shown as Related to. Changed on those pages."},
         {"name": "To review", "text": "A suggestion (a module or an import can send one): amber dotted until someone accepts or rejects it. Rejected ones are hidden unless View -> Show rejected is on, and kept so they are not suggested again."},
         {"name": "Bundled", "text": "Several relations between the same two objects drawn as one line marked x2, x3...; click it to see each. View -> Bundle parallel relations turns it off."}
@@ -57,6 +57,18 @@
       "title": "STIX export of the graph",
       "text": "A STIX 2.1 bundle of the case's IOCs whose TLP allows sharing (GREEN or CLEAR) as indicators, and of the accepted relations between two of them, each with its type's STIX relationship. Assets carry no TLP and are left out, with every relation touching one; relations to review and rejected ones are never exported. The export says how many IOCs and relations were left out.",
       "aka": ["stix", "export", "tlp", "bundle"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.events": {
+      "title": "Timeline events on the graph",
+      "text": "The timeline events included in the graph that name an object (its first and last seen come from them), or that support a relation: a stored one keeps the events chosen when it is added or edited (any event of the case: those of its two objects are offered, the others are found by words of their title or #id), and a Seen together line lists the events it is drawn from. The link opens the case timeline on those events; an event deleted from the timeline leaves the relation.",
+      "aka": ["supporting events", "first seen", "last seen", "evidence of a relation", "materialise"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.paste": {
+      "title": "Paste indicators linked to an asset",
+      "text": "Paste any text and the IP addresses, domains, URLs, e-mail addresses and MD5 / SHA hashes in it are listed, defanged forms read back (hxxp, [.], [at]), each once. You check each one and its IOC type before anything is added: an IOC already in the case is reused, a new one created with the TLP chosen (an IOC type's own format check still applies, and a refused one is reported), then each is related to the asset - by default as Related to, an IOC-asset link shown on the IOC page; another relation type stores a graph relation, in the direction chosen.",
+      "aka": ["paste", "bulk ioc", "extract indicators", "defang", "refang"],
       "wiki": "Knowledge-Map"
     }
   }
