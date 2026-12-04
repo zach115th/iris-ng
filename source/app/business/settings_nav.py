@@ -47,6 +47,7 @@ _ICONS = {
     'route': '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/>'
              '<circle cx="18" cy="5" r="3"/>',
     'flag': '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
+    'spline': '<circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/>',
     'mail': '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     'server': '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" '
               'ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
@@ -92,6 +93,8 @@ GROUPS = (
         _item('case_objects', 'Case objects', '/manage/objects', ADMIN, 'layers'),
         _item('custom_attributes', 'Custom attributes', '/manage/attributes', ADMIN, 'route'),
         _item('asset_flags', 'Asset flags', '/manage/asset-flags', ('asset_flags_manage',) + ADMIN, 'flag'),
+        _item('graph_relations', 'Graph relations', '/manage/graph-relations', ('graph_relations_manage',) + ADMIN,
+              'spline'),
     )),
     Group('alerts', 'Alerts', (
         _item('mail_rules', 'Mail rules', '/manage/mail-rules',

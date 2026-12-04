@@ -3350,3 +3350,89 @@ class TutorialProgress(db.Model):
         UniqueConstraint('user_id', 'tutorial_ref', name='uq_tutorial_progress_user_ref'),
         Index('uq_tutorial_progress_running', 'user_id', unique=True, postgresql_where=text('running')),
     )
+
+
+# iris-ng 2026-12-03: the case Graph tab - relation types and the relations drawn between a case's objects.
+from app.models import graph_relation_vocab as _gv  # noqa: E402
+
+
+class GraphRelationType(db.Model):
+    """A relation type analysts draw between a case's objects on the Graph tab (iris-ng 2026-12-03): its label, its
+    identifier (`name`, used by the API and the exports), whether it has a direction, how it is drawn (colour, line
+    style) and the STIX 2.1 relationship_type it exports as. `builtin_key` marks the fifteen built-ins (the migration
+    seeds them, the boot re-seeds a missing one): they can be edited (not their name) and reordered, never deleted."""
+    __tablename__ = 'graph_relation_type'
+
+    id = Column(BigInteger, primary_key=True)
+    name = Column(String(64), nullable=False)
+    label = Column(String(64), nullable=False)
+    description = Column(Text, nullable=True)
+    directed = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    color = Column(String(16), nullable=False, default='slate', server_default=text("'slate'"))
+    line_style = Column(String(16), nullable=False, default='solid', server_default=text("'solid'"))
+    stix_relationship = Column(String(64), nullable=False, default='related-to', server_default=text("'related-to'"))
+    sort_order = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    builtin_key = Column(String(64), nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint('name', name='uq_graph_relation_type_name'),
+        UniqueConstraint('builtin_key', name='uq_graph_relation_type_builtin'),
+        Index('uq_graph_relation_type_label', func.lower(label), unique=True),
+        CheckConstraint(_gv.NAME_CHECK, name='ck_graph_relation_type_name'),
+        CheckConstraint(_gv.STIX_CHECK, name='ck_graph_relation_type_stix'),
+        CheckConstraint(_gv.sql_in('color', _gv.COLOR_NAMES), name='ck_graph_relation_type_color'),
+        CheckConstraint(_gv.sql_in('line_style', _gv.LINE_STYLES), name='ck_graph_relation_type_line'),
+    )
+
+
+class CaseGraphRelation(db.Model):
+    """A typed relation between two of a case's objects (an asset or an IOC at each end), drawn on the Graph tab.
+
+    Each end is one of two foreign keys (an asset or an IOC, never both), so deleting the asset, the IOC or the case
+    deletes the relation in the database itself, whatever path deleted them. A relation of an undirected type is
+    stored once, its ends in a fixed order (business/case_graph.py). `origin` says who made it, `status` whether it
+    is accepted, waiting for review (a suggestion) or rejected (kept so it is not suggested again)."""
+    __tablename__ = 'case_graph_relation'
+
+    id = Column(BigInteger, primary_key=True)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'), nullable=False, index=True)
+    type_id = Column(BigInteger, ForeignKey('graph_relation_type.id', ondelete='RESTRICT'), nullable=False,
+                     index=True)
+    source_asset_id = Column(BigInteger, ForeignKey('case_assets.asset_id', ondelete='CASCADE'), nullable=True,
+                             index=True)
+    source_ioc_id = Column(BigInteger, ForeignKey('ioc.ioc_id', ondelete='CASCADE'), nullable=True, index=True)
+    target_asset_id = Column(BigInteger, ForeignKey('case_assets.asset_id', ondelete='CASCADE'), nullable=True,
+                             index=True)
+    target_ioc_id = Column(BigInteger, ForeignKey('ioc.ioc_id', ondelete='CASCADE'), nullable=True, index=True)
+    origin = Column(String(16), nullable=False, default='analyst', server_default=text("'analyst'"))
+    status = Column(String(16), nullable=False, default='accepted', server_default=text("'accepted'"))
+    confidence = Column(Integer, nullable=True)
+    note = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    reviewed_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    relation_type = relationship('GraphRelationType')
+
+    __table_args__ = (
+        Index('uq_case_graph_relation', 'case_id', 'type_id',
+              func.coalesce(source_asset_id, 0), func.coalesce(source_ioc_id, 0),
+              func.coalesce(target_asset_id, 0), func.coalesce(target_ioc_id, 0), unique=True),
+        CheckConstraint('(source_asset_id IS NULL) <> (source_ioc_id IS NULL)', name='ck_case_graph_relation_source'),
+        CheckConstraint('(target_asset_id IS NULL) <> (target_ioc_id IS NULL)', name='ck_case_graph_relation_target'),
+        CheckConstraint('source_asset_id IS NULL OR target_asset_id IS NULL OR source_asset_id <> target_asset_id',
+                        name='ck_case_graph_relation_asset_loop'),
+        CheckConstraint('source_ioc_id IS NULL OR target_ioc_id IS NULL OR source_ioc_id <> target_ioc_id',
+                        name='ck_case_graph_relation_ioc_loop'),
+        CheckConstraint(_gv.sql_in('origin', _gv.ORIGINS), name='ck_case_graph_relation_origin'),
+        CheckConstraint(_gv.sql_in('status', _gv.STATUSES), name='ck_case_graph_relation_status'),
+        CheckConstraint('confidence IS NULL OR (confidence >= 0 AND confidence <= 100)',
+                        name='ck_case_graph_relation_confidence'),
+    )

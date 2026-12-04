@@ -28,7 +28,8 @@
         {"name": "asset_flags_manage", "text": "Open Settings -> Asset flags: define, edit, reorder and delete the flags set on case assets, and see how many assets carry each."},
         {"name": "tutorials_manage", "text": "Open Settings -> Tutorials: write, import, try, publish and delete tutorials."},
         {"name": "banners_manage", "text": "Open Settings -> Banners: add, edit and delete the announcement banners."},
-        {"name": "ai_prompts_manage", "text": "Open Settings -> AI prompts: edit, restore and revert the system prompts the AI features send. A prompt shapes the AI output every analyst sees, on every case."}
+        {"name": "ai_prompts_manage", "text": "Open Settings -> AI prompts: edit, restore and revert the system prompts the AI features send. A prompt shapes the AI output every analyst sees, on every case."},
+        {"name": "graph_relations_manage", "text": "Open Settings -> Graph relations: add, edit, reorder and delete the relation types analysts draw on the case graphs (the built-ins are never deleted), and see how many relations use each."}
       ],
       "aka": ["rights", "roles", "privileges", "standard_user", "server_administrator", "admin"]
     },

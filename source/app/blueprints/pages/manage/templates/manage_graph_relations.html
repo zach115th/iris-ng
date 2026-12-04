@@ -1,0 +1,40 @@
+{% extends "layouts/default.html" %}
+
+{% block title %} Graph relations {% endblock title %}
+
+{% block stylesheets %}
+<link rel="stylesheet" href="/static/assets/css/case_graph.css">
+{% endblock stylesheets %}
+
+{% block content %}
+{% if current_user.is_authenticated %}
+<div class="page-inner">
+<div role="region" aria-label="Graph relations">
+<form style="display:none;">{{ form.hidden_tag() }}</form>
+{# iris-ng 2026-12-03: drawn by graph_relations_admin.js (IrisGraphRelations.mountSettings) #}
+<div id="iris-gr-settings"><div class="text-muted p-3">Loading&hellip;</div></div>
+</div>
+</div>
+<div class="modal fade" id="iris-gr-modal" tabindex="-1" aria-labelledby="iris-gr-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><div><h5 class="modal-title" id="iris-gr-modal-title"></h5>
+                <div class="iris-cg-muted small" id="iris-gr-modal-sub"></div></div>
+                <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>
+            <div class="modal-body"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" data-gr="save">Create</button></div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock content %}
+
+{% block javascripts %}
+<script src="/static/assets/js/iris/graph_relations_admin.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (window.IrisGraphRelations) { window.IrisGraphRelations.mountSettings(document.getElementById('iris-gr-settings')); }
+});
+</script>
+{% endblock javascripts %}

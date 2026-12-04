@@ -2,62 +2,7 @@
 {% block title %} Case Graph {% endblock title %}
 
 {% block stylesheets %}
-<link rel="stylesheet" href="/static/assets/css/select2.css">
-<link rel="stylesheet" href="/static/assets/css/picker_compat.css">
-
-<style>
-/* iris-next: knowledge-map layer filter (page-local overlay on Atlantis chrome,
-   same pattern as the timeline page compaction -- see docs/19 §11g). */
-.iris-graph-layers {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 4px 14px;
-    margin-right: 12px;
-    border: 1px solid rgba(139, 92, 246, 0.35);
-    border-radius: 999px;
-    background: rgba(139, 92, 246, 0.10);
-    white-space: nowrap;
-}
-.iris-graph-layers-title {
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #d4c4ff;
-    font-weight: 600;
-}
-.iris-graph-layer {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin: 0;
-    font-size: 12px;
-    color: #fff;
-    cursor: pointer;
-    user-select: none;
-}
-.iris-graph-layer input[type="checkbox"] {
-    margin: 0;
-    cursor: pointer;
-    accent-color: #8b5cf6;
-}
-.iris-graph-swatch {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border-radius: 2px;
-}
-.iris-graph-counts {
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.65);
-    border-left: 1px solid rgba(255, 255, 255, 0.20);
-    padding-left: 12px;
-}
-/* The toggles are noise on a narrow viewport -- the graph itself needs the room. */
-@media (max-width: 1200px) {
-    .iris-graph-layers { display: none; }
-}
-</style>
+<link rel="stylesheet" href="/static/assets/css/case_graph.css">
 {% endblock stylesheets %}
 {% block content %}
 
@@ -68,66 +13,98 @@
 
     <div class="content" role="main">
         {% include 'includes/top_strips.html' %}
-        {# v3 case shell (shared chrome; content below untouched) #}
+        {# the case shell (shared chrome) #}
         <div class="page-inner pt-2 pb-0">
             {% include 'includes/case_shell.html' %}
         </div>
-
-        <nav class="navbar navbar-header navbar-expand-lg bg-primary-gradient nav-sticky">
-            <ul class="container-fluid mt-3 mb--2">
-
-                <ul class="navbar-nav topbar-nav ms-md-auto align-items-center page-navigation page-navigation-style-2 page-navigation-secondary">
-                    <li class="nav-item ms-2">
-                            <span class="text-white text-sm me-2" id="last_resfresh">Loading</span>
-                    </li>
-                    <!-- iris-next: knowledge-map layer filter. Toggles filter the
-                         already-fetched payload client-side; no API round-trip. -->
-                    <li class="nav-item">
-                        <div class="iris-graph-layers" id="iris-graph-layer-panel">
-                            <span class="iris-graph-layers-title">Layers{{ help_tip('graph.layers') }}</span>
-                            <label class="iris-graph-layer" for="iris-graph-layer-asset">
-                                <input type="checkbox" id="iris-graph-layer-asset" checked>
-                                <span class="iris-graph-swatch" style="background:#5e72e4;"></span>Assets
-                            </label>
-                            <label class="iris-graph-layer" for="iris-graph-layer-ioc">
-                                <input type="checkbox" id="iris-graph-layer-ioc" checked>
-                                <span class="iris-graph-swatch" style="background:#f5365c;"></span>IOCs
-                            </label>
-                            <label class="iris-graph-layer" for="iris-graph-layer-note">
-                                <input type="checkbox" id="iris-graph-layer-note" checked>
-                                <span class="iris-graph-swatch" style="background:#8b5cf6;"></span>Notes
-                            </label>
-                            <label class="iris-graph-layer" for="iris-graph-layer-evidence">
-                                <input type="checkbox" id="iris-graph-layer-evidence" checked>
-                                <span class="iris-graph-swatch" style="background:#f4c430;"></span>Evidence
-                            </label>
-                            {# iris-ng 2026-11-10: open vulnerability findings, ellipses coloured by severity. #}
-                            <label class="iris-graph-layer" for="iris-graph-layer-vulnerability">
-                                <input type="checkbox" id="iris-graph-layer-vulnerability" checked>
-                                <span class="iris-graph-swatch" style="background:#fb6340; border-radius:50%;"></span>Vulnerabilities
-                            </label>
-                            <span class="iris-graph-counts" id="iris-graph-counts"></span>{{ help_tip('graph.edges', cls='ms-0') }}
-                        </div>
-                    </li>
-                    <li class="nav-item hidden-caret">
-                        <button class="btn btn-primary btn-sm" onclick="get_case_graph();">
-                            <span class="menu-title">Refresh</span>
-                        </button>
-                    </li>
-                </ul>
-            </ul>
-        </nav>
         {% if current_user.is_authenticated %}
-        {{ form.hidden_tag() }}
-        <div class="page-inner">
-            <div class="row">
-                <div class="loader1 text-center ml-mr-auto" id="loading_msg">Loading...</div>
-                <div class="card mb-4 col-md-12" id="card_main_load" style="display:none;">
-                        <div class="card-body">
-                                <div class="row">
-                                    <div id='graph-container'></div>
-                                </div>
-                        </div>
+        <form style="display:none;">{{ form.hidden_tag() }}</form>
+        {# iris-ng 2026-12-03: the case graph - drawn by case.graph.js (IrisCaseGraph) on Cytoscape #}
+        <div class="page-inner pt-2">
+        <div id="iris-cg-root" class="iris-cg" data-case-id="{{ case.case_id }}" aria-label="Case graph">
+            <div class="iris-cg-bar" role="toolbar" aria-label="Graph tools">
+                <div class="iris-cg-searchbox">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <label for="iris-cg-search" class="visually-hidden">Search the graph</label>
+                    <input id="iris-cg-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search &mdash; kind:ioc tag:c2 flag:isolated">
+                    <span id="iris-cg-search-info" class="iris-cg-muted" role="status"></span>
+                </div>
+                {{ help_tip('graph.search') }}
+                <button type="button" class="iris-cg-btn" data-cg-menu="data" aria-haspopup="true" aria-expanded="false">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+                    Data</button>
+                <button type="button" class="iris-cg-btn" data-cg-menu="layout" aria-haspopup="true" aria-expanded="false">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                    <span id="iris-cg-layout-label">Force-directed</span></button>
+                <button type="button" class="iris-cg-btn iris-cg-icon" data-cg="lock" aria-pressed="false" title="Lock the positions"><span class="visually-hidden">Lock the positions</span></button>
+                <button type="button" class="iris-cg-btn" data-cg-menu="view" aria-haspopup="true" aria-expanded="false">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                    View</button>
+                <button type="button" class="iris-cg-btn" data-cg-menu="add" aria-haspopup="true" aria-expanded="false" hidden>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                    Add</button>
+                <button type="button" class="iris-cg-btn iris-cg-icon" data-cg="fullscreen" title="Full screen">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+                    <span class="visually-hidden">Full screen</span></button>
+                <span class="iris-cg-spacer"></span>
+                <button type="button" class="iris-cg-btn" data-cg-menu="export" aria-haspopup="true" aria-expanded="false">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    Export</button>
+                <button type="button" class="iris-cg-btn" data-cg="offtoggle" aria-pressed="false" title="Objects off the canvas">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+                    <span id="iris-cg-off-count">0</span><span class="visually-hidden"> objects off the canvas</span></button>
+                <button type="button" class="iris-cg-btn iris-cg-icon" data-cg="pathstoggle" aria-pressed="false" title="Path finder">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+                    <span class="visually-hidden">Path finder</span></button>
+                <button type="button" class="iris-cg-btn iris-cg-icon" data-cg="legendtoggle" aria-pressed="false" title="Legend">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
+                    <span class="visually-hidden">Legend</span></button>
+                <button type="button" class="iris-cg-btn iris-cg-icon" data-cg="minimaptoggle" aria-pressed="true" title="Minimap">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>
+                    <span class="visually-hidden">Minimap</span></button>
+                <button type="button" class="iris-cg-btn iris-cg-icon" data-cg="refresh" title="Reload">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+                    <span class="visually-hidden">Reload</span></button>
+            </div>
+            <div id="iris-cg-menu" class="iris-cg-menu dropdown-menu show" role="menu" hidden></div>
+            <div class="iris-cg-work">
+                <aside id="iris-cg-off" class="iris-cg-off" aria-label="Objects off the canvas" hidden>
+                    <div class="iris-cg-off-head">Off the canvas {{ help_tip('graph.offcanvas') }}
+                        <button type="button" class="iris-cg-x" data-cg="offtoggle" aria-label="Close the list">&times;</button></div>
+                    <label for="iris-cg-off-filter" class="visually-hidden">Filter the objects off the canvas</label>
+                    <input id="iris-cg-off-filter" type="search" class="form-control form-control-sm" placeholder="Filter&hellip;" autocomplete="off">
+                    <div class="iris-cg-off-tabs" role="group" aria-label="Kind">
+                        <button type="button" data-cg="offtab" data-tab="all" aria-pressed="true">All</button>
+                        <button type="button" data-cg="offtab" data-tab="asset" aria-pressed="false">Assets</button>
+                        <button type="button" data-cg="offtab" data-tab="ioc" aria-pressed="false">IOCs</button>
+                    </div>
+                    <button type="button" id="iris-cg-off-addall" class="iris-cg-addall" data-cg="offaddall" hidden></button>
+                    <ul id="iris-cg-off-list" class="iris-cg-off-list"></ul>
+                </aside>
+                <div id="iris-cg-stage" class="iris-cg-stage">
+                    <div id="iris-cg-canvas" class="iris-cg-canvas" aria-label="Graph canvas" role="img"></div>
+                    <div id="iris-cg-empty" class="iris-cg-empty" hidden></div>
+                    <div id="iris-cg-drawbar" class="iris-cg-drawbar" role="status" hidden><span></span>
+                        <button type="button" class="btn btn-xs btn-outline-light" data-cg="canceldraw">Cancel</button></div>
+                    <div id="iris-cg-tip" class="iris-cg-tip" hidden></div>
+                    <div id="iris-cg-legend" class="iris-cg-legend" hidden></div>
+                    <div class="iris-cg-foot"><span id="iris-cg-counts" class="iris-cg-chipbox">Loading&hellip;</span>
+                        <span id="iris-cg-status" class="iris-cg-muted" role="status"></span></div>
+                    <div class="iris-cg-mini"><canvas id="iris-cg-minimap" width="220" height="140" aria-label="Minimap" hidden></canvas>
+                        <div id="iris-cg-minivp" class="iris-cg-minivp" hidden></div></div>
+                </div>
+                <aside id="iris-cg-panel" class="iris-cg-panel" aria-label="Details" hidden></aside>
+            </div>
+        </div>
+        </div>
+        <div class="modal fade" id="iris-cg-modal" tabindex="-1" aria-labelledby="iris-cg-modal-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header"><h5 class="modal-title" id="iris-cg-modal-title"></h5>
+                        <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>
+                    <div class="modal-body"></div>
+                    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-primary btn-sm" data-cg="mok">OK</button></div>
                 </div>
             </div>
         </div>
@@ -141,18 +118,9 @@
 {% endblock content %}
 
 {% block javascripts %}
-
-{# iris-ng 2026-11-25: vis-network 10's standalone build brings its own styles (vis 4.21's vis.min.css is gone). #}
-<script src="/static/assets/js/plugin/vis/vis-network.min.js"></script>
-{# bootstrap-slider was an unused upstream leftover on this page: nothing here
-   renders a slider, and jQuery UI (loaded globally) already owns $.fn.slider,
-   so it only logged a namespace-collision warning and bound nothing. #}
-
-<script src="/static/assets/js/plugin/select/select2.js"></script>
-
+{# iris-ng 2026-12-03: Cytoscape (MIT) draws the canvas; graph_core.js holds the logic case.graph.js draws. #}
+<script src="/static/assets/js/plugin/cytoscape/cytoscape.min.js"></script>
 <script src="/static/assets/js/iris/case.common.js"></script>
+<script src="/static/assets/js/iris/graph_core.js"></script>
 <script src="/static/assets/js/iris/case.graph.js"></script>
 {% endblock javascripts %}
-
-
-

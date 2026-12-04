@@ -482,6 +482,11 @@ def transfer_ioc_links(loser_id, survivor_id):
     n = AlertSimilarity.query.filter_by(matching_ioc_id=loser_id).update(
         {'matching_ioc_id': survivor_id}, synchronize_session=False)
     moved['alert_similarity'] = int(n or 0)
+
+    # iris-ng 2026-12-03: the case graph's relations (a relation the survivor already has, or one that would join
+    # the survivor to itself, is dropped)
+    from app.datamgmt.case.case_graph_relations_db import transfer_ioc_relations
+    moved['graph_relations'], _dropped = transfer_ioc_relations(loser_id, survivor_id)
     db.session.flush()
     return moved
 

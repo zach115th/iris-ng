@@ -1,0 +1,312 @@
+#  IRIS Source Code
+#  Copyright (C) 2026 - iris-ng
+#
+#  This program is free software; you can redistribute it and/or
+#  modify it under the terms of the GNU Lesser General Public
+#  License as published by the Free Software Foundation; either
+#  version 3 of the License, or (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+#  Lesser General Public License for more details.
+#
+#  You should have received a copy of the GNU Lesser General Public License
+#  along with this program; if not, write to the Free Software Foundation,
+#  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+
+"""Queries behind the case Graph tab (iris-ng 2026-12-03): a case's assets and IOCs with what the canvas draws on
+them, the stored relations, the timeline's co-occurrences, and the data layers (events, evidence, notes, alerts,
+other cases, vulnerabilities). Plain rows, never ORM objects. The legacy GET /case/graph/getdata keeps its own
+queries (case_graph_db.py), unchanged.
+
+Every function takes the case id and reads only that case's rows; what crosses cases (the other cases an object is
+seen in) takes the case ids the viewer may open, which the caller computes.
+"""
+
+from sqlalchemy import and_
+from sqlalchemy import func
+from sqlalchemy import or_
+
+from app import db
+from app.models.alerts import Alert
+from app.models.alerts import AlertCaseAssociation
+from app.models.alerts import Severity
+from app.models.cases import Cases
+from app.models.cases import CasesEvent
+from app.models.models import AnalysisStatus
+from app.models.models import AssetsType
+from app.models.models import CaseAssets
+from app.models.models import CaseEventsAssets
+from app.models.models import CaseEventsIoc
+from app.models.models import CaseGraphRelation
+from app.models.models import CaseReceivedFile
+from app.models.models import Client
+from app.models.models import CustomerAsset
+from app.models.models import EvidenceAssetLink
+from app.models.models import GraphRelationType
+from app.models.models import Ioc
+from app.models.models import IocAssetLink
+from app.models.models import IocNoteLink
+from app.models.models import IocType
+from app.models.models import Notes
+from app.models.models import Tlp
+from app.models.models import alert_assets_association
+from app.models.models import alert_iocs_association
+
+
+# ---------------------------------------------------------------- relation ends
+
+def end_key(kind, ref_id):
+    """The order two ends are stored in when the type has no direction: assets before IOCs, then by id."""
+    return (0 if kind == 'asset' else 1, int(ref_id))
+
+
+def normalise_ends(directed, source, target):
+    """(source, target) as stored: unchanged for a directed type, ordered by end_key otherwise.
+    Each end is a (kind, id) pair."""
+    if directed or end_key(*source) <= end_key(*target):
+        return source, target
+    return target, source
+
+
+def relation_ends(rel):
+    source = ('asset', rel.source_asset_id) if rel.source_asset_id is not None else ('ioc', rel.source_ioc_id)
+    target = ('asset', rel.target_asset_id) if rel.target_asset_id is not None else ('ioc', rel.target_ioc_id)
+    return source, target
+
+
+def set_relation_ends(rel, source, target):
+    rel.source_asset_id = source[1] if source[0] == 'asset' else None
+    rel.source_ioc_id = source[1] if source[0] == 'ioc' else None
+    rel.target_asset_id = target[1] if target[0] == 'asset' else None
+    rel.target_ioc_id = target[1] if target[0] == 'ioc' else None
+
+
+def _end_filter(prefix, kind, ref_id):
+    asset_col = getattr(CaseGraphRelation, prefix + '_asset_id')
+    ioc_col = getattr(CaseGraphRelation, prefix + '_ioc_id')
+    if kind == 'asset':
+        return and_(asset_col == ref_id, ioc_col.is_(None))
+    return and_(ioc_col == ref_id, asset_col.is_(None))
+
+
+def find_relation(case_id, type_id, source, target, exclude_id=None):
+    """The stored relation with exactly these ends and type, or None."""
+    q = CaseGraphRelation.query.filter(CaseGraphRelation.case_id == case_id,
+                                       CaseGraphRelation.type_id == type_id,
+                                       _end_filter('source', *source), _end_filter('target', *target))
+    if exclude_id is not None:
+        q = q.filter(CaseGraphRelation.id != exclude_id)
+    return q.first()
+
+
+def case_object_ids(case_id):
+    """({asset ids}, {ioc ids}) of the case."""
+    assets = {r[0] for r in db.session.query(CaseAssets.asset_id).filter(CaseAssets.case_id == case_id)}
+    iocs = {r[0] for r in db.session.query(Ioc.ioc_id).filter(Ioc.case_id == case_id)}
+    return assets, iocs
+
+
+def count_case_relations(case_id):
+    return CaseGraphRelation.query.filter(CaseGraphRelation.case_id == case_id).count()
+
+
+def transfer_ioc_relations(loser_id, survivor_id):
+    """An IOC merge (#83): every relation of the loser moves to the survivor. One that would join the survivor to
+    itself, or repeat a relation the survivor already has, is deleted instead. Session only - the caller commits.
+    Returns (moved, dropped)."""
+    moved = dropped = 0
+    rels = CaseGraphRelation.query.filter(or_(CaseGraphRelation.source_ioc_id == loser_id,
+                                              CaseGraphRelation.target_ioc_id == loser_id)).all()
+    for rel in rels:
+        source, target = relation_ends(rel)
+        source = ('ioc', survivor_id) if source == ('ioc', loser_id) else source
+        target = ('ioc', survivor_id) if target == ('ioc', loser_id) else target
+        directed = bool(rel.relation_type.directed) if rel.relation_type is not None else True
+        source, target = normalise_ends(directed, source, target)
+        if source == target or find_relation(rel.case_id, rel.type_id, source, target, exclude_id=rel.id):
+            db.session.delete(rel)
+            dropped += 1
+            continue
+        set_relation_ends(rel, source, target)
+        moved += 1
+    db.session.flush()
+    return moved, dropped
+
+
+# ---------------------------------------------------------------- the objects
+
+def graph_assets(case_id):
+    """Rows of (asset_id, asset_name, asset_description, asset_ip, asset_domain, asset_tags,
+    asset_compromise_status_id, asset_type_id, type_name, icon_compromised, icon_not_compromised,
+    analysis_status, date_added) for every asset of the case."""
+    return db.session.query(
+        CaseAssets.asset_id, CaseAssets.asset_name, CaseAssets.asset_description, CaseAssets.asset_ip,
+        CaseAssets.asset_domain, CaseAssets.asset_tags, CaseAssets.asset_compromise_status_id,
+        CaseAssets.asset_type_id, AssetsType.asset_name.label('type_name'),
+        AssetsType.asset_icon_compromised.label('icon_compromised'),
+        AssetsType.asset_icon_not_compromised.label('icon_not_compromised'),
+        AnalysisStatus.name.label('analysis_status'), CaseAssets.date_added,
+    ).outerjoin(AssetsType, AssetsType.asset_id == CaseAssets.asset_type_id
+                ).outerjoin(AnalysisStatus, AnalysisStatus.id == CaseAssets.analysis_status_id
+                            ).filter(CaseAssets.case_id == case_id).order_by(CaseAssets.asset_id).all()
+
+
+def graph_iocs(case_id):
+    """Rows of (ioc_id, ioc_value, ioc_description, ioc_tags, ioc_type_id, type_name, ioc_tlp_id, tlp_name) for every
+    IOC of the case."""
+    return db.session.query(
+        Ioc.ioc_id, Ioc.ioc_value, Ioc.ioc_description, Ioc.ioc_tags, Ioc.ioc_type_id,
+        IocType.type_name, Ioc.ioc_tlp_id, Tlp.tlp_name,
+    ).outerjoin(IocType, IocType.type_id == Ioc.ioc_type_id
+                ).outerjoin(Tlp, Tlp.tlp_id == Ioc.ioc_tlp_id
+                            ).filter(Ioc.case_id == case_id).order_by(Ioc.ioc_id).all()
+
+
+def registry_criticality(case_id):
+    """{asset_id: criticality} from the customer-asset registry entry of each case asset (same customer, name
+    ignoring case and surrounding spaces, same type); an asset with no entry or no criticality is left out."""
+    rows = db.session.query(CaseAssets.asset_id, CustomerAsset.criticality).join(
+        Cases, Cases.case_id == CaseAssets.case_id
+    ).join(CustomerAsset, and_(
+        CustomerAsset.customer_id == Cases.client_id,
+        CustomerAsset.asset_name_norm == func.lower(func.trim(CaseAssets.asset_name)),
+        CustomerAsset.asset_type_id == CaseAssets.asset_type_id,
+    )).filter(CaseAssets.case_id == case_id, CustomerAsset.criticality.isnot(None)).all()
+    return {r.asset_id: r.criticality for r in rows}
+
+
+# ---------------------------------------------------------------- relations
+
+def stored_relations(case_id):
+    """Every stored relation of the case with its type's name: ORM rows (their type loaded)."""
+    return CaseGraphRelation.query.filter(CaseGraphRelation.case_id == case_id).order_by(CaseGraphRelation.id).all()
+
+
+def ioc_asset_links(case_id):
+    """Rows of (ioc_id, asset_id): the IOC <-> asset links of the case (both ends in it)."""
+    return db.session.query(IocAssetLink.ioc_id, IocAssetLink.asset_id).join(
+        Ioc, Ioc.ioc_id == IocAssetLink.ioc_id
+    ).join(CaseAssets, CaseAssets.asset_id == IocAssetLink.asset_id).filter(
+        CaseAssets.case_id == case_id, Ioc.case_id == case_id
+    ).distinct().all()
+
+
+def event_objects(case_id):
+    """Rows of (event_id, event_title, event_date, event_tz, kind, ref_id) for every timeline event of the case
+    shown on the graph (`event_in_graph`), one per asset or IOC it names."""
+    assets = db.session.query(
+        CasesEvent.event_id, CasesEvent.event_title, CasesEvent.event_date, CasesEvent.event_tz,
+        CaseEventsAssets.asset_id.label('ref_id'),
+    ).join(CaseEventsAssets, CaseEventsAssets.event_id == CasesEvent.event_id
+           ).join(CaseAssets, CaseAssets.asset_id == CaseEventsAssets.asset_id
+                  ).filter(CasesEvent.case_id == case_id, CasesEvent.event_in_graph.is_(True),
+                           CaseAssets.case_id == case_id).all()
+    iocs = db.session.query(
+        CasesEvent.event_id, CasesEvent.event_title, CasesEvent.event_date, CasesEvent.event_tz,
+        CaseEventsIoc.ioc_id.label('ref_id'),
+    ).join(CaseEventsIoc, CaseEventsIoc.event_id == CasesEvent.event_id
+           ).join(Ioc, Ioc.ioc_id == CaseEventsIoc.ioc_id
+                  ).filter(CasesEvent.case_id == case_id, CasesEvent.event_in_graph.is_(True),
+                           Ioc.case_id == case_id).all()
+    out = [(r.event_id, r.event_title, r.event_date, r.event_tz, 'asset', r.ref_id) for r in assets]
+    out += [(r.event_id, r.event_title, r.event_date, r.event_tz, 'ioc', r.ref_id) for r in iocs]
+    out.sort(key=lambda r: (r[0], r[4], r[5]))
+    return out
+
+
+# ---------------------------------------------------------------- data layers
+
+def evidence_links(case_id):
+    """Rows of (evidence_id, filename, asset_id) of the case."""
+    return db.session.query(CaseReceivedFile.id, CaseReceivedFile.filename, EvidenceAssetLink.asset_id).join(
+        EvidenceAssetLink, EvidenceAssetLink.evidence_id == CaseReceivedFile.id
+    ).join(CaseAssets, CaseAssets.asset_id == EvidenceAssetLink.asset_id).filter(
+        CaseReceivedFile.case_id == case_id, CaseAssets.case_id == case_id
+    ).order_by(CaseReceivedFile.id, EvidenceAssetLink.asset_id).all()
+
+
+def note_links(case_id):
+    """Rows of (note_id, note_title, ioc_id) of the case."""
+    return db.session.query(Notes.note_id, Notes.note_title, IocNoteLink.ioc_id).join(
+        IocNoteLink, IocNoteLink.note_id == Notes.note_id
+    ).join(Ioc, Ioc.ioc_id == IocNoteLink.ioc_id).filter(
+        Notes.note_case_id == case_id, Ioc.case_id == case_id
+    ).order_by(Notes.note_id, IocNoteLink.ioc_id).distinct().all()
+
+
+def alert_objects(case_id):
+    """The alerts attached to the case and the case objects each one carries: rows of (alert_id, alert_title,
+    severity_name, alert_source_event_time, alert_customer_id, kind, ref_id). An alert carries a case object when it holds that very
+    row, or one with the same type and value (an IOC) / the same type and name ignoring case (an asset)."""
+    alerts = db.session.query(Alert.alert_id, Alert.alert_title, Severity.severity_name,
+                              Alert.alert_source_event_time, Alert.alert_customer_id).join(
+        AlertCaseAssociation, AlertCaseAssociation.alert_id == Alert.alert_id
+    ).outerjoin(Severity, Severity.severity_id == Alert.alert_severity_id).filter(
+        AlertCaseAssociation.case_id == case_id).all()
+    if not alerts:
+        return []
+    meta = {a.alert_id: a for a in alerts}
+    ids = list(meta)
+
+    a_ioc = db.aliased(Ioc, name='a_ioc')
+    c_ioc = db.aliased(Ioc, name='c_ioc')
+    iocs = db.session.query(alert_iocs_association.c.alert_id, c_ioc.ioc_id).join(
+        a_ioc, a_ioc.ioc_id == alert_iocs_association.c.ioc_id
+    ).join(c_ioc, or_(c_ioc.ioc_id == a_ioc.ioc_id, and_(
+        c_ioc.ioc_type_id == a_ioc.ioc_type_id, func.lower(c_ioc.ioc_value) == func.lower(a_ioc.ioc_value)))
+    ).filter(alert_iocs_association.c.alert_id.in_(ids), c_ioc.case_id == case_id).distinct().all()
+
+    a_asset = db.aliased(CaseAssets, name='a_asset')
+    c_asset = db.aliased(CaseAssets, name='c_asset')
+    assets = db.session.query(alert_assets_association.c.alert_id, c_asset.asset_id).join(
+        a_asset, a_asset.asset_id == alert_assets_association.c.asset_id
+    ).join(c_asset, or_(c_asset.asset_id == a_asset.asset_id, and_(
+        c_asset.asset_type_id == a_asset.asset_type_id,
+        func.lower(func.trim(c_asset.asset_name)) == func.lower(func.trim(a_asset.asset_name))))
+    ).filter(alert_assets_association.c.alert_id.in_(ids), c_asset.case_id == case_id).distinct().all()
+
+    out = []
+    for kind, rows in (('asset', assets), ('ioc', iocs)):
+        for alert_id, ref_id in rows:
+            m = meta[alert_id]
+            out.append((alert_id, m.alert_title, m.severity_name, m.alert_source_event_time, m.alert_customer_id,
+                        kind, ref_id))
+    out.sort(key=lambda r: (r[0], r[5], r[6]))
+    return out
+
+
+def other_case_iocs(case_id, ioc_ids, viewer_case_ids):
+    """Rows of (ioc_id, other_case_id, case_name, client_name): another case the viewer may open holds an IOC of the
+    same type and value. `viewer_case_ids` = the cases the viewer may open (an empty list: nothing)."""
+    if not ioc_ids or not viewer_case_ids:
+        return []
+    src = db.aliased(Ioc, name='src')
+    tgt = db.aliased(Ioc, name='tgt')
+    return db.session.query(src.ioc_id, Cases.case_id, Cases.name, Client.name).select_from(src).join(
+        tgt, and_(tgt.ioc_value == src.ioc_value, tgt.ioc_type_id == src.ioc_type_id, tgt.ioc_id != src.ioc_id)
+    ).join(Cases, Cases.case_id == tgt.case_id).join(Client, Client.client_id == Cases.client_id).filter(
+        src.ioc_id.in_(sorted(ioc_ids)), src.case_id == case_id, Cases.case_id != case_id,
+        Cases.case_id.in_(sorted(viewer_case_ids))
+    ).distinct().order_by(src.ioc_id, Cases.case_id).all()
+
+
+def other_case_assets(case_id, viewer_case_ids):
+    """Rows of (asset_id, other_case_id, case_name, client_name): another case the viewer may open holds an asset of
+    the same type and name (ignoring case and surrounding spaces)."""
+    if not viewer_case_ids:
+        return []
+    src = db.aliased(CaseAssets, name='src')
+    tgt = db.aliased(CaseAssets, name='tgt')
+    return db.session.query(src.asset_id, Cases.case_id, Cases.name, Client.name).select_from(src).join(
+        tgt, and_(tgt.asset_type_id == src.asset_type_id,
+                  func.lower(func.trim(tgt.asset_name)) == func.lower(func.trim(src.asset_name)),
+                  tgt.asset_id != src.asset_id)
+    ).join(Cases, Cases.case_id == tgt.case_id).join(Client, Client.client_id == Cases.client_id).filter(
+        src.case_id == case_id, Cases.case_id != case_id, Cases.case_id.in_(sorted(viewer_case_ids))
+    ).distinct().order_by(src.asset_id, Cases.case_id).all()
+
+
+def relation_type_names():
+    return {t.id: t.name for t in GraphRelationType.query.all()}

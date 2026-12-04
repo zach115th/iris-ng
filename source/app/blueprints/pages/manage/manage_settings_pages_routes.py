@@ -137,6 +137,17 @@ def manage_asset_flags_view_route(caseid, url_redir) -> Union[str, Response]:
     return render_template('manage_asset_flags.html', form=FlaskForm())
 
 
+@manage_settings_pages_blueprint.route('/manage/graph-relations', methods=['GET'])
+@ac_requires(Permissions.graph_relations_manage, Permissions.server_administrator, no_cid_required=True)
+def manage_graph_relations_view_route(caseid, url_redir) -> Union[str, Response]:
+    """iris-ng 2026-12-03: the relation types analysts draw on the case Graph tab (label, name, direction, colour,
+    line style, STIX relationship, order); the fifteen built-ins cannot be deleted."""
+    if url_redir:
+        return redirect(url_for('manage_settings_pages.manage_graph_relations_view_route', cid=caseid))
+
+    return render_template('manage_graph_relations.html', form=FlaskForm())
+
+
 @manage_settings_pages_blueprint.route('/manage/war-room-teams', methods=['GET'])
 @ac_requires(Permissions.server_administrator, no_cid_required=True)
 def manage_war_room_teams_view_route(caseid, url_redir) -> Union[str, Response]:

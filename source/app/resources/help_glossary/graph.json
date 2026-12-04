@@ -1,31 +1,63 @@
 {
-  "group": "Knowledge map",
+  "group": "Case graph",
   "order": 58,
   "terms": {
-    "graph.layers": {
-      "title": "Graph layers",
-      "text": "Each layer is one kind of object on the map. Unticking a layer hides its nodes and every line touching them; this only filters what is already loaded, the choice is remembered in this browser, and all layers start ticked.\n\nAssets and IOCs come from the timeline: one is drawn only when it is attached to an event included in the graph (events with the False positive verdict are left out). An asset or IOC on no such event is missing from the map, whatever links it has - except an asset with an open vulnerability while the Vulnerabilities layer is on.",
-      "items": [
-        {"name": "Assets", "text": "Case assets, drawn with their type's icon; a compromised asset uses the type's compromised icon."},
-        {"name": "IOCs", "text": "Case indicators, drawn with the virus icon."},
-        {"name": "Notes (violet boxes)", "text": "Notes recorded as a source of an IOC. A note with no such record is not drawn, and notes have no link to assets or evidence. A note box floats unconnected when its IOC is not on the map."},
-        {"name": "Evidence (amber boxes)", "text": "Evidence items linked to an asset. Evidence linked to no asset is not drawn; a box floats unconnected when its asset is not on the map."},
-        {"name": "Vulnerabilities (ellipses)", "text": "Catalogue entries (CVEs and other kinds) with an open finding - under analysis, affected or mitigated - on a case asset: one ellipse each, coloured by its severity (critical red, high orange, medium yellow, low blue, otherwise grey), with a line to each asset it affects. Patched and dismissed findings are not drawn."}
-      ],
-      "aka": ["knowledge map", "graph", "nodes", "filter"],
-      "wiki": "Knowledge-Map#layers"
+    "graph.search": {
+      "title": "Searching the graph",
+      "text": "Words match an object's name, type, description, IP or domain. A term narrows the search: kind:asset or kind:ioc (also event, evidence, note, alert, case, vulnerability), type:, tag:, flag:, tlp:, status: (an asset's compromise status), criticality: and analysis:. A leading minus excludes (-kind:ioc); \"double quotes\" keep spaces. The matches are highlighted and the rest is dimmed; Enter zooms to the matches. The count also says how many objects off the canvas match.",
+      "aka": ["filter", "kind:", "tag:", "flag:", "query"],
+      "wiki": "Knowledge-Map"
     },
-    "graph.edges": {
-      "title": "Graph links",
-      "text": "The counter shows how many nodes and lines are drawn for the layers ticked. Hover a line to see the event or link it stands for.",
+    "graph.data": {
+      "title": "Data layers",
+      "text": "Assets and IOCs are always on the graph. A layer adds one more kind of object, joined to the assets and IOCs it concerns; the choice is remembered in this browser, per case.",
       "items": [
-        {"name": "Timeline link", "text": "Both objects are attached to the same timeline event. Solid between two assets, dashed when an IOC is at either end. Two IOCs are joined only when they are the only two objects on that event."},
-        {"name": "Note to IOC (violet, dashed)", "text": "The note is a recorded source of the IOC."},
-        {"name": "Evidence to asset (amber, dashed)", "text": "The evidence item is linked to the asset."},
-        {"name": "IOC to asset (grey, dashed)", "text": "An IOC-asset link. Not drawn when a timeline link already joins the same two."}
+        {"name": "Timeline events", "text": "The events included in the graph (False positive events are left out), joined to the assets and IOCs they name."},
+        {"name": "Evidence", "text": "Evidence items linked to an asset."},
+        {"name": "Notes", "text": "Notes recorded as a source of an IOC."},
+        {"name": "Alerts", "text": "The alerts attached to the case, joined to the case's assets and IOCs they carry (the same object, or one with the same type and value / name). Needs the alerts_read permission and access to the alert's customer."},
+        {"name": "Other cases", "text": "The other cases you can open that hold the same IOC (type and value) or asset (type and name)."},
+        {"name": "Vulnerabilities", "text": "Catalogue entries with an open finding (under analysis, affected or mitigated) on a case asset, coloured by severity."}
       ],
-      "aka": ["edges", "links", "lines", "event", "direct link"],
-      "wiki": "Knowledge-Map#edge-kinds"
+      "aka": ["layers", "timeline events", "evidence", "notes", "alerts", "other cases", "vulnerabilities"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.relations": {
+      "title": "Relations on the graph",
+      "text": "A line joins two of the case's objects. An object is on the canvas when a line touches it or when you added it; the others wait in the list off the canvas.",
+      "items": [
+        {"name": "Stored", "text": "Drawn by an analyst, or sent by a module or an import through the API. Drawn with its type's colour and line, an arrow when the type has a direction. Edited, turned around and deleted from the details panel (full access to the case)."},
+        {"name": "Seen together", "text": "Both objects are on the same timeline event included in the graph; the more events, the thicker the line. Two IOCs are joined only when they are the only two objects on that event. Changed on the timeline."},
+        {"name": "IOC-asset link", "text": "An IOC linked to an asset on the IOC or Assets page, shown as Related to. Changed on those pages."},
+        {"name": "To review", "text": "A suggestion (a module or an import can send one): amber dotted until someone accepts or rejects it. Rejected ones are hidden unless View -> Show rejected is on, and kept so they are not suggested again."},
+        {"name": "Bundled", "text": "Several relations between the same two objects drawn as one line marked x2, x3...; click it to see each. View -> Bundle parallel relations turns it off."}
+      ],
+      "aka": ["edges", "links", "lines", "seen together", "pending", "rejected", "bundle"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.relation_types": {
+      "title": "Relation types",
+      "text": "What a relation says: a label, an identifier (its name, used by the API and the exports), a direction or none, a colour and a line style, and the STIX 2.1 relationship_type it exports as. They are defined in Settings -> Graph relations (the graph_relations_manage permission); the fifteen built-ins can be edited and reordered but not deleted, and a type a relation uses cannot be deleted. Seen together is drawn from the timeline and is never offered for drawing.",
+      "aka": ["relation types", "graph relations", "related to", "executed on", "lateral movement"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.offcanvas": {
+      "title": "Objects off the canvas",
+      "text": "The case's assets and IOCs not drawn: no line touches them, or you removed them. Click one to add it, or add every one the filter and the tabs list. What you add or remove is remembered in this browser, per case; View -> Show assets / IOCs without relations draws them all.",
+      "aka": ["off canvas", "add existing", "hidden objects"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.paths": {
+      "title": "Path finder",
+      "text": "The chains of relations joining two objects on the canvas, shortest first (at most 20, at most the hops set). Follow directions takes a directed relation only from its source to its target; undirected relations and Seen together go both ways. Click a path to highlight it.",
+      "aka": ["paths", "route", "shortest path", "hops"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.stix": {
+      "title": "STIX export of the graph",
+      "text": "A STIX 2.1 bundle of the case's IOCs whose TLP allows sharing (GREEN or CLEAR) as indicators, and of the accepted relations between two of them, each with its type's STIX relationship. Assets carry no TLP and are left out, with every relation touching one; relations to review and rejected ones are never exported. The export says how many IOCs and relations were left out.",
+      "aka": ["stix", "export", "tlp", "bundle"],
+      "wiki": "Knowledge-Map"
     }
   }
 }

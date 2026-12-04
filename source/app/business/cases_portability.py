@@ -234,6 +234,10 @@ def export_case_for_portability(case_id: int) -> dict:
             'custom_attributes': ev.custom_attributes,
         })
 
+    # iris-ng 2026-12-03: the case graph's stored relations, each end by the key the import links by (an IOC's
+    # value, an asset's name) and the type by its name (an optional block: an older import ignores it)
+    graph_block = _export_graph_relations(case_id)
+
     return {
         'schema_version': SCHEMA_VERSION,
         'exported_at': datetime.datetime.utcnow().isoformat(),
@@ -249,7 +253,74 @@ def export_case_for_portability(case_id: int) -> dict:
         'tasks': tasks_block,
         'evidences': evidences_block,
         'timeline': timeline_block,
+        'graph_relations': graph_block,
     }
+
+
+def _export_graph_relations(case_id):
+    from app.datamgmt.case.case_graph_relations_db import relation_ends
+    from app.datamgmt.case.case_graph_relations_db import stored_relations
+    names = {a.asset_id: a.asset_name for a in CaseAssets.query.filter(CaseAssets.case_id == case_id).all()}
+    values = {i.ioc_id: i.ioc_value for i in Ioc.query.filter(Ioc.case_id == case_id).all()}
+
+    def end(e):
+        kind, ref = e
+        return {'kind': kind, 'name': names.get(ref)} if kind == 'asset' else {'kind': kind, 'value': values.get(ref)}
+
+    out = []
+    for rel in stored_relations(case_id):
+        source, target = relation_ends(rel)
+        out.append({'type': rel.relation_type.name if rel.relation_type else None, 'source': end(source),
+                    'target': end(target), 'origin': rel.origin, 'status': rel.status, 'note': rel.note,
+                    'confidence': rel.confidence})
+    return out
+
+
+def _import_graph_relations(case_id, rows, asset_name_to_id, ioc_value_to_id, user_id, warnings):
+    """The export's graph relations, linked by the keys the import uses (an IOC's value, an asset's name). A relation
+    whose type is unknown here, or whose end did not come in, is left out with a warning. Returns the count."""
+    from app.business.graph_relation_types import type_by_ref
+    from app.datamgmt.case.case_graph_relations_db import find_relation
+    from app.datamgmt.case.case_graph_relations_db import normalise_ends
+    from app.datamgmt.case.case_graph_relations_db import set_relation_ends
+    from app.models import graph_relation_vocab as gv
+    from app.models.models import CaseGraphRelation
+    n = 0
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        t = type_by_ref(row.get('type')) if isinstance(row.get('type'), str) else None
+        if t is None or t.name in gv.DERIVED_TYPES:
+            warnings.append('Graph relation of unknown type %r left out' % (row.get('type'),))
+            continue
+        ends = []
+        for side in ('source', 'target'):
+            e = row.get(side) if isinstance(row.get(side), dict) else {}
+            if e.get('kind') == 'asset':
+                ref = asset_name_to_id.get(e.get('name'))
+            elif e.get('kind') == 'ioc':
+                ref = ioc_value_to_id.get(e.get('value'))
+            else:
+                ref = None
+            ends.append((e.get('kind'), ref) if ref is not None else None)
+        if None in ends or ends[0] == ends[1]:
+            warnings.append('Graph relation "%s" left out: an end did not come in' % t.label)
+            continue
+        source, target = normalise_ends(bool(t.directed), ends[0], ends[1])
+        if find_relation(case_id, t.id, source, target) is not None:
+            continue
+        conf = row.get('confidence')
+        rel = CaseGraphRelation(
+            case_id=case_id, type_id=t.id, created_by_id=user_id,
+            origin=row.get('origin') if row.get('origin') in gv.ORIGINS else 'import',
+            status=row.get('status') if row.get('status') in gv.STATUSES else 'accepted',
+            note=(row.get('note') or None) if isinstance(row.get('note'), str) else None,
+            confidence=conf if isinstance(conf, int) and not isinstance(conf, bool) and 0 <= conf <= 100 else None)
+        set_relation_ends(rel, source, target)
+        db.session.add(rel)
+        db.session.flush()
+        n += 1
+    return n
 
 
 # ---------------------------------------------------------------------------
@@ -524,7 +595,7 @@ def import_case_from_portability_dict(payload: dict) -> dict:
     counts = {
         'notes': 0, 'directories': 0, 'iocs': 0, 'assets': 0, 'tasks': 0,
         'evidences': 0, 'timeline_events': 0, 'asset_ioc_links': 0,
-        'event_asset_links': 0, 'event_ioc_links': 0,
+        'event_asset_links': 0, 'event_ioc_links': 0, 'graph_relations': 0,
     }
 
     # Lookup caches per import
@@ -722,6 +793,10 @@ def import_case_from_portability_dict(payload: dict) -> dict:
                 event_id=new_event.event_id, ioc_id=ioc_id, case_id=case_id
             ))
             counts['event_ioc_links'] += 1
+
+    # --- Graph relations (iris-ng 2026-12-03) ---------------------------
+    counts['graph_relations'] = _import_graph_relations(case_id, payload.get('graph_relations'), asset_name_to_id,
+                                                        ioc_value_to_id, user_id, warnings)
 
     db.session.commit()
 

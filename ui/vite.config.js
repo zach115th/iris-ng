@@ -234,6 +234,11 @@ export default defineConfig(({ mode }) => {
                         dest: 'assets/js/plugin/vis/',
                     },
                     {
+                        // iris-ng 2026-12-03: the case Graph tab's canvas (MIT; no dependency, no eval)
+                        src: 'node_modules/cytoscape/dist/cytoscape.min.js',
+                        dest: 'assets/js/plugin/cytoscape/',
+                    },
+                    {
                         src: 'node_modules/vis-timeline/standalone/umd/vis-timeline-graph2d.min.js',
                         dest: 'assets/js/plugin/vis/',
                         rename: 'vis.graph.js'

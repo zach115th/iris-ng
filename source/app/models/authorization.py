@@ -88,6 +88,9 @@ class Permissions(enum.Enum):
     # iris-ng (GitHub #37, 2026-12-02): Settings -> AI Prompts, the system prompts every AI feature sends.
     ai_prompts_manage = 0x2000000
 
+    # iris-ng 2026-12-03: Settings -> Graph relations, the relation types drawn on the case Graph tab.
+    graph_relations_manage = 0x4000000
+
 
 class Organisation(db.Model):
     __tablename__ = 'organisations'

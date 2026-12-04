@@ -281,6 +281,9 @@ def run_post_init(development=False):
             log.info("Creating base skills")
             create_safe_skills()
 
+            log.info("Creating the built-in graph relation types")
+            create_safe_graph_relation_types()
+
             log.info("Creating base alert resolution status")
             create_safe_alert_resolution_status()
 
@@ -1055,6 +1058,16 @@ def create_safe_skills():
                 is_active=True,
             ))
     db.session.commit()
+
+
+def create_safe_graph_relation_types():
+    """iris-ng 2026-12-03: the fifteen built-in relation types of the case Graph tab (the migration seeds them; a
+    missing one comes back here, at the end of the list). Never changes an existing type."""
+    from app.business.graph_relation_types import seed_builtins
+    added = seed_builtins(db.session)
+    db.session.commit()
+    if added:
+        log.info('Added graph relation types: %s' % ', '.join(added))
 
 
 def create_safe_alert_resolution_status():
