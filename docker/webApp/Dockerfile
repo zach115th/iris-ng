@@ -24,7 +24,7 @@
 # floating tag such as node:26-alpine drifts (a local build keeps whatever it
 # pulled first). Move it with docker-compose.dev.yml's new-ui service,
 # ci.yml's node-version and e2e's @types/node.
-FROM node:26.13.1-alpine3.24 AS compile-js-image
+FROM node:26.14.0-alpine3.24 AS compile-js-image
 
 COPY ui/ /ui
 
