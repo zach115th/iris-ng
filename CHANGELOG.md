@@ -11,6 +11,75 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.41.1] — 2026-12-04
+
+More of the case graph - selection and the panels' actions, the timeline events behind a relation, Materialise, Paste
+indicators - and a fix to Settings -> Graph relations. **One migration**, `e9c4b2a7d5f1` (on `a4d8e2f6c9b1`). Only the
+app image changes; the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Added
+- **Selection on the Graph tab.** A click on an object or a line selects it alone and opens its details; Shift (or
+  Ctrl / Cmd) and a click adds it to the selection or takes it out, and Shift and a drag selects what a box holds; a
+  click on the background clears it.
+  - **An object's details:** Focus (everything but the object and what touches it dimmed, a bar to clear it), Expand
+    (the related objects off the canvas come back, its folded IOCs unfold), Pin / Unpin, Hide, Paths, Connect,
+    Relation; its first and last seen and the timeline events that name it, each linked, with one link opening them
+    all in the timeline.
+  - **A relation's card:** its two ends, its type, a review status (stored relations only), who added it and when,
+    first and last seen, its events; Accept, Reject, Edit, Reverse and Delete on a stored relation, Materialise on a
+    *Seen together* line. A line bundling several relations shows one card each.
+  - **Several selected:** what they are, Zoom to, Pin / Unpin, Hide, Clear, the list of what is selected (one taken
+    out, or one kept alone) and the events of them all with one link. At full access, **Act on them**: create a task
+    about them (the objects listed in its description), add a tag to every asset and IOC, flag the assets (with a
+    reason or an approved decision when the flag asks for one), delete the stored relations among them (*Seen
+    together* lines and IOC-asset links are never touched).
+- **The timeline events behind a relation.** A stored relation keeps the timeline events that support it, at most 100.
+  Add relation and Edit list the events of the two objects to tick, and find any other event of the case by words of
+  its title or by `#id`. First and last seen of a relation, of an object and of a *Seen together* line come from
+  their events.
+- **Materialise** turns a *Seen together* line - two objects on the same timeline events - into a stored *Seen
+  together* relation, accepted, with those events, kept whatever the timeline does afterwards. Edit keeps its type; no
+  other relation can become *Seen together*.
+- **Paste indicators** (an asset's details): text pasted from a report, an e-mail or a log lists the IP addresses (v4
+  and v6), domains, URLs, e-mail addresses and MD5 / SHA-1 / SHA-256 / SHA-512 hashes it holds, defanged forms
+  (`hxxp`, `[.]`, `[at]`) read back, each once, file names such as `invoice.pdf` not taken for domains. The list shows
+  the IOC type each would get, the case's own IOC it would reuse and whether it is linked already; uncheck or retype,
+  then pick the TLP of the new IOCs (amber by default) and the relation: *Related to* (the default) links each IOC to
+  the asset as the IOC page does, any other type stores a relation from the asset or, with *The IOC -> the asset*, to
+  it. New IOCs are created as on the IOC page (validation, hooks, history); one refused is reported and the others
+  still land, and pasting again creates and links nothing more. At most 200,000 characters and 200 indicators.
+- Help: the glossary terms *Timeline events on the graph* and *Paste indicators linked to an asset*; the graph's
+  other texts follow the new panels.
+
+### Fixed
+- **Settings -> Graph relations:** only the first relation type could be selected - a click or Enter on any other row
+  left the first one open, so the other types could not be opened, edited, moved or deleted from the page. Each row
+  now opens its own details.
+
+### Changed
+- A case export carries each relation's events (by their position in the export's timeline) and the import gives
+  them back; a materialised *Seen together* relation is imported too. An IOC merge that drops a repeated relation gives
+  its events to the relation it repeats.
+
+### Compatibility
+- **Migration `e9c4b2a7d5f1`:** the table `case_graph_relation_event` (one row per relation and event; both foreign
+  keys delete the row with the relation or the event; an index on the event). Nothing existing changes.
+- **API:** every existing call answers as before. `POST /api/v2/cases/<cid>/graph/relations` and
+  `PUT .../graph/relations/<id>` take an optional `events` list (event ids of the case; on `PUT` it replaces them,
+  `[]` clears them; an event of another case answers 404 `event_not_in_case`). In `GET .../graph` a stored relation
+  gains `events` (a count), `event_ids`, `first_seen` and `last_seen`, an object `last_seen`, `events` and
+  `event_ids`, a *Seen together* pair `first_seen` and `last_seen`, and the reply an `events` map of the events it
+  names. New: `GET /api/v2/cases/<cid>/graph/events?q=` (read access; newest first, at most 25, `truncated`), and at
+  full access `POST .../graph/relations/materialise`, `POST .../graph/tags` and `POST .../graph/paste-indicators`
+  (`dry_run: true` answers the list without creating anything). A case export's `graph_relations` entries gain
+  `events`; an older import ignores it.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.41.1`, the 2.41.1 images, or chart 1.41.1. The migration runs at the first start
+  (`update.sh` dumps the database first).
+
+---
+
 ## [IRIS-NG-v2.41.0] — 2026-12-04
 
 A case graph with typed relations, and the Settings pages grouped in the sidebar. **One migration**, `a4d8e2f6c9b1`
