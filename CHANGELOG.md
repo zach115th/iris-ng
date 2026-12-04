@@ -11,6 +11,78 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.41.0] — 2026-12-04
+
+A case graph with typed relations, and the Settings pages grouped in the sidebar. **One migration**, `a4d8e2f6c9b1`
+(on `c7f2e9a4d1b3`). Only the app image changes; the nginx and database images, the chart's templates and the
+guest-portal tunnel agent do not.
+
+### Added
+- **Relations on the case Graph tab.** Draw a typed relation between two of a case's objects - an asset or an IOC at
+  each end: *Related to*, *Connected to*, *Authenticated to*, *Lateral movement*, *Executed on*, *Dropped*,
+  *Downloaded from*, *Resolves to*, *Beacons to*, *Exfiltrated to*, *Owns account*, *Same as*, *Parent of*, *Involved
+  in*, or a type of your own. A relation keeps who made it (an analyst; through the API also a module or an import),
+  an optional note, and whether it is accepted, to review or rejected. Reading the graph needs read access to the
+  case, changing a relation full access. An IOC merge moves the merged IOC's relations to the one kept, the case
+  export and import carry them, and deleting the asset, the IOC or the case deletes them.
+- **A new Graph tab.** Besides the stored relations it draws the IOC-asset links (as *Related to*) and the timeline:
+  two objects on the same event included in the graph are *Seen together*, the line thicker with more events. An
+  object is on the canvas when a line touches it or when you add it; the others wait in a list off the canvas. On the
+  toolbar:
+  - a **search** - words, and `kind:`, `type:`, `tag:`, `flag:`, `tlp:`, `status:`, `criticality:`, `analysis:`
+    terms, a minus to exclude;
+  - **Data** layers - timeline events, evidence, notes, alerts, other cases (those you can open), vulnerabilities;
+  - **layouts** - force-directed, hierarchical, chronological, radial around the selection, grid, grouped by kind,
+    type, compromise status, TLP or first tag; positions can be locked and objects pinned;
+  - **View** - overlays for compromise, asset flags, the criticality of the Customer Assets registry, analysis status,
+    TLP and the other cases an object is seen in; parallel relations bundled into one line (x2, x3...); relations to
+    review and rejected ones shown or not; an IOC fan-out above a number folded into one node;
+  - **Add** - an object from the list off the canvas, a new asset, a new IOC, a relation; a relation can also be drawn
+    from one object to another;
+  - a details panel (a relation is edited, accepted, rejected, turned around and deleted there), a path finder between
+    two objects, a legend, a minimap, full screen, and **Export** as PNG, JSON, a CSV of the relations or a STIX 2.1
+    bundle.
+  What is drawn, the layers and the view are remembered per case in the browser; `?focus=asset:<id>` (or `ioc:<id>`)
+  opens the tab on an object.
+- **Settings -> Graph relations** (Cases group): the relation types - label, name (the identifier of the API and the
+  exports), a direction or none, a colour, a line style and the STIX relationship type - added, edited, reordered and
+  deleted. The fifteen built-ins keep their name and cannot be deleted; a type in use cannot be deleted. Its own
+  permission, **`graph_relations_manage`** (Manage -> Groups), beside Server administrator.
+- **The STIX export of a case graph** carries the IOCs whose TLP allows sharing (GREEN, CLEAR) as indicators and the
+  accepted relations between two of them, each with its type's STIX relationship. Assets carry no TLP and stay out,
+  with every relation that touches one; relations to review and rejected ones are never exported. The reply counts
+  what was left out (`X-IRIS-TLP-Withheld`, `X-IRIS-Relations-Withheld`).
+
+### Changed
+- **The Settings pages are grouped in the sidebar.** The sidebar's Settings entry opens a menu of the administration
+  pages by area - Access, Cases, Alerts, War rooms, Integrations, AI and Platform - open on a settings page with that
+  page marked, folded elsewhere. It replaces the Manage IRIS rail beside each settings page, which gives the pages that
+  width back. An entry shows to the users who can open its page. Server settings stays one page: *Mail server* and
+  *AI backends* open its Mail and AI tabs (`?tab=`), and the address keeps the open tab. Labels are in sentence case;
+  the help texts, two built-in tutorials and the MFA reset message name the pages by them.
+- The Graph tab is drawn with **Cytoscape.js 3.35.0** (MIT), installed by the UI build from npm like the other
+  libraries; the alert graph and the visual timeline stay on vis. The page needs no `'unsafe-eval'`.
+
+### Compatibility
+- **Migration `a4d8e2f6c9b1`:** the tables `graph_relation_type` (the fifteen built-in types seeded; one missing is
+  added again at the next start) and `case_graph_relation`, with their CHECKs and unique indexes. Nothing existing
+  changes.
+- **Permission `graph_relations_manage` (0x4000000):** the Administrators group gets it at the next start; no migration
+  grants it to another group.
+- **API:** `GET /case/graph/getdata` is unchanged. New: `GET /api/v2/cases/<cid>/graph[?layers=...]`,
+  `POST /api/v2/cases/<cid>/graph/relations`, `GET` / `PUT` / `DELETE /api/v2/cases/<cid>/graph/relations/<id>`,
+  `GET /api/v2/cases/<cid>/graph/stix`, `GET /api/v2/manage/graph-relations` (and `/vocab`), and `POST` / `PUT` /
+  `DELETE` / `reorder` on the relation types for `graph_relations_manage` or server administrators. A case export
+  gains a `graph_relations` list; an older import ignores it.
+- The Graph tab's old layer choice in the browser (`irisGraphLayers`) is no longer read.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.41.0`, the 2.41.0 images, or chart 1.41.0. The migration runs at the first start
+  (`update.sh` dumps the database first). Grant `graph_relations_manage` in Manage -> Groups to the groups that should
+  manage the relation types.
+
+---
+
 ## [IRIS-NG-v2.40.1] — 2026-12-03
 
 A dependency release. **No migration** - the database head stays at `c7f2e9a4d1b3`. Only the app image changes; the
