@@ -11,8 +11,8 @@
     },
     {
       "title": "Open Settings -> Tutorials",
-      "body": "Tutorials are managed under **Settings -> Tutorials**. The built-in ones can be edited too: your version replaces the shipped one for everyone.",
-      "anchor": ["settings-tutorials"],
+      "body": "Tutorials are managed under **Settings -> Tutorials** in the sidebar (open **Settings** first if its list is folded). The built-in ones can be edited too: your version replaces the shipped one for everyone.",
+      "anchor": ["settings-tutorials", "settings-nav"],
       "goTo": "/manage/tutorials",
       "waitFor": {"kind": "page", "path": "/manage/tutorials"}
     },

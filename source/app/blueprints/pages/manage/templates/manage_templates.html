@@ -11,10 +11,6 @@
 {% if current_user.is_authenticated %}
 {{ form.hidden_tag() }}
 <div class="page-inner">
-{% set settings_active = 'report_templates' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content">
 
     {# iris-ng v3-parity Report Templates shell (maintainer direction,
        2026-09-02). Overlay, not rebuild: the list AND the detail pane render
@@ -156,8 +152,6 @@
         </div>
     </div>
     </div>{# /iris-rt-legacy #}
-    </div>{# /iris-msr-content #}
-</div>{# /iris-msr-wrap #}
 </div>{# pre-existing missing close: page-inner was never closed, leaving the
            modal structurally inside it (15 opens / 14 closes before this fix) #}
     <div class="modal fade " tabindex="-1" role="dialog" id="modal_add_report_template" data-bs-backdrop="true">

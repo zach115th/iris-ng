@@ -42,7 +42,7 @@
     },
     {
       "title": "Pick a template",
-      "body": "Pick a report template and click **Generate**: the report opens in a new tab. No template in the list? An administrator uploads one under **Settings -> Report Templates**; close the dialog and click Next.",
+      "body": "Pick a report template and click **Generate**: the report opens in a new tab. No template in the list? An administrator uploads one under **Settings -> Report templates**; close the dialog and click Next.",
       "anchor": ["#select_report"]
     },
     {

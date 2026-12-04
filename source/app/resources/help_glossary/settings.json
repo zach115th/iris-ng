@@ -2,10 +2,11 @@
   "group": "Settings",
   "order": 100,
   "terms": {
-    "settings.rail": {
-      "title": "Manage IRIS menu",
-      "text": "The administration pages. Each entry appears only to users who hold the permission behind it: most need Server administrator; Customers needs Customers read, Case Templates needs Case templates read and Activities an activities-read permission. DIM Tasks, the background jobs that modules and pipelines ran with their results, is listed for everyone and opens with the Standard user permission.",
-      "aka": ["administration", "admin", "advanced", "manage"]
+    "settings.menu": {
+      "title": "Settings menu",
+      "text": "The administration pages, under Settings in the sidebar, in groups: Access, Cases, Alerts, War rooms, Integrations, AI and Platform. Each entry appears only to users who can open its page: most need Server administrator, others a permission of their own (Access control lists them). AI backends and Mail server open those tabs of Server settings. Settings shows once you can open any entry but Activities and DIM tasks; DIM tasks, the background jobs that modules and pipelines ran, is then listed for everyone.",
+      "aka": ["administration", "admin", "advanced", "manage", "manage iris"],
+      "page_only": true
     },
     "settings.proxy": {
       "title": "Server proxy",
@@ -111,7 +112,7 @@
     },
     "aib.prompts": {
       "title": "AI prompts",
-      "text": "The system prompt each AI feature sends with its request: what to do with the case data, and the exact format of the reply. Settings -> AI Prompts lists every feature's prompts; a customized prompt is used instead of the shipped one until it is reverted. AI answers are cached by their prompt: after a change the next run asks the model again, and reverting finds the answers cached for the shipped prompt. The Prompts column of the per-feature table says which features run a customized prompt.",
+      "text": "The system prompt each AI feature sends with its request: what to do with the case data, and the exact format of the reply. Settings -> AI prompts lists every feature's prompts; a customized prompt is used instead of the shipped one until it is reverted. AI answers are cached by their prompt: after a change the next run asks the model again, and reverting finds the answers cached for the shipped prompt. The Prompts column of the per-feature table says which features run a customized prompt.",
       "aka": ["prompt", "system prompt", "instructions", "custom prompt", "prompt engineering"]
     },
     "aip.reply_format": {
@@ -273,7 +274,7 @@
     },
     "module.add": {
       "title": "Add a module",
-      "text": "Enter the name of a Python package already installed in the server's image (for example iris_check_module); nothing is downloaded. IRIS-NG imports it, runs a health check (its interface version must be in the range shown under Settings -> System, and its type and pipelines must be valid), registers it with its default configuration and subscribes its hooks. It starts enabled, but is switched off while any mandatory parameter is empty.",
+      "text": "Enter the name of a Python package already installed in the server's image (for example iris_check_module); nothing is downloaded. IRIS-NG imports it, runs a health check (its interface version must be in the range shown under Settings -> Server settings -> System, and its type and pipelines must be valid), registers it with its default configuration and subscribes its hooks. It starts enabled, but is switched off while any mandatory parameter is empty.",
       "aka": ["install module", "register module", "pip package"]
     },
     "module.status": {
@@ -293,7 +294,7 @@
     },
     "module.interface_version": {
       "title": "Interface version",
-      "text": "The version of the module interface the module was written for. The server accepts modules within the range shown under Settings -> System (Min. and Max. module interface version); a module outside it fails its health check when added.",
+      "text": "The version of the module interface the module was written for. The server accepts modules within the range shown under Settings -> Server settings -> System (Min. and Max. module interface version); a module outside it fails its health check when added.",
       "aka": ["interface", "compatibility"]
     },
     "module.hooks": {
@@ -319,7 +320,7 @@
     },
     "module.remove": {
       "title": "Remove module",
-      "text": "Deletes the module's registration, its hook subscriptions and its saved configuration. The package stays installed on the server and can be added again, with its default configuration. A bundled module is registered again, disabled, at the next boot unless Prevent post-init step to register default modules is ticked under Settings -> General.",
+      "text": "Deletes the module's registration, its hook subscriptions and its saved configuration. The package stays installed on the server and can be added again, with its default configuration. A bundled module is registered again, disabled, at the next boot unless Prevent post-init step to register default modules is ticked under Settings -> Server settings -> General.",
       "aka": ["delete module", "uninstall"]
     },
     "module.misp": {

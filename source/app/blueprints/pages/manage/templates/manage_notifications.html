@@ -8,10 +8,6 @@
 {% block content %}
 {% if current_user.is_authenticated %}
 <div class="page-inner">
-{% set settings_active = 'notifications' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content">
 <form style="display:none;">{{ form.hidden_tag() }}</form>
     <div class="card">
         <div class="card-header">
@@ -68,8 +64,6 @@
                                 </div>
         </div>
     </div>
-</div>{# /iris-msr-content #}
-</div>{# /iris-msr-wrap #}
 </div>
 {% endif %}
 {% endblock content %}

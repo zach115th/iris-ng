@@ -30,7 +30,7 @@
     },
     "profile.mfa": {
       "title": "Multi-factor authentication",
-      "text": "When an administrator enforces MFA (Settings -> Security), signing in also asks for a six-digit code from an authenticator app (TOTP). Set up MFA enrols your app from a QR code, confirmed with a code and your password; Reset MFA replaces the enrolled app. There are no recovery codes: if you lose the app, an administrator has to reset it.\n\nThe built-in administrator and service accounts are exempt and never asked; single sign-on (OIDC) logins skip the code.",
+      "text": "When an administrator enforces MFA (Settings -> Server settings -> Security), signing in also asks for a six-digit code from an authenticator app (TOTP). Set up MFA enrols your app from a QR code, confirmed with a code and your password; Reset MFA replaces the enrolled app. There are no recovery codes: if you lose the app, an administrator has to reset it.\n\nThe built-in administrator and service accounts are exempt and never asked; single sign-on (OIDC) logins skip the code.",
       "wiki": "Multi-Factor-Authentication",
       "aka": ["mfa", "2fa", "totp", "authenticator", "exempt", "two-factor"]
     },
@@ -75,7 +75,7 @@
     },
     "notif.email": {
       "title": "E-mail notifications",
-      "text": "E-mail goes out only when an administrator has turned on \"Enable outbound notification emails\" and configured SMTP (Settings -> Mail); until then the E-mail switches are kept but nothing is sent. Each message goes to the recipient's account e-mail address. Turning that setting off also stops messages already queued.",
+      "text": "E-mail goes out only when an administrator has turned on \"Enable outbound notification emails\" and configured SMTP (Settings -> Mail server); until then the E-mail switches are kept but nothing is sent. Each message goes to the recipient's account e-mail address. Turning that setting off also stops messages already queued.",
       "wiki": "Notifications#channels-your-preferences-over-org-defaults",
       "aka": ["email", "smtp", "mail", "outbound"]
     },
@@ -99,7 +99,7 @@
     },
     "notif.update_available": {
       "title": "Newer release available",
-      "text": "The server checks the project's latest release on GitHub (at most every six hours per server process) and shows this strip on every page but Home when that release is newer than the version running here. The x hides it in this browser until the next release. Release notes and How to upgrade are shown to server administrators only; they can turn the check off under Settings -> System -> Updates.",
+      "text": "The server checks the project's latest release on GitHub (at most every six hours per server process) and shows this strip on every page but Home when that release is newer than the version running here. The x hides it in this browser until the next release. Release notes and How to upgrade are shown to server administrators only; they can turn the check off under Settings -> Server settings -> System -> Updates.",
       "wiki": "Getting-Started#update-notifications",
       "aka": ["update", "upgrade", "release", "version"]
     },

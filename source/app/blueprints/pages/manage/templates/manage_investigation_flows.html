@@ -12,10 +12,6 @@
 {% if not can_write %}<style>.iris-flw-del, .fw-step-up, .fw-step-down, .fw-step-del { display: none !important; }</style>{% endif %}
 {% if current_user.is_authenticated %}
 <div class="page-inner">
-{% set settings_active = 'investigation_flows' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content">
 <form style="display:none;">{{ form.hidden_tag() }}</form>
     <div class="card">
         <div class="card-header">
@@ -105,8 +101,6 @@
 
         </div>
     </div>
-</div>{# /iris-msr-content #}
-</div>{# /iris-msr-wrap #}
 </div>
 {% endif %}
 {% endblock content %}

@@ -10,10 +10,6 @@
 
 {{ form.hidden_tag() }}
 <div class="page-inner">
-{% set settings_active = 'server_settings' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content">
     <div class="row">
         <div class="col-md-12">
             <div class="card">
@@ -721,8 +717,6 @@
             </div>{# /card #}
         </div>
     </div>
-</div>{# /iris-msr-content #}
-</div>{# /iris-msr-wrap #}
 </div>
 
 <div class="modal" tabindex="-1" role="dialog" id="modal_updates" data-bs-backdrop="true">
@@ -752,19 +746,43 @@
 <script src="/static/assets/js/iris/manage.server.settings.js"></script>
 <script src="/static/assets/js/iris/manage.mail.js"></script>
 <script>
-// Restore the last-active settings tab across page loads.
+// The tab to open: `?tab=` (the sidebar's AI backends / Mail server, or a copied link) wins over the last-active tab
+// (localStorage). The sidebar's Settings menu follows the open tab - AI -> AI backends, Mail -> Mail server, any other
+// -> Server settings (business/settings_nav.py TAB_ITEM) - and the address keeps `?tab=` so a reload opens it again.
 (function () {
     var TAB_KEY = 'iris_srv_settings_tab';
-    var saved = localStorage.getItem(TAB_KEY);
-    if (saved) {
-        var el = document.querySelector('#srvSettingsTabs a[href="' + saved + '"]');
+    var TABS = ['general', 'security', 'ai', 'analyst', 'mail', 'storage', 'system', 'sponsor'];
+    var NAV = {ai: 'ai_backends', mail: 'mail_server'};
+    // a name re-derived from the closed list, never the text read from the address or the storage
+    function tabName(v) {
+        var i = TABS.indexOf(String(v == null ? '' : v).replace(/^#tab-/, ''));
+        return i < 0 ? null : TABS[i];
+    }
+    function follow(name) {
+        var key = Object.prototype.hasOwnProperty.call(NAV, name) ? NAV[name] : 'server_settings';
+        document.querySelectorAll('#iris-snav-list .iris-snav-item').forEach(function (a) {
+            var on = a.getAttribute('data-snav') === key;
+            a.classList.toggle('active', on);
+            if (on) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
+        });
+        var url = new URL(window.location.href);
+        url.searchParams.set('tab', name);
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
+    // bound before the restore: a tab link has no fade, so Bootstrap fires shown.bs.tab while show() runs
+    $('#srvSettingsTabs a').on('shown.bs.tab', function (e) {
+        var name = tabName(e.target.getAttribute('href'));
+        if (!name) { return; }
+        localStorage.setItem(TAB_KEY, '#tab-' + name);
+        follow(name);
+    });
+    var name = tabName(new URLSearchParams(window.location.search).get('tab')) || tabName(localStorage.getItem(TAB_KEY));
+    if (name && name !== 'general') {
+        var el = document.getElementById('tab-' + name + '-tab');
         // Bootstrap 5's own API: its jQuery plugins exist only from DOMContentLoaded, and this runs while the page
         // parses (slice 5.2a; $(el).tab('show') threw "tab is not a function" and stopped the rest of this script)
         if (el) { bootstrap.Tab.getOrCreateInstance(el).show(); }
     }
-    $('#srvSettingsTabs a').on('shown.bs.tab', function (e) {
-        localStorage.setItem(TAB_KEY, e.target.getAttribute('href'));
-    });
 })();
 
 // iris-next: keep hidden mirrors in sync with their checkboxes so

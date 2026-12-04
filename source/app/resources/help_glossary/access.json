@@ -25,10 +25,10 @@
         {"name": "investigation_flows_read / investigation_flows_write", "text": "Open Settings -> Investigation flows and read the flows / also add, edit, test, deploy and delete them."},
         {"name": "vulnerabilities_delete", "text": "Merge and delete entries of the vulnerability catalogue (anyone signed in reads and edits it)."},
         {"name": "customer_assets_manage", "text": "Delete Customer Assets registry entries, import a CSV into it and scan the cases and alerts into it."},
-        {"name": "asset_flags_manage", "text": "Open Settings -> Asset Flags: define, edit, reorder and delete the flags set on case assets, and see how many assets carry each."},
+        {"name": "asset_flags_manage", "text": "Open Settings -> Asset flags: define, edit, reorder and delete the flags set on case assets, and see how many assets carry each."},
         {"name": "tutorials_manage", "text": "Open Settings -> Tutorials: write, import, try, publish and delete tutorials."},
         {"name": "banners_manage", "text": "Open Settings -> Banners: add, edit and delete the announcement banners."},
-        {"name": "ai_prompts_manage", "text": "Open Settings -> AI Prompts: edit, restore and revert the system prompts the AI features send. A prompt shapes the AI output every analyst sees, on every case."}
+        {"name": "ai_prompts_manage", "text": "Open Settings -> AI prompts: edit, restore and revert the system prompts the AI features send. A prompt shapes the AI output every analyst sees, on every case."}
       ],
       "aka": ["rights", "roles", "privileges", "standard_user", "server_administrator", "admin"]
     },
@@ -81,7 +81,7 @@
     },
     "user.reset_mfa": {
       "title": "Reset MFA",
-      "text": "Clears this user's authenticator-app enrolment, so they set it up again at their next sign-in; use it when someone has lost their device. Shown while MFA is enforced (Settings -> Security). The built-in administrator and service accounts are never asked for a second factor, so the button is disabled for them.",
+      "text": "Clears this user's authenticator-app enrolment, so they set it up again at their next sign-in; use it when someone has lost their device. Shown while MFA is enforced (Settings -> Server settings -> Security). The built-in administrator and service accounts are never asked for a second factor, so the button is disabled for them.",
       "wiki": "Multi-Factor-Authentication#reset-a-single-user-instead",
       "aka": ["mfa", "2fa", "totp", "authenticator", "lost phone"]
     },

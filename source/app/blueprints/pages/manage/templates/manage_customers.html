@@ -13,10 +13,6 @@
     {% if current_user.is_authenticated %}
     {{ form.hidden_tag() }}
         <div class="page-inner">
-{% set settings_active = 'customers' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content">
 
     {# iris-ng v3-parity Customers shell (maintainer direction, 2026-09-02).
        Overlay, not rebuild: the master/detail renders from the SAME
@@ -168,8 +164,6 @@
                     </div><!-- /.modal-content -->
                 </div><!-- /.modal-dialog -->
             </div>
-        </div>{# /iris-msr-content #}
-</div>{# /iris-msr-wrap #}
 </div>
     {% endif %}
 

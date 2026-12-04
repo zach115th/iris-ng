@@ -9,10 +9,6 @@
 
 {% if current_user.is_authenticated %}
 <div class="page-inner">
-{% set settings_active = 'case_templates' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content">
 
     {# iris-ng v3-parity Case Templates shell (maintainer direction, 2026-09-02).
        Overlay, not rebuild: the template list renders from the SAME
@@ -309,8 +305,6 @@
         </div>
     </div>
     </div>{# /iris-ct-legacy #}
-</div>{# /iris-msr-content #}
-</div>{# /iris-msr-wrap #}
 </div>
     <div class="modal" tabindex="-1"  id="modal_case_template" data-bs-backdrop="true">
         <div class="modal-xxl modal-dialog" role="document">

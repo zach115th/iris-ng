@@ -10,10 +10,6 @@
 
 {% if current_user.is_authenticated %}
 <div class="page-inner">
-{% set settings_active = 'attributes' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content">
 
     {# iris-ng v3-parity Custom Attributes shell (maintainer direction, 2026-09-02).
        Overlay, not rebuild: the object-type list AND the schema editor render
@@ -226,8 +222,6 @@
         </div>
     </div>
     </div>{# /iris-attr-legacy #}
-</div>{# /iris-msr-content #}
-</div>{# /iris-msr-wrap #}
 </div>
     <div class="modal" tabindex="-1"  id="modal_add_attribute" data-bs-backdrop="true">
         <div class="modal-xxl modal-dialog" role="document">

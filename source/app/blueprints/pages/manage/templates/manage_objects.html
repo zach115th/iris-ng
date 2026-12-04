@@ -11,10 +11,6 @@
 {% if current_user.is_authenticated %}
 {{ form.hidden_tag() }}
 <div class="page-inner">
-{% set settings_active = 'objects' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content">
 
     {# iris-ng v3-parity Case Objects shell (maintainer direction, 2026-09-02).
        Overlay, not rebuild: the two-pane view renders from the SAME six list
@@ -388,8 +384,6 @@
     </div>
 
     </div>{# /iris-co-legacy #}
-</div>{# /iris-msr-content #}
-</div>{# /iris-msr-wrap #}
 </div>
     <div class="modal" tabindex="-1"  id="modal_add_type" data-bs-backdrop="true">
         <div class="modal-lg modal-dialog" role="document">

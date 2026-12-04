@@ -256,6 +256,23 @@ def tutorial_assets():
     return dict(tutorial_assets=_tutorial_assets)
 
 
+def _settings_nav(cid):
+    """includes/sidenav.html's Settings menu (business/settings_nav.py): the groups this user can open, the active
+    item for this request's path (and Server settings' `?tab=`), whether Settings shows and opens."""
+    from app import ac_current_user_has_permission as any_permission
+    from app.business import settings_nav
+    if not has_request_context() or not getattr(current_user, 'is_authenticated', False):
+        return {'groups': [], 'show': False, 'open': False, 'active': None}
+    return settings_nav.nav_state(request.path, request.args.get('tab'), cid,
+                                  lambda *names: any_permission(*[Permissions[n] for n in names]))
+
+
+@app.context_processor
+def settings_nav_context():
+    from app.business.settings_nav import icon_markup
+    return dict(settings_nav=_settings_nav, settings_nav_icon=icon_markup)
+
+
 def _update_user_case_ctx():
     """
     Retrieve a list of cases for the case selector

@@ -22,7 +22,7 @@
     },
     "ai.backend": {
       "title": "AI backend",
-      "text": "The model service that answers AI requests: an OpenAI-compatible endpoint, OpenAI itself or AWS Bedrock, each with its own model. Settings -> AI lists the backends; one is active for every feature, and a feature can be pinned to a different one.",
+      "text": "The model service that answers AI requests: an OpenAI-compatible endpoint, OpenAI itself or AWS Bedrock, each with its own model. Settings -> AI backends lists them; one is active for every feature, and a feature can be pinned to a different one.",
       "aka": ["provider", "model", "llm", "openai", "bedrock"],
       "wiki": "AI-Features#backend-configuration"
     }

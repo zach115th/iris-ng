@@ -11,10 +11,6 @@
 
 {% if current_user.is_authenticated %}
 <div class="page-inner">
-{% set settings_active = 'modules' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content">
 
     {# iris-ng v3-parity Modules shell (maintainer direction, 2026-09-02).
        Overlay, not rebuild: both panels render from the SAME
@@ -224,8 +220,6 @@
             </div><!-- /.modal-content -->
         </div><!-- /.modal-dialog -->
     </div>
-</div>{# /iris-msr-content #}
-</div>{# /iris-msr-wrap #}
 </div>
     {% endif %}
 

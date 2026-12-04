@@ -27,13 +27,13 @@
     },
     "inventory.overdue": {
       "title": "Overdue (retention)",
-      "text": "An In use drive whose case was closed longer ago than the retention period set under Settings -> Storage (each month counted as 30 days). The clock starts when the case closes, so a drive on an open case is never overdue, and with no retention period set nothing is flagged. The flag is a reminder to wipe the drive; it changes nothing by itself.",
+      "text": "An In use drive whose case was closed longer ago than the retention period set under Settings -> Server settings -> Storage (each month counted as 30 days). The clock starts when the case closes, so a drive on an open case is never overdue, and with no retention period set nothing is flagged. The flag is a reminder to wipe the drive; it changes nothing by itself.",
       "aka": ["retention", "overdue", "wipe due"],
       "wiki": "Evidence-Inventory#data-retention-policy"
     },
     "inventory.capacity": {
       "title": "Drive runway",
-      "text": "An estimate of how long your drives will last, assuming each new case needs one. Runway = effective supply / the average number of cases opened per month on the server over the rolling window (3 months unless set under Settings -> Storage). Effective supply = Wiped drives + Available drives (one wipe away) + In use drives whose case closed at least the retention period minus 30 days ago (only when a retention period is set).\n\nBelow the target runway (2 months unless set) it suggests how many drives to order; amber means under one and a half times the target.",
+      "text": "An estimate of how long your drives will last, assuming each new case needs one. Runway = effective supply / the average number of cases opened per month on the server over the rolling window (3 months unless set under Settings -> Server settings -> Storage). Effective supply = Wiped drives + Available drives (one wipe away) + In use drives whose case closed at least the retention period minus 30 days ago (only when a retention period is set).\n\nBelow the target runway (2 months unless set) it suggests how many drives to order; amber means under one and a half times the target.",
       "aka": ["capacity", "runway", "order drives", "supply"]
     },
     "inventory.barcode": {

@@ -7419,3 +7419,99 @@ input[type="file"]:focus-visible {
     text-decoration: none;
     opacity: .75;
 }
+
+/* The sidebar's Settings menu (includes/sidenav.html, business/settings_nav.py): the groups and items under the
+   Settings entry. Group headings in the sidebar's section-title style, smaller; items indented under the entry's
+   label, the open page's item marked as the Manage IRIS rail marked it. dark-theme.css colours every sidebar link
+   with !important, so the colours are set on the label and the icon, which take no inherited colour. */
+.sidebar .nav > .nav-item.iris-snav > a .iris-snav-chev {
+    flex: 0 0 auto;
+    margin-left: auto;
+    margin-right: 4px;
+    color: #8d9498;
+    transition: transform .2s;
+}
+
+.sidebar .nav > .nav-item.iris-snav > a[aria-expanded="true"] .iris-snav-chev {
+    transform: rotate(180deg);
+}
+
+#iris-snav-list {
+    padding: 0 12px 8px 34px;
+}
+
+.sidebar .nav > .nav-item.iris-snav .iris-snav-head {
+    padding: 10px 10px 4px 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8b8b99;
+}
+
+.sidebar .nav > .nav-item.iris-snav .iris-snav-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: auto;
+    margin: 0 0 1px 0;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.35;
+    background: transparent;
+}
+
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item > span {
+    color: #b8b8c4;
+    white-space: nowrap;
+}
+
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item > svg {
+    flex: 0 0 auto;
+    color: #b8b8c4;
+    opacity: 0.85;
+}
+
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item:hover,
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item:focus-visible {
+    background: rgba(139, 92, 246, 0.10);
+}
+
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item:hover > span,
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item:hover > svg,
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item:focus-visible > span,
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item:focus-visible > svg {
+    color: #e6e6ee;
+}
+
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item.active {
+    background: rgba(139, 92, 246, 0.16);
+}
+
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item.active > span,
+.sidebar .nav > .nav-item.iris-snav .iris-snav-item.active > svg {
+    color: #efeaff;
+}
+
+/* A minimized sidebar shows the Settings icon only; hovering opens the sidebar, and with it the list if it is open. */
+@media screen and (min-width: 991px) {
+    .sidebar_minimize .sidebar .sidebar-wrapper #iris-snav-list,
+    .sidebar_minimize .sidebar .sidebar-wrapper .nav-item.iris-snav > a .iris-snav-chev {
+        display: none;
+    }
+
+    .sidebar_minimize .sidebar:hover .sidebar-wrapper #iris-snav-list.show {
+        display: block;
+    }
+
+    .sidebar_minimize .sidebar:hover .sidebar-wrapper .nav-item.iris-snav > a .iris-snav-chev {
+        display: inline-block;
+    }
+}

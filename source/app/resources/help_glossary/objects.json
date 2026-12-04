@@ -4,7 +4,7 @@
   "terms": {
     "object.lookup_lists": {
       "title": "Case objects (lookup lists)",
-      "text": "The value lists analysts pick from: asset types, IOC types, case classifications, case states, evidence types and sectors. Only server administrators can change them, and an asset type, IOC type, classification, case state or evidence type still in use cannot be deleted.\n\nAt every start IRIS-NG re-creates the built-in values that are missing, matched by name (sectors by slug): evidence types always, the others only while Settings -> General \"Prevent post-init step to register default case objects again during boot\" is off. So deleting or renaming a built-in value only sticks with that setting on. Editing a description is always safe.",
+      "text": "The value lists analysts pick from: asset types, IOC types, case classifications, case states, evidence types and sectors. Only server administrators can change them, and an asset type, IOC type, classification, case state or evidence type still in use cannot be deleted.\n\nAt every start IRIS-NG re-creates the built-in values that are missing, matched by name (sectors by slug): evidence types always, the others only while Settings -> Server settings -> General \"Prevent post-init step to register default case objects again during boot\" is off. So deleting or renaming a built-in value only sticks with that setting on. Editing a description is always safe.",
       "aka": ["lookup", "taxonomy", "seeded values", "default objects", "case objects"]
     },
     "object.description": {

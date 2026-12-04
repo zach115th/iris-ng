@@ -5,10 +5,7 @@
 {% block content %}
 {% if current_user.is_authenticated %}
 <div class="page-inner">
-{% set settings_active = 'tutorials' %}
-<div class="iris-msr-wrap">
-{% include 'includes/manage_settings_rail.html' %}
-<div class="iris-msr-content iris-tut-page" id="iris-tut-editor">
+<div class="iris-tut-page" id="iris-tut-editor">
     {{ form.hidden_tag() }}
     <div class="card">
         <div class="card-header iris-tut-ed-head">
@@ -56,7 +53,6 @@
         </div>
     </div>
     <div class="iris-tut-toast" role="status" hidden></div>
-</div>
 </div>
 </div>
 {% endif %}

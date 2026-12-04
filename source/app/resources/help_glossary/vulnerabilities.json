@@ -79,7 +79,7 @@
     },
     "vuln.cve_org": {
       "title": "cve.org",
-      "text": "For a CVE, Fill from cve.org reads the public CVE record and fills the form: title, description, CVSS, CWEs, affected products, references, dates, and from CISA's data the KEV listing and the exploitation status. Only the CVE id is sent.\n\nSync refreshes an entry. A value you changed since the last sync is kept unless you choose to overwrite it. Settings -> System turns lookups off.",
+      "text": "For a CVE, Fill from cve.org reads the public CVE record and fills the form: title, description, CVSS, CWEs, affected products, references, dates, and from CISA's data the KEV listing and the exploitation status. Only the CVE id is sent.\n\nSync refreshes an entry. A value you changed since the last sync is kept unless you choose to overwrite it. Settings -> Server settings -> System turns lookups off.",
       "aka": ["sync", "lookup", "mitre", "cve record"]
     },
     "vuln.merge": {

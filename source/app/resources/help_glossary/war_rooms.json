@@ -248,7 +248,7 @@
     },
     "room.leadership_team": {
       "title": "The leadership team",
-      "text": "A room team named exactly leadership receives every published SitRep in full: its members in IRIS-NG and by email, its guests by email. When a room has no leadership team, or an empty one, the room's leads receive it instead. A default team named leadership under Settings -> War Room Teams gives every new room one, for its lead to fill.",
+      "text": "A room team named exactly leadership receives every published SitRep in full: its members in IRIS-NG and by email, its guests by email. When a room has no leadership team, or an empty one, the room's leads receive it instead. A default team named leadership under Settings -> War room teams gives every new room one, for its lead to fill.",
       "aka": ["leadership", "@leadership", "sitrep recipients"],
       "wiki": "War-Rooms#situation-reports"
     },
@@ -313,7 +313,7 @@
     },
     "sitrep.publish": {
       "title": "Publishing a SitRep",
-      "text": "Publishing (lead only) marks the SitRep as published and notifies the room once. The members of the room's leadership team get the full report, by default in IRIS-NG and by email; everyone else in the room gets a short notice; guests in the leadership team get the full report by email. Without a leadership team, or with an empty one, the room's leads get the full report. The publisher is not notified.\n\nThe SitRep stays editable; later edits are kept as revisions and notify nobody. Emails to users also need outbound notification emails switched on under Settings -> Mail.",
+      "text": "Publishing (lead only) marks the SitRep as published and notifies the room once. The members of the room's leadership team get the full report, by default in IRIS-NG and by email; everyone else in the room gets a short notice; guests in the leadership team get the full report by email. Without a leadership team, or with an empty one, the room's leads get the full report. The publisher is not notified.\n\nThe SitRep stays editable; later edits are kept as revisions and notify nobody. Emails to users also need outbound notification emails switched on under Settings -> Mail server.",
       "aka": ["publish", "leadership", "notification"],
       "wiki": "War-Rooms#situation-reports"
     },
@@ -382,7 +382,7 @@
     },
     "guest.room_address": {
       "title": "Room address on the guest portal",
-      "text": "Where guests reach this room: <portal address>/<slug>, or <address>/portal/r/<slug> when no portal address is set. A guest who has lost the invitation opens it and signs in with email and password.\n\nThe portal address comes from Settings -> Guest Portal: the Public URL, else the hostname a connected tunnel reports, else this instance's own address, which outside guests usually cannot reach. A lead sets the slug in the room's Edit dialog (lowercase letters, digits and hyphens; blank derives it from the name). A new slug changes the address; invitation links keep working.",
+      "text": "Where guests reach this room: <portal address>/<slug>, or <address>/portal/r/<slug> when no portal address is set. A guest who has lost the invitation opens it and signs in with email and password.\n\nThe portal address comes from Settings -> Guest portal: the Public URL, else the hostname a connected tunnel reports, else this instance's own address, which outside guests usually cannot reach. A lead sets the slug in the room's Edit dialog (lowercase letters, digits and hyphens; blank derives it from the name). A new slug changes the address; invitation links keep working.",
       "aka": ["slug", "portal address", "room url", "short link"],
       "wiki": "Guest-Portal#room-addresses",
       "guest": true

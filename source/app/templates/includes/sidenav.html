@@ -209,33 +209,50 @@
 								<span>Teams</span>
 							</a>
 						</li>
-						{# v3 parity (2026-08-31): the Advanced submenu became a single
-						   Settings entry opening the MANAGE IRIS rail
-						   (includes/manage_settings_rail.html). Teams stays a top-level
-						   MANAGE item above because it is deliberately visible to every
-						   analyst (skill coverage), while the Settings area carries the
-						   admin gates the submenu items carried. Entry visible with any
-						   rail-reachable permission; lands on Modules like v3. #}
-						{# GitHub #196: shown with any permission the rail has a page for, and landing on the first
-						   of those pages this user can open (Modules for an administrator, as before). #}
-						{% set _sp = std_permissions %}
-						{% if user_has_perm(_sp.server_administrator) %}{% set _settings_home = '/manage/modules' %}
-						{% elif user_has_perm(_sp.customers_read) %}{% set _settings_home = '/manage/customers' %}
-						{% elif user_has_perm(_sp.asset_flags_manage) %}{% set _settings_home = '/manage/asset-flags' %}
-						{% elif user_has_perm(_sp.case_templates_read) %}{% set _settings_home = '/manage/case-templates' %}
-						{% elif user_has_perm(_sp.mail_rules_read, _sp.mail_rules_write) %}{% set _settings_home = '/manage/mail-rules' %}
-						{% elif user_has_perm(_sp.clustering_rules_read, _sp.clustering_rules_write) %}{% set _settings_home = '/manage/clustering-rules' %}
-						{% elif user_has_perm(_sp.investigation_flows_read, _sp.investigation_flows_write) %}{% set _settings_home = '/manage/investigation-flows' %}
-						{% elif user_has_perm(_sp.banners_manage) %}{% set _settings_home = '/manage/banners' %}
-						{% elif user_has_perm(_sp.tutorials_manage) %}{% set _settings_home = '/manage/tutorials' %}
-						{% elif user_has_perm(_sp.ai_prompts_manage) %}{% set _settings_home = '/manage/ai-prompts' %}
-						{% else %}{% set _settings_home = '' %}{% endif %}
-						{% if _settings_home %}
-						<li class="nav-item">
-							<a href="{{ _settings_home }}?cid={{session['current_case'].case_id}}">
+						{# The Settings menu (2026-12-03: the administration pages grouped by area; it replaced the
+						   in-page Manage IRIS rail). One list, business/settings_nav.py GROUPS: an item shows to the users who
+						   can open its page; Settings shows when the user can open any item but Activities and DIM tasks
+						   (the rule since GitHub #196), opens on a settings page and stays folded elsewhere. Teams stays
+						   a MANAGE item above: every analyst sees it (skill coverage). #}
+						{% set _snav = settings_nav(session['current_case'].case_id) %}
+						{% if _snav.show %}
+						<li class="nav-item iris-snav">
+							<a href="#iris-snav-list" id="iris-snav-toggle" data-bs-toggle="collapse" role="button"
+							   aria-controls="iris-snav-list" aria-expanded="{{ 'true' if _snav.open else 'false' }}"
+							   data-tour="settings-nav"{% if not _snav.open %} class="collapsed"{% endif %}>
 								<i class="flaticon-settings"></i>
 								<span>Settings</span>
+								<svg class="iris-snav-chev" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
 							</a>
+							<div class="collapse{{ ' show' if _snav.open }}" id="iris-snav-list">
+								{% for g in _snav.groups %}
+								<div class="iris-snav-group" role="group" aria-labelledby="iris-snav-g-{{ g.key }}">
+									<div class="iris-snav-head" id="iris-snav-g-{{ g.key }}">{{ g.label }}</div>
+									<ul class="iris-snav-items">
+										{% for it in g.entries %}
+										<li><a class="iris-snav-item{{ ' active' if it.active }}" href="{{ it.href }}" data-snav="{{ it.key }}"{% if it.active %} aria-current="page"{% endif %}{% if it.key == 'tutorials' %} data-tour="settings-tutorials"{% endif %}><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ settings_nav_icon(it.icon)|safe }}</svg><span>{{ it.label }}</span></a></li>
+										{% endfor %}
+									</ul>
+								</div>
+								{% endfor %}
+							</div>
+							<script>
+							(function () {
+								// The open settings page's item in view: the sidebar scrolls by itself (overflow: auto),
+								// the page does not move; only when the item is out of view, measured.
+								function reveal() {
+									var a = document.querySelector('#iris-snav-list .iris-snav-item.active');
+									var box = a && a.closest('.sidebar-wrapper');
+									if (!box) { return; }
+									var ar = a.getBoundingClientRect(), br = box.getBoundingClientRect();
+									if (ar.top < br.top || ar.bottom > br.bottom) {
+										box.scrollTop += (ar.top - br.top) - (br.height - ar.height) / 2;
+									}
+								}
+								if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', reveal); } else { reveal(); }
+								window.addEventListener('load', reveal);
+							})();
+							</script>
 						</li>
 						{% endif %}
 						{% endif %}
