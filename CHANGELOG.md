@@ -11,6 +11,74 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.42.0] — 2026-12-04
+
+Markdown on mistletoe 1.6.0 for the pages and the .docx reports, and the report's Markdown fixed - one of the fixes a
+security fix. **No migration** - the database head stays at `e9c4b2a7d5f1`. Only the app image changes; the nginx and
+database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Fixed
+- **A link's text in case content is always text in a .docx report** (it could carry Word markup into the document).
+  An `&` or a `<` in a link's text no longer breaks the document, which had cost characters elsewhere in the report.
+  Every text a report prints from Markdown is now escaped, a link's text included.
+- **"None" is no longer printed** before inline code and headings when the template has no style for them (the bundled
+  investigation template printed it before each).
+- **Formatting inside formatting** (bold inside italic) is one run, bold and italic; the inner run's Word markup was
+  printed as text.
+- **A link with bold or code in its text** no longer fails the whole report; its text is printed whole, formatting
+  included.
+- **Autolinks** (`<https://example.org>`) show and link their address, which was left out; an e-mail address links as
+  `mailto:`.
+- **Entities** (`&amp;`, `&copy;`) print their character; they were printed as typed.
+- **Line ends:** text stored with Windows line ends (CRLF), or a lone CR, printed the carriage return into the report;
+  it reads as a line end.
+- **Quotes:** every paragraph of a quote is printed (only the first was), a list inside a quote too; an empty quote no
+  longer fails the report.
+- **A line break inside bold or italic** is a line break; its Word markup was printed as text.
+- **A list numbered from 0** is an ordered list, and **an image inside a link** is added (it failed the whole report).
+- **A link's address** keeps a percent-escape it already has (`%20` was written `%2520`).
+- **Each template keeps its own styles:** the style sets shared one dictionary, so one template's styles could reach a
+  report rendered from another.
+- **The description and the notes reach the .docx report as stored.** Its export rewrote their image addresses to one
+  the report has refused since 2.37.3, so a datastore image of the report's own case is now added. The Markdown report
+  and the case export keep the rewrite.
+- **A page and a report rendered at the same time:** a page's Markdown renderer added its HTML tokens to the token
+  registry every renderer in the process shares, so a report rendered meanwhile could meet them and fail. The page
+  renderer adds none now (nor does the report's).
+
+### Changed
+- **mistletoe 0.7.2 -> 1.6.0** (`requirements.txt`), the Markdown library of the pages and the .docx reports, which
+  move together. Markdown is read as CommonMark reads it, so on a page and in a report:
+  - a table whose delimiter row has fewer than three dashes per column (`|-|-|`, `--|--`, `:-:`) is a table, and an
+    escaped pipe (`\|`) stays in its cell;
+  - an address in angle brackets may hold a space;
+  - emphasis that opens with a code span is emphasis (`` **`config.php` read** `` printed its asterisks);
+  - an image's title reads its backslash escapes.
+
+  Pages keep their rules: raw HTML stays text, and a link or an image keeps its address only for http, https, mailto
+  or no scheme, judged after decoding the character references CommonMark reads. A raw HTML block shows as escaped text
+  inside a paragraph, the Markdown in it read; an apostrophe is written `'` (it was `&#x27;`), which draws the same.
+- **Images with a size suffix.** An image pasted into a note or the summary, and the datastore's copy link, were written
+  `![name](address =100%x40%)`. Every renderer now reads such an image as an image drawn at its usual size: in the
+  browser a datastore image fits the width of what shows it, and a .docx report, which printed the Markdown as text,
+  adds a datastore image of its own case at its natural size, capped at the page width. Inside code the suffix stays
+  text. Pasting and the copy link no longer write the suffix.
+
+### Compatibility
+- No route, reply shape or setting changes. An API client that writes the size suffix still can: it is read and
+  ignored.
+- Markdown and HTML report templates are not rendered by this engine.
+- Dependabot now proposes mistletoe minor and patch releases; majors are held.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.42.0`, the 2.42.0 images, or chart 1.42.0. No migration and no setting. An
+  install on 2.41.0 or earlier also takes 2.41.1's migration, `e9c4b2a7d5f1`, at the first start (`update.sh` dumps
+  the database first).
+- A report template of your own: generate a report from it after the update and compare it with one from before (the
+  changes above: formatting, links, autolinks, quotes, lists, entities, images).
+
+---
+
 ## [IRIS-NG-v2.41.1] — 2026-12-04
 
 More of the case graph - selection and the panels' actions, the timeline events behind a relation, Materialise, Paste
