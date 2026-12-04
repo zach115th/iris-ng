@@ -64,7 +64,7 @@ docxtpl==0.20.2
 docxcompose==2.2.0
 # Both Markdown renderers run on it (the report's DocxRenderer and app/iris_engine/safe_markdown.py);
 # 1.x moves them together
-mistletoe==0.7.2
+mistletoe==1.6.0
 dependencies/iris_interface-1.2.0-py3-none-any.whl
 dependencies/iris_check_module-1.0.1-py3-none-any.whl
 pymisp==2.5.34.4

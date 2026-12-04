@@ -995,9 +995,45 @@ function createSanitizeExtensionForImg() {
 }
 
 
+/* iris-ng (slice 6.2b): an image followed by the size the old editor wrote after its address,
+   `![alt](address =100%x40%)`, is an image drawn at its usual size (a pasted image fits its pane: iris-theme.css) -
+   CommonMark reads the suffix as text. Each side is `*` or a number with an optional unit; a title may follow. The
+   server reads it the same way (safe_markdown.py, strip_image_sizes); marked runs no inline rule inside code, so code
+   keeps the text as written. */
+const IRIS_SIZED_IMAGE = /^!\[([^\]\n]*)\]\(([^\s()]+) =[*\d.]+[A-Za-z%]{0,4}x[*\d.]+[A-Za-z%]{0,4}(?:[ \t]+"([^"\n]*)")?\)/;
+let iris_marked_sized_images = false;
+
+function iris_marked_setup() {
+    if (iris_marked_sized_images) {
+        return;
+    }
+    iris_marked_sized_images = true;
+    marked.use({
+        extensions: [{
+            name: 'irisSizedImage',
+            level: 'inline',
+            start: function (src) {
+                const i = src.indexOf('![');
+                return i === -1 ? undefined : i;
+            },
+            tokenizer: function (src) {
+                const m = IRIS_SIZED_IMAGE.exec(src);
+                if (!m) {
+                    return undefined;
+                }
+                return {
+                    type: 'image', raw: m[0], href: m[2], title: m[3] === undefined ? null : m[3], text: m[1],
+                    tokens: this.lexer.inlineTokens(m[1])
+                };
+            }
+        }]
+    });
+}
+
 function get_showdown_convert() {
     return {
         makeHtml: function(text) {
+            iris_marked_setup();
             let sanitized = text.replace(/<img[^>]*>/gi, function(match) {
                 let tempDiv = document.createElement('div');
                 tempDiv.innerHTML = match;

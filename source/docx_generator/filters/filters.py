@@ -75,7 +75,9 @@ class Filters(object):
             XML to be added to the .docx file
         """
         self._renderer.set_style(self._styles.get_style(style_name))
-        return_value = mistletoe.markdown(markdown + "\r\n", self._renderer)
+        # Line ends as "\n": a carriage return (Windows' "\r\n", or "\r" alone) was printed into the text.
+        markdown = markdown.replace("\r\n", "\n").replace("\r", "\n")
+        return_value = mistletoe.markdown(markdown + "\n", self._renderer)
         for warn in self._renderer.warnings:
             self._logger.info(warn)
 

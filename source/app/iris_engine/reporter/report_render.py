@@ -35,6 +35,8 @@ from docx_generator.docx_generator import DocxGenerator
 from docxtpl import RichText
 from markupsafe import Markup
 
+from app.iris_engine.safe_markdown import strip_image_sizes
+
 ZERO_WIDTH_SPACE = chr(0x200B)
 
 # A "{" that a tag could start from: followed by "{", "%" or "#", or ending the value.
@@ -66,9 +68,24 @@ def finalize_report_value(value):
     return value
 
 
+def markdown_reading_image_sizes(markdown_filter):
+    """docx_generator's ``markdown`` filter, given the text without the ` =WxH` size suffix the old browser editor
+    wrote after an image's address (the browser and the case pages read it the same way): the image is added at its
+    usual size, capped at the page width. A value that is not a string goes to the filter as it came."""
+
+    def markdown(text, *args, **kwargs):
+        if isinstance(text, str):
+            text = strip_image_sizes(text)
+        return markdown_filter(text, *args, **kwargs)
+
+    return markdown
+
+
 class IrisDocxGenerator(DocxGenerator):
-    """docx_generator's generator with ``finalize_report_value`` on every pass's Jinja environment."""
+    """docx_generator's generator with ``finalize_report_value`` on every pass's Jinja environment, and its markdown
+    filter reading an image's size suffix."""
 
     def _set_jinja2_custom_environment(self, base_path, template, jinja2_environment, renderer, template_styles):
         super()._set_jinja2_custom_environment(base_path, template, jinja2_environment, renderer, template_styles)
         jinja2_environment.finalize = finalize_report_value
+        jinja2_environment.filters['markdown'] = markdown_reading_image_sizes(jinja2_environment.filters['markdown'])

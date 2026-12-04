@@ -59,10 +59,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "docxtpl"
         update-types: ["version-update:semver-major"]
-      # mistletoe 0.7.2 -> 0.9 / 1.x changes both Markdown renderers (the
-      # report's DocxRenderer and app/iris_engine/safe_markdown.py): it
-      # moves as a slice of its own, with a compare of every stored field.
+      # mistletoe drives both Markdown renderers (the report's DocxRenderer
+      # and app/iris_engine/safe_markdown.py): a minor or patch is checked by
+      # comparing every stored field's rendering before and after, a major is
+      # a slice of its own.
       - dependency-name: "mistletoe"
+        update-types: ["version-update:semver-major"]
       # graphene 3.4.3 (the newest) requires graphql-core<3.3, so a 3.3 bump is
       # UNINSTALLABLE here. requirements.txt pins graphql-core because the
       # /graphql view uses it directly. Lift this once a graphene release

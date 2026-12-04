@@ -72,6 +72,9 @@ class DocxStyleAdapter:
 
         self.name = kwargs.pop('name')
         self._warnings = set()
+        # Each style set its own copy: the class's dict was written by every instance, so one template's styles
+        # reached the next template read (and a report rendered at the same time).
+        self._data = dict(DocxStyleAdapter._data)
 
         for k, v in kwargs.items():
             if k in self._data and not k.startswith('_'):

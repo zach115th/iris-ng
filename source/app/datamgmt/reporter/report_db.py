@@ -183,7 +183,11 @@ def export_case_evidences_json(case_id):
         return []
 
 
-def export_case_notes_json(case_id):
+def export_case_notes_json(case_id, rewrite_images=True):
+    """The case's notes with their comments. rewrite_images=False leaves each note's text as stored: the .docx report
+    passes it (its markdown filter reads an image with a size suffix itself, and the report adds only a datastore file
+    of its own case - the rewritten address is refused there since IRIS-NG-v2.37.3); the case export and the Markdown
+    report keep the rewrite."""
     # Fetch all notes associated with the case
     notes = Notes.query.filter(
         Notes.note_case_id == case_id
@@ -199,7 +203,8 @@ def export_case_notes_json(case_id):
         note_comments = get_case_note_comments(note.note_id)
         serialized_note = note_schema.dump(note)
         serialized_note['comments'] = comments_schema.dump(note_comments)
-        serialized_note["note_content"] = process_md_images_links_for_report(serialized_note["note_content"])
+        if rewrite_images:
+            serialized_note["note_content"] = process_md_images_links_for_report(serialized_note["note_content"])
 
         serialized_notes.append(serialized_note)
 

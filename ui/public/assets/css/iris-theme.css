@@ -7515,3 +7515,11 @@ input[type="file"]:focus-visible {
         display: inline-block;
     }
 }
+
+/* An image pasted into Markdown (a file of the case's datastore) fits the width of what shows it and keeps its
+   proportions, drawn at its usual size otherwise: the ` =WxH` size the old editor wrote after its address is read and
+   dropped by both Markdown renderers (slice 6.2b). */
+img[src*="/datastore/file/view/"] {
+    max-width: 100%;
+    height: auto;
+}
