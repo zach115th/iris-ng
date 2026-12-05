@@ -106,6 +106,13 @@ def _run_task_suggester(case_id: int, params: dict[str, Any]):
     return suggest_tasks(int(case_id), force=bool(params.get('force', False)))
 
 
+def _run_graph_suggester(case_id: int, params: dict[str, Any]):
+    # Graph tab: relation suggestions, stored as pending relations of origin `ai` by the runner (an analyst
+    # accepts or rejects each); the actor is who asked (the worker has no signed-in user).
+    from app.iris_engine.ai.graph_suggester import suggest_relations
+    return suggest_relations(int(case_id), actor_id=int(params['actor_id']) if params.get('actor_id') else None)
+
+
 # Error classes are imported lazily inside run_ai_job so this module stays
 # import-cheap and never fails to load if one orchestrator has a heavy import.
 FEATURES: dict[str, dict[str, Any]] = {
@@ -134,6 +141,8 @@ FEATURES: dict[str, dict[str, Any]] = {
     # Task suggester - result_json carries the suggestions the Tasks panel
     # lists (artifact row is a cache managed by the orchestrator).
     'task_suggester': {'runner': _run_task_suggester, 'kind': 'dict', 'priority': 5},
+    # Graph tab relation suggester - result_json carries what was stored (pending relations) and dropped.
+    'graph_suggester': {'runner': _run_graph_suggester, 'kind': 'dict', 'priority': 5},
 }
 
 

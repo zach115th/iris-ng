@@ -29,7 +29,9 @@
   /api/v2/cases/<cid>/graph/relations             POST {type, source: {kind, id}, target: {kind, id}, note?,
                                                   status?, origin?, confidence?, events?} (full access)
   /api/v2/cases/<cid>/graph/relations/<rid>       GET (read) / PUT {type?, note?, status?, confidence?, swap?,
-                                                  events?} / DELETE (full access)
+                                                  events?, expect?} / DELETE ?expect=<stamp>&restore=true (full
+                                                  access; `expect` refused 409 `changed` when the relation changed
+                                                  since, `restore` answers {restore: <signed snapshot>})
   /api/v2/cases/<cid>/graph/relations/materialise POST {source: {kind, id}, target: {kind, id}, note?}: store a
                                                   derived "Seen together" pair with its events (full access)
   /api/v2/cases/<cid>/graph/tags                  POST {objects: ["asset:<id>" | "ioc:<id>"], tag} (full access)
@@ -38,6 +40,19 @@
                                                   direction?} = create the IOCs and join them (full access)
   /api/v2/cases/<cid>/graph/stix                  GET: STIX 2.1 bundle (case read access; X-IRIS-TLP-Withheld,
                                                   X-IRIS-Relations-Withheld)
+  (iris-ng 2026-12-05, slice 2)
+  /api/v2/cases/<cid>/graph/nodes                 POST {kind, label, note?}: a free node (full access)
+  /api/v2/cases/<cid>/graph/nodes/<nid>           GET (read) / PUT {kind?, label?, note?, expect?} / DELETE
+                                                  ?expect=&restore=true (full access; deletes its relations too)
+  /api/v2/cases/<cid>/graph/views                 GET (read: the list, without each view's JSON) / POST {name, view,
+                                                  is_default?} (read access; is_default needs full access)
+  /api/v2/cases/<cid>/graph/views/<vid>           GET (read) / PUT {name?, view?, is_default?} / DELETE (its author
+                                                  or full access)
+  /api/v2/cases/<cid>/graph/restore               POST {restore}: brings back what a delete's snapshot holds, as new
+                                                  rows (full access)
+  /api/v2/cases/<cid>/graph/gaps                  GET: the Insights' gaps (read access)
+  /api/v2/cases/<cid>/graph/ai/suggestions        POST ?sync=true: AI relation suggestions stored as pending (full
+                                                  access; 202 + task_id, poll GET /api/v2/ai/jobs/<task_id>)
 
 The legacy GET /case/graph/getdata is unchanged. A guest (portal) session reaches none of these routes.
 """
@@ -50,12 +65,18 @@ from flask_login import current_user
 from app import db
 from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.access_controls import ac_api_return_access_denied
+from app.blueprints.responses import response
 from app.blueprints.responses import response_error
 from app.blueprints.rest.endpoints import response_api_created
 from app.blueprints.rest.endpoints import response_api_deleted
 from app.blueprints.rest.endpoints import response_api_not_found
 from app.blueprints.rest.endpoints import response_api_success
+from app.blueprints.rest.parsing import parse_boolean
 from app.business import case_graph as cg
+from app.business import case_graph_insights as insights
+from app.business import case_graph_nodes as gnodes
+from app.business import case_graph_undo as undo
+from app.business import case_graph_views as gviews
 from app.business import graph_relation_types as grt
 from app.business.graph_relation_types import GraphError
 from app.datamgmt.manage.manage_access_control_db import user_has_client_access
@@ -202,6 +223,10 @@ def _relation(cid, rid):
     return rel if rel is not None and rel.case_id == cid else None
 
 
+def _wants_restore():
+    return (request.args.get('restore') or '').lower() == 'true'
+
+
 @case_graph_blueprint.route('/cases/<int:cid>/graph', methods=['GET'])
 @ac_api_requires()
 def get_case_graph(cid):
@@ -215,7 +240,8 @@ def get_case_graph(cid):
         cid, viewer_cases, layers=layers,
         alerts_allowed=bool(ac_current_user_has_permission(Permissions.alerts_read)),
         can_edit=bool(_case_write(cid)),
-        customer_allowed=lambda customer_id: user_has_client_access(current_user.id, customer_id))
+        customer_allowed=lambda customer_id: user_has_client_access(current_user.id, customer_id),
+        viewer_id=current_user.id)
     return response_api_success(payload)
 
 
@@ -295,9 +321,17 @@ def delete_case_relation(cid, rid):
     if rel is None:
         return response_api_not_found()
     text = cg.describe(rel, cg.object_labels(cid))
-    cg.delete_relation(rel)
-    db.session.commit()
+    try:
+        cg.check_expect(rel, request.args.get('expect'))
+        token = undo.sign_relations(cid, [rel]) if _wants_restore() else None
+        cg.delete_relation(rel)
+        db.session.commit()
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
     track_activity('deleted graph relation %s' % text, caseid=cid)
+    if token is not None:
+        return response_api_success({'restore': token})
     return response_api_deleted()
 
 
@@ -374,3 +408,246 @@ def export_case_graph_stix(cid):
     resp.headers['X-IRIS-TLP-Withheld'] = str(withheld_iocs)
     resp.headers['X-IRIS-Relations-Withheld'] = str(withheld_rel)
     return resp
+
+
+# ================================================================= free nodes (iris-ng 2026-12-05)
+
+def _node_row(node):
+    return gnodes.node_object(node, cg.user_names([node.created_by_id]))
+
+
+def _node(cid, nid):
+    return gnodes.node_by_id(cid, nid)
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/nodes', methods=['POST'])
+@ac_api_requires()
+def create_case_graph_node(cid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_write(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    try:
+        node = gnodes.create_node(cid, _json(), current_user.id)
+        db.session.commit()
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    track_activity('added graph node "%s" (%s)' % (node.label, gv.NODE_KIND_LABELS.get(node.kind, node.kind)),
+                   caseid=cid)
+    return response_api_created(_node_row(node))
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/nodes/<int:nid>', methods=['GET'])
+@ac_api_requires()
+def get_case_graph_node(cid, nid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_read(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    node = _node(cid, nid)
+    if node is None:
+        return response_api_not_found()
+    return response_api_success(_node_row(node))
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/nodes/<int:nid>', methods=['PUT'])
+@ac_api_requires()
+def update_case_graph_node(cid, nid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_write(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    node = _node(cid, nid)
+    if node is None:
+        return response_api_not_found()
+    try:
+        gnodes.update_node(node, _json(), current_user.id)
+        db.session.commit()
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    track_activity('updated graph node "%s"' % node.label, caseid=cid)
+    return response_api_success(_node_row(node))
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/nodes/<int:nid>', methods=['DELETE'])
+@ac_api_requires()
+def delete_case_graph_node(cid, nid):
+    from app.datamgmt.case import case_graph_relations_db as gdb
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_write(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    node = _node(cid, nid)
+    if node is None:
+        return response_api_not_found()
+    label = node.label
+    try:
+        cg.check_expect(node, request.args.get('expect'))
+        token = undo.sign_relations(cid, gdb.node_relations(node.id), node=node) if _wants_restore() else None
+        count = gnodes.delete_node(node)
+        db.session.commit()
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    track_activity('deleted graph node "%s" and its %d relation(s)' % (label, count), caseid=cid)
+    if token is not None:
+        return response_api_success({'restore': token, 'relations_deleted': count})
+    return response_api_deleted()
+
+
+# ================================================================= undo: bring back a delete (iris-ng 2026-12-05)
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/restore', methods=['POST'])
+@ac_api_requires()
+def restore_case_graph(cid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_write(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    try:
+        out = undo.restore(cid, _json().get('restore'), current_user.id)
+        db.session.commit()
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    rels = {r.id: r for r in CaseGraphRelation.query.filter(
+        CaseGraphRelation.id.in_([x['new'] for x in out['relations']] or [0])).all()}
+    users = cg.user_names([r.created_by_id for r in rels.values()] + [r.reviewed_by_id for r in rels.values()])
+    for x in out['relations']:
+        x['row'] = cg.relation_row(rels[x['new']], users)
+    if out['node'] is not None:
+        out['node_row'] = _node_row(gnodes.node_by_id(cid, out['node']))
+    track_activity('undid a graph delete: %d relation(s)%s brought back' % (
+        len(out['relations']), ' and a node' if out['node'] is not None else ''), caseid=cid)
+    return response_api_success(out)
+
+
+# ================================================================= saved views (iris-ng 2026-12-05)
+
+def _view(cid, vid):
+    return gviews.view_by_id(cid, vid)
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/views', methods=['GET'])
+@ac_api_requires()
+def list_case_graph_views(cid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_read(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    return response_api_success(gviews.list_views(cid, current_user.id, bool(_case_write(cid))))
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/views', methods=['POST'])
+@ac_api_requires()
+def create_case_graph_view(cid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_read(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    full = bool(_case_write(cid))
+    try:
+        row = gviews.create_view(cid, _json(), current_user.id, full)
+        db.session.commit()
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    track_activity('saved graph view "%s"' % row.name, caseid=cid)
+    return response_api_created(gviews.view_row(row, cg.user_names([row.created_by_id]), current_user.id, full))
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/views/<int:vid>', methods=['GET'])
+@ac_api_requires()
+def get_case_graph_view(cid, vid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_read(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    row = _view(cid, vid)
+    if row is None:
+        return response_api_not_found()
+    return response_api_success(gviews.view_row(row, cg.user_names([row.created_by_id, row.updated_by_id]),
+                                                current_user.id, bool(_case_write(cid))))
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/views/<int:vid>', methods=['PUT'])
+@ac_api_requires()
+def update_case_graph_view(cid, vid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_read(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    row = _view(cid, vid)
+    if row is None:
+        return response_api_not_found()
+    full = bool(_case_write(cid))
+    try:
+        gviews.update_view(row, _json(), current_user.id, full)
+        db.session.commit()
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    track_activity('updated graph view "%s"' % row.name, caseid=cid)
+    return response_api_success(gviews.view_row(row, cg.user_names([row.created_by_id, row.updated_by_id]),
+                                                current_user.id, full))
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/views/<int:vid>', methods=['DELETE'])
+@ac_api_requires()
+def delete_case_graph_view(cid, vid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_read(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    row = _view(cid, vid)
+    if row is None:
+        return response_api_not_found()
+    name = row.name
+    try:
+        gviews.delete_view(row, current_user.id, bool(_case_write(cid)))
+        db.session.commit()
+    except GraphError as e:
+        db.session.rollback()
+        return _err(e)
+    track_activity('deleted graph view "%s"' % name, caseid=cid)
+    return response_api_deleted()
+
+
+# ================================================================= Insights (iris-ng 2026-12-05)
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/gaps', methods=['GET'])
+@ac_api_requires()
+def case_graph_gaps(cid):
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_read(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    return response_api_success(insights.gaps(cid))
+
+
+@case_graph_blueprint.route('/cases/<int:cid>/graph/ai/suggestions', methods=['POST'])
+@ac_api_requires()
+def case_graph_ai_suggestions(cid):
+    """AI relation suggestions, stored as pending relations of origin `ai`. Async by default: 202 + task_id, poll
+    GET /api/v2/ai/jobs/<task_id>; ?sync=true runs inline."""
+    from app.iris_engine.ai.ai_jobs import AiJobError
+    from app.iris_engine.ai.ai_jobs import enqueue_ai_job
+    if _case_or_none(cid) is None:
+        return response_api_not_found()
+    if not _case_write(cid):
+        return ac_api_return_access_denied(caseid=cid)
+    if request.args.get('sync', False, type=parse_boolean):
+        from app.iris_engine.ai.graph_suggester import GraphSuggesterError
+        from app.iris_engine.ai.graph_suggester import suggest_relations
+        try:
+            return response_api_success(suggest_relations(cid, actor_id=current_user.id))
+        except GraphSuggesterError as exc:
+            return response_error(str(exc))
+    try:
+        job = enqueue_ai_job(feature='graph_suggester', case_id=cid, user_id=current_user.id,
+                             params={'actor_id': current_user.id})
+    except AiJobError as exc:
+        return response_error(str(exc))
+    return response(202, data={'task_id': job.task_id, 'state': job.state, 'feature': job.feature})

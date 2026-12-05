@@ -4,7 +4,7 @@
   "terms": {
     "graph.search": {
       "title": "Searching the graph",
-      "text": "Words match an object's name, type, description, IP or domain. A term narrows the search: kind:asset or kind:ioc (also event, evidence, note, alert, case, vulnerability), type:, tag:, flag:, tlp:, status: (an asset's compromise status), criticality: and analysis:. A leading minus excludes (-kind:ioc); \"double quotes\" keep spaces. The matches are highlighted and the rest is dimmed; Enter zooms to the matches. The count also says how many objects off the canvas match.",
+      "text": "Words match an object's name, type, description, IP or domain. A term narrows the search: kind:asset, kind:ioc or kind:node (a free node; also event, evidence, note, alert, case, vulnerability), type:, tag:, flag:, tlp:, status: (an asset's compromise status), criticality: and analysis:. A leading minus excludes (-kind:ioc); \"double quotes\" keep spaces. The matches are highlighted and the rest is dimmed; Enter zooms to the matches. The count also says how many objects off the canvas match.",
       "aka": ["filter", "kind:", "tag:", "flag:", "query"],
       "wiki": "Knowledge-Map"
     },
@@ -43,7 +43,7 @@
     },
     "graph.offcanvas": {
       "title": "Objects off the canvas",
-      "text": "The case's assets and IOCs not drawn: no line touches them, or you removed them. Click one to add it, or add every one the filter and the tabs list. What you add or remove is remembered in this browser, per case; View -> Show assets / IOCs without relations draws them all.",
+      "text": "The case's assets, IOCs and free nodes not drawn: no line touches them, you removed them, or the time window leaves them out. Click one to add it, or add every one the filter and the tabs list. What you add or remove is remembered in this browser, per case, and kept in a saved view; View -> Show assets / IOCs without relations draws them all.",
       "aka": ["off canvas", "add existing", "hidden objects"],
       "wiki": "Knowledge-Map"
     },
@@ -55,7 +55,7 @@
     },
     "graph.stix": {
       "title": "STIX export of the graph",
-      "text": "A STIX 2.1 bundle of the case's IOCs whose TLP allows sharing (GREEN or CLEAR) as indicators, and of the accepted relations between two of them, each with its type's STIX relationship. Assets carry no TLP and are left out, with every relation touching one; relations to review and rejected ones are never exported. The export says how many IOCs and relations were left out.",
+      "text": "A STIX 2.1 bundle of the case's IOCs whose TLP allows sharing (GREEN or CLEAR) as indicators, and of the accepted relations between two of them, each with its type's STIX relationship. Assets and free nodes carry no TLP and are left out, with every relation touching one; relations to review and rejected ones are never exported. The export says how many IOCs and relations were left out.",
       "aka": ["stix", "export", "tlp", "bundle"],
       "wiki": "Knowledge-Map"
     },
@@ -69,6 +69,56 @@
       "title": "Paste indicators linked to an asset",
       "text": "Paste any text and the IP addresses, domains, URLs, e-mail addresses and MD5 / SHA hashes in it are listed, defanged forms read back (hxxp, [.], [at]), each once. You check each one and its IOC type before anything is added: an IOC already in the case is reused, a new one created with the TLP chosen (an IOC type's own format check still applies, and a refused one is reported), then each is related to the asset - by default as Related to, an IOC-asset link shown on the IOC page; another relation type stores a graph relation, in the direction chosen.",
       "aka": ["paste", "bulk ioc", "extract indicators", "defang", "refang"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.nodes": {
+      "title": "Free nodes",
+      "text": "A node of the case's own for what the case does not record as an asset or an IOC: a threat actor, attacker infrastructure, an account, a person, an organisation, a location, a malware or tool, or other. Each has a label and an optional note; relations to and from it are stored like any other (full access to the case). Add one from + Add -> Free node; it is listed under Nodes off the canvas, found by kind:node and listed in the Table view. Deleting one deletes the relations it is part of. Free nodes carry no TLP and are never in the STIX export.",
+      "items": [
+        {"name": "Threat actor", "text": "A group or person behind the activity."},
+        {"name": "Attacker infrastructure", "text": "Servers, domains or services the attacker controls, when they are not IOCs of the case."},
+        {"name": "Account", "text": "A user or service account."},
+        {"name": "Person / Organisation / Location", "text": "Who and where, as the investigation names them."},
+        {"name": "Malware / tool", "text": "A family or tool, when it is not an IOC of the case."}
+      ],
+      "aka": ["free node", "threat actor", "actor", "account", "person", "organisation", "location", "malware", "kind:node"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.views": {
+      "title": "Saved views",
+      "text": "A view keeps how the graph is shown: the data layers, the layout, the grouping, the overlays, the search, the time window, the objects added or removed by hand and the pinned positions. Views are shared with the case: everyone who can read it lists and opens them and can save a new one; the author, or anyone with full access, updates, renames or deletes one. One view can be the case's default (set with full access): the Graph tab opens on it the first time in a browser, and View -> Reset returns to it. Opening a view can be undone.",
+      "aka": ["views", "saved view", "default view", "bookmark", "layout"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.table": {
+      "title": "The Table view",
+      "text": "The same graph as two tables: the objects (the case's assets, IOCs and free nodes) and the relations, each filtered by the search and the time window and sorted by a click on a heading. A click on a row selects it, as on the canvas, and opens its details; the checkboxes select several, and the details then offer what applies to all of them. At most 2,000 rows are listed: narrow the search for more.",
+      "aka": ["table", "list view", "rows", "spreadsheet"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.time": {
+      "title": "Time window",
+      "text": "Shows what happened between two dates (UTC): an object or a relation is hidden when every timeline event it has falls outside the window, and kept when one falls inside. Type a date or a date and time in From and To (a To date alone covers the whole day), or drag the two sliders over the case's first to last date. Objects and relations with no dated event stay unless Hide undated is on; an undated object also stays when a relation inside the window touches it (a free node has no event of its own). The window applies to the canvas, the data layers and the Table view, the list off the canvas marks what lies outside it, and closing the bar clears it.",
+      "aka": ["time filter", "time window", "date range", "from", "to", "undated"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.undo": {
+      "title": "Undo and redo",
+      "text": "Ctrl+Z (Cmd+Z) undoes, Ctrl+Shift+Z or Ctrl+Y redoes, as do the two buttons. What can be undone: moving, pinning, hiding and adding objects, a layout, opening a view, and the relation writes - adding, editing, reversing, accepting or rejecting, deleting and materialising a relation, and adding, editing or deleting a free node. A deleted relation or node comes back as a new one with its events and its relations. The history is this page's: 50 steps, gone on a reload. An undo is refused when someone else has changed that relation or node since. New assets and IOCs, tasks, tags, flags and pasted indicators are not undone here.",
+      "aka": ["undo", "redo", "ctrl+z", "history", "revert"],
+      "wiki": "Knowledge-Map"
+    },
+    "graph.insights": {
+      "title": "Insights",
+      "text": "What the graph may be missing. Suggest relations asks the AI (one job on the AI queue; its backend and prompt are those of Relation suggester (Graph tab) in Settings) to read the case's assets, IOCs and timeline and propose up to 25 relations between them, each with a type, a confidence, its reason and its events; repeats of a stored relation, a rejected one included, are dropped, and the rest wait under To review, origin AI - nothing is accepted without an analyst. The gaps are counted by IRIS, not by the AI.",
+      "items": [
+        {"name": "Compromised assets with no relation", "text": "An asset marked compromised that no relation joins to anything."},
+        {"name": "IOCs on no event and linked to no asset", "text": "An IOC the timeline never names and no asset carries."},
+        {"name": "Seen together often, with no typed relation", "text": "Two objects on 3 timeline events or more that no typed relation joins - a stored Seen together, or a rejected relation, does not count: Relate adds one, the pair's shared events ticked."},
+        {"name": "Relations with no supporting event", "text": "A stored relation no timeline event supports: Edit adds some."},
+        {"name": "Suggestions to review", "text": "Relations an AI run, a module or an import suggested, waiting for Accept or Reject."}
+      ],
+      "aka": ["insights", "suggestions", "gaps", "ai suggestions", "suggest relations", "to review"],
       "wiki": "Knowledge-Map"
     }
   }

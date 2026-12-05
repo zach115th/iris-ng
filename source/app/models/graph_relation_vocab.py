@@ -93,8 +93,8 @@ LINK_TYPE = 'related_to'
 
 # ------------------------------------------------------------------ relations
 
-OBJECT_KINDS = ('asset', 'ioc')
-OBJECT_KIND_LABELS = {'asset': 'Asset', 'ioc': 'IOC'}
+OBJECT_KINDS = ('asset', 'ioc', 'node')
+OBJECT_KIND_LABELS = {'asset': 'Asset', 'ioc': 'IOC', 'node': 'Node'}
 ORIGINS = ('analyst', 'module', 'import', 'ai')
 ORIGIN_LABELS = {'analyst': 'Analyst', 'module': 'Module', 'import': 'Import', 'ai': 'AI'}
 STATUSES = ('accepted', 'pending', 'rejected')
@@ -123,6 +123,53 @@ PASTE_KINDS = (
     ('sha512', ('sha512',)),
 )
 PASTE_KIND_NAMES = tuple(k for k, _ in PASTE_KINDS)
+
+# ------------------------------------------------------------------ free nodes (iris-ng 2026-12-05)
+
+# A node of the case's own that is not an asset or an IOC: what the analyst knows about but the case does not record
+# as an object (a threat actor, a person, an organisation...). Relations to and from it are stored like any other.
+NODE_KINDS = (
+    ('threat_actor', 'Threat actor'), ('infrastructure', 'Attacker infrastructure'), ('account', 'Account'),
+    ('person', 'Person'), ('organisation', 'Organisation'), ('location', 'Location'), ('malware', 'Malware / tool'),
+    ('other', 'Other'),
+)
+NODE_KIND_NAMES = tuple(k for k, _ in NODE_KINDS)
+NODE_KIND_LABELS = dict(NODE_KINDS)
+NODE_LABEL_MAX = 128
+NODES_PER_CASE_MAX = 1000            # free nodes one case keeps
+# A relation end is exactly one of an asset, an IOC and a free node (the CHECK on each end; %(end)s = source / target).
+END_CHECK = ('((%(end)s_asset_id IS NOT NULL)::int + (%(end)s_ioc_id IS NOT NULL)::int'
+             ' + (%(end)s_node_id IS NOT NULL)::int) = 1')
+
+# ------------------------------------------------------------------ saved views (iris-ng 2026-12-05)
+
+VIEW_NAME_MAX = 80
+VIEWS_PER_CASE_MAX = 100
+# What a view keeps - the page's own closed sets (case.graph.js): every value is re-derived on the server.
+VIEW_LAYOUTS = ('force', 'hierarchical', 'chrono', 'radial', 'grid')
+VIEW_GROUPS = ('kind', 'type', 'compromise', 'tlp', 'tag')
+VIEW_OVERLAYS = ('compromise', 'flags', 'criticality', 'analysis', 'tlp', 'crosscase')
+VIEW_FLAGS = ('bundle', 'showPending', 'showRejected', 'showIsolated', 'minimap', 'locked')
+VIEW_MODES = ('canvas', 'table')
+VIEW_SEARCH_MAX = 500                # characters of the search a view keeps
+VIEW_NODES_MAX = 5000                # node ids one list of a view (added, removed, pinned) keeps
+VIEW_FOLD_MAX = 999
+# A node id a view may name: an object of the case or a data layer's node (the page's own node ids).
+VIEW_NODE_RE = re.compile(r'(asset|ioc|node|event|evidence|note|alert|case|vulnerability):[1-9][0-9]{0,17}')
+VIEW_TIME_RE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,6})?)?Z')
+
+# ------------------------------------------------------------------ undo (iris-ng 2026-12-05)
+
+RESTORE_MAX_AGE = 12 * 3600          # seconds a deleted relation / node can be brought back by the page's undo
+
+# ------------------------------------------------------------------ insights (iris-ng 2026-12-05)
+
+SUGGESTIONS_PER_RUN_MAX = 25         # relations one AI run stores as suggestions
+SUGGESTER_EVENTS_MAX = 300           # timeline events the AI run reads (the newest, then in time order)
+SUGGESTER_OBJECTS_MAX = 400          # assets + IOCs the AI run reads
+REASON_MAX = 600                     # characters of a suggestion's reason (stored as the relation's note)
+GAP_PAIR_EVENTS_MIN = 3              # a "Seen together" pair on at least this many events with no typed relation
+GAP_ITEMS_MAX = 200                  # rows one gap list sends (the count is complete)
 
 # ------------------------------------------------------------------ the graph payload
 

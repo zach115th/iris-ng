@@ -238,6 +238,8 @@ def export_case_for_portability(case_id: int) -> dict:
     # value, an asset's name) and the type by its name (an optional block: an older import ignores it)
     # iris-ng 2026-12-04: a relation's supporting events by their position in `timeline`
     graph_block = _export_graph_relations(case_id, {ev.event_id: i for i, ev in enumerate(events)})
+    # iris-ng 2026-12-05: the graph's free nodes (kind, label, note); a relation's node end by its kind and label
+    nodes_block = _export_graph_nodes(case_id)
 
     return {
         'schema_version': SCHEMA_VERSION,
@@ -255,7 +257,41 @@ def export_case_for_portability(case_id: int) -> dict:
         'evidences': evidences_block,
         'timeline': timeline_block,
         'graph_relations': graph_block,
+        'graph_nodes': nodes_block,
     }
+
+
+def _export_graph_nodes(case_id):
+    from app.datamgmt.case.case_graph_relations_db import graph_nodes
+    return [{'kind': n.kind, 'label': n.label, 'note': n.note} for n in graph_nodes(case_id)]
+
+
+def _import_graph_nodes(case_id, rows, user_id, warnings):
+    """The export's free nodes. Returns {(kind, label lowercased): new id} - the key a relation's node end links by.
+    A row with an unknown kind or no label is left out with a warning; a repeat is linked to the first."""
+    from app.models import graph_relation_vocab as gv
+    from app.models.models import CaseGraphNode
+    out = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        kind = row.get('kind')
+        label = ' '.join(row['label'].split()) if isinstance(row.get('label'), str) else ''
+        if kind not in gv.NODE_KIND_NAMES or not label or len(label) > gv.NODE_LABEL_MAX:
+            warnings.append('Graph node %r left out: unknown kind or bad label' % (row.get('label'),))
+            continue
+        if (kind, label.lower()) in out:
+            continue
+        if len(out) >= gv.NODES_PER_CASE_MAX:
+            warnings.append('Graph nodes past %d left out' % gv.NODES_PER_CASE_MAX)
+            break
+        note = row.get('note') if isinstance(row.get('note'), str) else None
+        node = CaseGraphNode(case_id=case_id, kind=kind, label=label,
+                             note=(note.strip()[:gv.NOTE_MAX] or None) if note else None, created_by_id=user_id)
+        db.session.add(node)
+        db.session.flush()
+        out[(kind, label.lower())] = node.id
+    return out
 
 
 def _export_graph_relations(case_id, event_index=None):
@@ -266,11 +302,16 @@ def _export_graph_relations(case_id, event_index=None):
     from app.datamgmt.case.case_graph_relations_db import stored_relations
     event_index = event_index or {}
     rel_events = relation_events(case_id)
+    from app.datamgmt.case.case_graph_relations_db import graph_nodes
     names = {a.asset_id: a.asset_name for a in CaseAssets.query.filter(CaseAssets.case_id == case_id).all()}
     values = {i.ioc_id: i.ioc_value for i in Ioc.query.filter(Ioc.case_id == case_id).all()}
+    nodes = {n.id: n for n in graph_nodes(case_id)}
 
     def end(e):
         kind, ref = e
+        if kind == 'node':
+            n = nodes.get(ref)
+            return {'kind': 'node', 'node_kind': n.kind if n else None, 'label': n.label if n else None}
         return {'kind': kind, 'name': names.get(ref)} if kind == 'asset' else {'kind': kind, 'value': values.get(ref)}
 
     out = []
@@ -284,11 +325,11 @@ def _export_graph_relations(case_id, event_index=None):
 
 
 def _import_graph_relations(case_id, rows, asset_name_to_id, ioc_value_to_id, user_id, warnings,
-                            timeline_event_ids=None):
-    """The export's graph relations, linked by the keys the import uses (an IOC's value, an asset's name). A relation
-    whose type is unknown here, or whose end did not come in, is left out with a warning. `timeline_event_ids` = the
-    new event ids in the order of the export's timeline (a relation's `events` are positions in it). Returns the
-    count."""
+                            timeline_event_ids=None, node_key_to_id=None):
+    """The export's graph relations, linked by the keys the import uses (an IOC's value, an asset's name, a free
+    node's kind and label). A relation whose type is unknown here, or whose end did not come in, is left out with a
+    warning. `timeline_event_ids` = the new event ids in the order of the export's timeline (a relation's `events` are
+    positions in it); `node_key_to_id` = _import_graph_nodes()'s answer. Returns the count."""
     from app.business.graph_relation_types import type_by_ref
     from app.datamgmt.case.case_graph_relations_db import find_relation
     from app.datamgmt.case.case_graph_relations_db import normalise_ends
@@ -312,6 +353,8 @@ def _import_graph_relations(case_id, rows, asset_name_to_id, ioc_value_to_id, us
                 ref = asset_name_to_id.get(e.get('name'))
             elif e.get('kind') == 'ioc':
                 ref = ioc_value_to_id.get(e.get('value'))
+            elif e.get('kind') == 'node' and isinstance(e.get('label'), str):
+                ref = (node_key_to_id or {}).get((e.get('node_kind'), ' '.join(e['label'].split()).lower()))
             else:
                 ref = None
             ends.append((e.get('kind'), ref) if ref is not None else None)
@@ -612,7 +655,7 @@ def import_case_from_portability_dict(payload: dict) -> dict:
     counts = {
         'notes': 0, 'directories': 0, 'iocs': 0, 'assets': 0, 'tasks': 0,
         'evidences': 0, 'timeline_events': 0, 'asset_ioc_links': 0,
-        'event_asset_links': 0, 'event_ioc_links': 0, 'graph_relations': 0,
+        'event_asset_links': 0, 'event_ioc_links': 0, 'graph_relations': 0, 'graph_nodes': 0,
     }
 
     # Lookup caches per import
@@ -814,8 +857,11 @@ def import_case_from_portability_dict(payload: dict) -> dict:
             counts['event_ioc_links'] += 1
 
     # --- Graph relations (iris-ng 2026-12-03) ---------------------------
+    node_key_to_id = _import_graph_nodes(case_id, payload.get('graph_nodes'), user_id, warnings)
+    counts['graph_nodes'] = len(node_key_to_id)
     counts['graph_relations'] = _import_graph_relations(case_id, payload.get('graph_relations'), asset_name_to_id,
-                                                        ioc_value_to_id, user_id, warnings, timeline_event_ids)
+                                                        ioc_value_to_id, user_id, warnings, timeline_event_ids,
+                                                        node_key_to_id)
 
     db.session.commit()
 

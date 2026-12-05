@@ -102,6 +102,8 @@ def vocab():
         'colors': [{'name': n, 'hex': h} for n, h in gv.COLORS],
         'line_styles': [{'value': v, 'label': gv.LINE_STYLE_LABELS[v]} for v in gv.LINE_STYLES],
         'object_kinds': [{'value': v, 'label': gv.OBJECT_KIND_LABELS[v]} for v in gv.OBJECT_KINDS],
+        'node_kinds': [{'value': v, 'label': label} for v, label in gv.NODE_KINDS],
+        'node_label_max': gv.NODE_LABEL_MAX,
         'origins': [{'value': v, 'label': gv.ORIGIN_LABELS[v]} for v in gv.ORIGINS],
         'statuses': [{'value': v, 'label': gv.STATUS_LABELS[v]} for v in gv.STATUSES],
         'layers': [{'value': v, 'label': gv.LAYER_LABELS[v]} for v in gv.LAYERS],

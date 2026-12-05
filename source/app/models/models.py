@@ -3389,13 +3389,39 @@ class GraphRelationType(db.Model):
     )
 
 
-class CaseGraphRelation(db.Model):
-    """A typed relation between two of a case's objects (an asset or an IOC at each end), drawn on the Graph tab.
+class CaseGraphNode(db.Model):
+    """A free node of the case Graph tab (iris-ng 2026-12-05): something the analyst knows about that the case does not
+    record as an asset or an IOC - a threat actor, attacker infrastructure, an account, a person, an organisation, a
+    location, malware or a tool. Relations to and from it are stored like any other (case_graph_relation's node
+    ends); deleting it, or the case, deletes them in the database itself. A kind and a label (ignoring case) are not
+    repeated in one case."""
+    __tablename__ = 'case_graph_node'
 
-    Each end is one of two foreign keys (an asset or an IOC, never both), so deleting the asset, the IOC or the case
-    deletes the relation in the database itself, whatever path deleted them. A relation of an undirected type is
-    stored once, its ends in a fixed order (business/case_graph.py). `origin` says who made it, `status` whether it
-    is accepted, waiting for review (a suggestion) or rejected (kept so it is not suggested again)."""
+    id = Column(BigInteger, primary_key=True)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'), nullable=False, index=True)
+    kind = Column(String(32), nullable=False, default='other', server_default=text("'other'"))
+    label = Column(String(_gv.NODE_LABEL_MAX), nullable=False)
+    note = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    __table_args__ = (
+        Index('uq_case_graph_node_label', 'case_id', 'kind', func.lower(label), unique=True),
+        CheckConstraint(_gv.sql_in('kind', _gv.NODE_KIND_NAMES), name='ck_case_graph_node_kind'),
+        CheckConstraint("length(btrim(label)) > 0", name='ck_case_graph_node_label'),
+    )
+
+
+class CaseGraphRelation(db.Model):
+    """A typed relation between two of a case's objects, drawn on the Graph tab: an asset, an IOC or (iris-ng
+    2026-12-05) a free node of the graph at each end.
+
+    Each end is one of three foreign keys (an asset, an IOC or a free node - exactly one), so deleting the object or
+    the case deletes the relation in the database itself, whatever path deleted them. A relation of an undirected
+    type is stored once, its ends in a fixed order (business/case_graph.py). `origin` says who made it, `status`
+    whether it is accepted, waiting for review (a suggestion) or rejected (kept so it is not suggested again)."""
     __tablename__ = 'case_graph_relation'
 
     id = Column(BigInteger, primary_key=True)
@@ -3405,9 +3431,13 @@ class CaseGraphRelation(db.Model):
     source_asset_id = Column(BigInteger, ForeignKey('case_assets.asset_id', ondelete='CASCADE'), nullable=True,
                              index=True)
     source_ioc_id = Column(BigInteger, ForeignKey('ioc.ioc_id', ondelete='CASCADE'), nullable=True, index=True)
+    source_node_id = Column(BigInteger, ForeignKey('case_graph_node.id', ondelete='CASCADE'), nullable=True,
+                            index=True)
     target_asset_id = Column(BigInteger, ForeignKey('case_assets.asset_id', ondelete='CASCADE'), nullable=True,
                              index=True)
     target_ioc_id = Column(BigInteger, ForeignKey('ioc.ioc_id', ondelete='CASCADE'), nullable=True, index=True)
+    target_node_id = Column(BigInteger, ForeignKey('case_graph_node.id', ondelete='CASCADE'), nullable=True,
+                            index=True)
     origin = Column(String(16), nullable=False, default='analyst', server_default=text("'analyst'"))
     status = Column(String(16), nullable=False, default='accepted', server_default=text("'accepted'"))
     confidence = Column(Integer, nullable=True)
@@ -3420,17 +3450,23 @@ class CaseGraphRelation(db.Model):
     reviewed_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
 
     relation_type = relationship('GraphRelationType')
+    # the ORM relationships of the node ends (lesson 172: a new FK column comes with its relationship)
+    source_node = relationship('CaseGraphNode', foreign_keys=[source_node_id], passive_deletes=True)
+    target_node = relationship('CaseGraphNode', foreign_keys=[target_node_id], passive_deletes=True)
 
     __table_args__ = (
-        Index('uq_case_graph_relation', 'case_id', 'type_id',
-              func.coalesce(source_asset_id, 0), func.coalesce(source_ioc_id, 0),
-              func.coalesce(target_asset_id, 0), func.coalesce(target_ioc_id, 0), unique=True),
-        CheckConstraint('(source_asset_id IS NULL) <> (source_ioc_id IS NULL)', name='ck_case_graph_relation_source'),
-        CheckConstraint('(target_asset_id IS NULL) <> (target_ioc_id IS NULL)', name='ck_case_graph_relation_target'),
+        Index('uq_case_graph_relation_ends', 'case_id', 'type_id',
+              func.coalesce(source_asset_id, 0), func.coalesce(source_ioc_id, 0), func.coalesce(source_node_id, 0),
+              func.coalesce(target_asset_id, 0), func.coalesce(target_ioc_id, 0), func.coalesce(target_node_id, 0),
+              unique=True),
+        CheckConstraint(_gv.END_CHECK % {'end': 'source'}, name='ck_case_graph_relation_source_end'),
+        CheckConstraint(_gv.END_CHECK % {'end': 'target'}, name='ck_case_graph_relation_target_end'),
         CheckConstraint('source_asset_id IS NULL OR target_asset_id IS NULL OR source_asset_id <> target_asset_id',
                         name='ck_case_graph_relation_asset_loop'),
         CheckConstraint('source_ioc_id IS NULL OR target_ioc_id IS NULL OR source_ioc_id <> target_ioc_id',
                         name='ck_case_graph_relation_ioc_loop'),
+        CheckConstraint('source_node_id IS NULL OR target_node_id IS NULL OR source_node_id <> target_node_id',
+                        name='ck_case_graph_relation_node_loop'),
         CheckConstraint(_gv.sql_in('origin', _gv.ORIGINS), name='ck_case_graph_relation_origin'),
         CheckConstraint(_gv.sql_in('status', _gv.STATUSES), name='ck_case_graph_relation_status'),
         CheckConstraint('confidence IS NULL OR (confidence >= 0 AND confidence <= 100)',
@@ -3447,3 +3483,27 @@ class CaseGraphRelationEvent(db.Model):
     relation_id = Column(BigInteger, ForeignKey('case_graph_relation.id', ondelete='CASCADE'), primary_key=True)
     event_id = Column(BigInteger, ForeignKey('cases_events.event_id', ondelete='CASCADE'), primary_key=True,
                       index=True)
+
+
+class CaseGraphView(db.Model):
+    """A saved view of the case Graph tab (iris-ng 2026-12-05), shared with the case: its layers, layout, grouping,
+    overlays, search, time window, the objects added or hidden by hand and the pinned positions (`view`, re-derived by
+    business/case_graph_views.py before it is stored). Every reader of the case lists and opens them; the author or
+    anyone with full access changes one. At most one per case is its default (the partial unique index)."""
+    __tablename__ = 'case_graph_view'
+
+    id = Column(BigInteger, primary_key=True)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'), nullable=False, index=True)
+    name = Column(String(_gv.VIEW_NAME_MAX), nullable=False)
+    view = Column(JSONB, nullable=False)
+    is_default = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    created_at = Column(DateTime, nullable=False, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    __table_args__ = (
+        Index('uq_case_graph_view_name', 'case_id', func.lower(name), unique=True),
+        Index('uq_case_graph_view_default', 'case_id', unique=True, postgresql_where=text('is_default')),
+        CheckConstraint("length(btrim(name)) > 0", name='ck_case_graph_view_name'),
+    )

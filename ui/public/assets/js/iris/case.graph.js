@@ -16,6 +16,20 @@
  * The view (layers, layout, overlays, toggles, objects added or removed by hand, pinned positions) is remembered per
  * case in this browser (localStorage, re-validated when read). Every server value reaches markup through esc(); ids
  * through id() / nodeId(); colours and icons through the allowlists below. POST bodies carry csrf_token (the v2 rule).
+ *
+ * Slice 2 (2026-12-05):
+ * - free nodes (POST / PUT / DELETE .../graph/nodes[/<id>]): a threat actor, a person, an organisation... drawn as a
+ *   hexagon, related like any object;
+ * - saved views of the case (GET / POST / PUT / DELETE .../graph/views[/<id>]; the payload's views and default_view):
+ *   the whole view, the search and the time window with it; the case's default opens when this browser remembers
+ *   nothing;
+ * - the Table view (S.view.mode) over the canvas, the time window (S.view.time) on both;
+ * - Insights: AI suggestions (POST .../graph/ai/suggestions, a job polled at /api/v2/ai/jobs/<id>) stored as pending
+ *   relations to review, and the gaps (GET .../graph/gaps);
+ * - undo / redo (S.hist, 50 steps, this page only): the canvas (move, pin, hide / add, layout, a view opened) from
+ *   snapshots, and the relation and free node writes by the opposite request - each sent with the stamp the row had
+ *   (409 `changed` when someone else changed it since: the step is dropped); a delete keeps the server's restore
+ *   token and comes back as a new row (S.remap old id -> new id).
  */
 (function () {
     'use strict';
@@ -64,7 +78,25 @@
         pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
         x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
         swap: '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
-        info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
+        info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+        // slice 2: free node kinds and the new tools
+        mask: '<path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/>',
+        cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+        key: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
+        building: '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+        mappin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+        zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+        circledot: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/>',
+        undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+        redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>',
+        bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+        table: '<path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/>',
+        share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
+        bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+        star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+        pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
+        trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'
     };
     function svg(name, size, extra) {
         return '<svg xmlns="http://www.w3.org/2000/svg" width="' + (size || 14) + '" height="' + (size || 14) +
@@ -125,50 +157,48 @@
     }
     var LAYER_ICON = {event: 'calendar', evidence: 'drive', note: 'note', alert: 'bell', 'case': 'briefcase',
         vulnerability: 'bug', fold: 'layers'};
+    // a free node's face by its kind (the server's NODE_KINDS)
+    var NODE_ICON = {threat_actor: 'mask', infrastructure: 'cloud', account: 'key', person: 'user', organisation: 'building',
+        location: 'mappin', malware: 'zap', other: 'circledot'};
+    var NODE_COLOR = '#c084fc';
+    function iconOf(n) {
+        if (!n) { return 'info'; }
+        if (n.kind === 'asset') { return assetIcon(n.type); }
+        if (n.kind === 'ioc') { return iocIcon(n.type); }
+        if (n.kind === 'node') { return NODE_ICON[n.node_kind] || 'circledot'; }
+        return LAYER_ICON[n.kind] || 'info';
+    }
 
     /* ------------------------------------------------------------ state */
     var S = {
         cid: null, payload: null, types: {}, typeList: [], cy: null, byId: {}, layerNodes: {}, layerEdges: [],
         edges: [], folds: {}, hidden: {}, query: C.parseQuery(''), selected: null, selection: [], focus: null,
         panel: null, offOpen: false, legendOpen: false, drawFrom: null, loading: false, pathHighlight: null,
-        fetchedLayers: '', view: null, pick: null, paste: null
+        fetchedLayers: '', view: null, pick: null, paste: null,
+        // slice 2
+        hist: C.history(50), remap: {}, busy: false, tf: {active: false, objects: {}, relations: {}}, timeOut: {},
+        timeRels: [], timeOpen: false, table: {tab: 'objects', sort: {objects: ['label', 'asc'], relations: ['type', 'asc']}},
+        gaps: null, gapsError: '', ai: null, appliedView: null, fresh: false, restorePos: null, pending: null,
+        stamps: {}, posMem: {}, pendingRelayout: false, dragBefore: null
     };
-    function defaults() {
-        return {layers: {}, layout: 'force', groupBy: null, overlays: {compromise: true, flags: true,
-            criticality: true, analysis: false, tlp: false, crosscase: true}, bundle: true, showPending: true,
-            showRejected: false, showIsolated: false, foldAbove: 8, minimap: true, locked: false, added: [],
-            removed: [], pinned: {}};
-    }
+    function defaults() { return C.defaultView(); }
     function storeKey() { return 'irisCaseGraph:' + S.cid; }
-    /* Re-derive every remembered value (a stored value is page data: closed sets, numbers, node ids). */
+    /* Re-derive every remembered value (a stored value is page data: closed sets, numbers, node ids). The search is
+     * not remembered in this browser (a saved view keeps it). */
     function loadView() {
-        var v = defaults(), raw = null;
+        var raw = null;
         try { raw = JSON.parse(localStorage.getItem(storeKey()) || 'null'); } catch (e) { raw = null; }
-        if (!raw || typeof raw !== 'object') { return v; }
-        LAYERS.forEach(function (l) { if (raw.layers && raw.layers[l[0]] === true) { v.layers[l[0]] = true; } });
-        LAYOUTS.forEach(function (l) { if (raw.layout === l[0]) { v.layout = l[0]; } });
-        GROUPS.forEach(function (g) { if (raw.groupBy === g[0]) { v.groupBy = g[0]; } });
-        OVERLAYS.forEach(function (o) {
-            if (raw.overlays && typeof raw.overlays[o[0]] === 'boolean') { v.overlays[o[0]] = raw.overlays[o[0]]; }
-        });
-        ['bundle', 'showPending', 'showRejected', 'showIsolated', 'minimap', 'locked'].forEach(function (k) {
-            if (typeof raw[k] === 'boolean') { v[k] = raw[k]; }
-        });
-        var f = parseInt(raw.foldAbove, 10);
-        if (f >= 0 && f <= 999) { v.foldAbove = f; }
-        ['added', 'removed'].forEach(function (k) {
-            if (Array.isArray(raw[k])) { v[k] = raw[k].map(C.nodeId).filter(Boolean).slice(0, 5000); }
-        });
-        if (raw.pinned && typeof raw.pinned === 'object') {
-            Object.keys(raw.pinned).slice(0, 5000).forEach(function (k) {
-                var nid = C.nodeId(k), p = raw.pinned[k];
-                if (nid && p && isFinite(p.x) && isFinite(p.y)) { v.pinned[nid] = {x: Number(p.x), y: Number(p.y)}; }
-            });
-        }
+        S.fresh = !raw || typeof raw !== 'object';
+        var v = C.cleanView(raw);
+        v.search = '';
         return v;
     }
     function saveView() {
-        try { localStorage.setItem(storeKey(), JSON.stringify(S.view)); } catch (e) { /* private mode: this session only */ }
+        var copy = Object.assign({}, S.view, {search: ''});
+        try { localStorage.setItem(storeKey(), JSON.stringify(copy)); } catch (e) { /* private mode: this session only */ }
+    }
+    function layersOf(v) {
+        return LAYERS.map(function (l) { return l[0]; }).filter(function (l) { return v.layers[l]; }).join(',');
     }
 
     /* ------------------------------------------------------------ requests */
@@ -217,6 +247,11 @@
         } else if (kind === 'ioc') {
             icon = iocIcon(n.type);
             ring = o.tlp && n.tlp ? (TLP[String(n.tlp).toLowerCase()] || '#3b82f6') : '#3b82f6';
+        } else if (kind === 'node') {
+            icon = iconOf(n);
+            ring = NODE_COLOR;
+            fill = '#1d1428';
+            shape = 'hex';
         } else {
             icon = LAYER_ICON[kind] || 'info';
             ring = kind === 'vulnerability' ? (SEVERITY[n.severity] || '#9a9aa5') :
@@ -239,6 +274,7 @@
                 : '<rect x="3" y="3" width="58" height="58" rx="12" fill="none" stroke="' + crit + '" stroke-width="3"/>';
         }
         s += shape === 'circle' ? '<circle cx="32" cy="32" r="25" fill="' + fill + '" stroke="' + ring + '" stroke-width="3.5"/>'
+            : shape === 'hex' ? '<polygon points="54.5,45 32,58 9.5,45 9.5,19 32,6 54.5,19" fill="' + fill + '" stroke="' + ring + '" stroke-width="3.5" stroke-linejoin="round"/>'
             : '<rect x="8" y="8" width="48" height="48" rx="10" fill="' + fill + '" stroke="' + ring + '" stroke-width="3"/>';
         if (pinned) { s += '<circle cx="32" cy="32" r="21" fill="none" stroke="' + ring + '" stroke-width="1" stroke-dasharray="2 2"/>'; }
         s += '<g transform="translate(20 20)" stroke="#f1f1f5" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -286,22 +322,52 @@
             opacity: 0.7};
     }
 
+    /* The time window: which relations it keeps (S.timeRels, before the canvas decides) and which objects it hides
+     * (S.timeOut). An undated object stays while undated items are kept, or when a relation inside the window touches
+     * it (a free node has no event: one of its relations dates it). */
+    function timeWindow(p) {
+        var tf = C.timeFilter(p, S.view.time), hide = !!S.view.time.hideUndated;
+        S.tf = tf;
+        S.timeOut = {};
+        var rels = C.shownRelations(p, S.view);
+        if (!tf.active) { S.timeRels = rels; return; }
+        rels = rels.filter(function (r) { return C.timeShown(tf.relations[r.id], hide); });
+        var anchored = {};
+        rels.forEach(function (r) { if (tf.relations[r.id] === 'in') { anchored[r.source] = true; anchored[r.target] = true; } });
+        p.objects.forEach(function (o) {
+            var st = tf.objects[o.id];
+            if (st === 'out' || (st === 'undated' && hide && !anchored[o.id])) { S.timeOut[o.id] = true; }
+        });
+        S.timeRels = rels;
+    }
+    function layerNodeShown(n) {
+        if (!S.tf.active) { return true; }
+        return C.timeShown(C.timeStatus(n.date ? [n.date] : [], S.view.time), !!S.view.time.hideUndated);
+    }
+
     function compute() {
         var p = S.payload;
         S.byId = {};
         p.objects.forEach(function (o) { S.byId[o.id] = o; });
+        timeWindow(p);
         S.layerNodes = {};
         S.layerEdges = [];
-        LAYERS.forEach(function (l) {
+        var wanted = LAYERS.filter(function (l) {
             var data = (p.layers || {})[l[0]];
-            if (!S.view.layers[l[0]] || !data || data.unavailable) { return; }
-            data.nodes.forEach(function (n) { S.layerNodes[n.id] = n; });
+            return S.view.layers[l[0]] && data && !data.unavailable;
+        }).map(function (l) { return p.layers[l[0]]; });
+        wanted.forEach(function (data) {
+            data.nodes.forEach(function (n) { if (layerNodeShown(n)) { S.layerNodes[n.id] = n; } });
+        });
+        wanted.forEach(function (data) {
             data.edges.forEach(function (e) {
-                if (S.byId[e.source] || S.byId[e.target]) { S.layerEdges.push(e); }
+                var s = S.byId[e.source] || S.layerNodes[e.source], t = S.byId[e.target] || S.layerNodes[e.target];
+                if (s && t && (S.byId[e.source] || S.byId[e.target])) { S.layerEdges.push(e); }
             });
         });
-        var rels = C.shownRelations(p, S.view);
-        var on = C.canvasIds(p, rels, S.layerEdges, S.view);
+        var rels = S.timeRels;
+        var removed = Object.keys(S.timeOut);
+        var on = C.canvasIds(p, rels, S.layerEdges, removed.length ? Object.assign({}, S.view, {removed: S.view.removed.concat(removed)}) : S.view);
         rels = rels.filter(function (r) { return on[r.source] && on[r.target]; });
         var layerEdges = S.layerEdges.filter(function (e) {
             return (on[e.source] || S.layerNodes[e.source]) && (on[e.target] || S.layerNodes[e.target]);
@@ -405,47 +471,59 @@
         {selector: '.cg-drawfrom', style: {'underlay-color': '#22c55e', 'underlay-padding': 9, 'underlay-opacity': 0.55}}
     ];
 
+    /* Draws the canvas; the promise settles once the layout (when one runs) has stopped. */
     function draw(runLayout) {
-        if (!S.payload) { return; }
+        if (!S.payload) { return Promise.resolve(); }
         compute();
         var els = elements();
         var host = document.getElementById('iris-cg-canvas');
         var objects = Object.keys(S.on).length;
         var rels = S.edges.filter(function (e) { return e.kind === 'rel'; }).reduce(function (a, e) { return a + e.count; }, 0);
-        setText('iris-cg-counts', objects + ' object' + (objects === 1 ? '' : 's') + ' · ' + rels + ' relation' + (rels === 1 ? '' : 's'));
+        var outside = Object.keys(S.timeOut).length;
+        setText('iris-cg-counts', objects + ' object' + (objects === 1 ? '' : 's') + ' · ' + rels + ' relation' + (rels === 1 ? '' : 's') +
+            (S.tf.active ? ' · ' + outside + ' outside the time window' : ''));
         var offCount = S.payload.objects.length - objects;
         setText('iris-cg-off-count', String(offCount));
         var empty = document.getElementById('iris-cg-empty');
         if (empty) {
             empty.hidden = els.length > 0;
-            empty.textContent = S.payload.objects.length ? 'No object has a relation yet: add some from the list of objects off the canvas, or draw a relation.' :
-                'This case has no asset and no IOC yet.';
+            empty.textContent = !S.payload.objects.length ? 'This case has no asset, no IOC and no free node yet.' :
+                S.tf.active && outside ? 'Nothing on the canvas falls in the time window.' :
+                'No object has a relation yet: add some from the list of objects off the canvas, or draw a relation.';
         }
-        var prev = {};
+        // where each object was last drawn: one the time window or a hide took off comes back where it was
+        S.posMem = S.posMem || {};
         if (S.cy) {
-            S.cy.nodes().forEach(function (n) { prev[n.id()] = n.position(); });
+            S.cy.nodes().forEach(function (n) { var p = n.position(); S.posMem[n.id()] = {x: p.x, y: p.y}; });
             S.cy.destroy();
         }
+        var prev = Object.assign({}, S.posMem);
+        // an undo / redo puts the objects back where the snapshot had them
+        if (S.restorePos) { Object.assign(prev, S.restorePos); S.restorePos = null; runLayout = false; }
         // the selection is this page's (S.selection): Cytoscape's own is off, its Shift-drag box only reports what it holds
         S.cy = window.cytoscape({container: host, elements: els, style: STYLE,
             minZoom: 0.08, maxZoom: 3, boxSelectionEnabled: true, autounselectify: true, autolock: S.view.locked});
         bindCy();
+        if (runLayout) { S.posMem = {}; }
         var known = Object.keys(prev).length > 0 && !runLayout;
+        var ran = null;
         if (known) {
             var missing = false;
             S.cy.nodes().forEach(function (n) {
                 if (prev[n.id()]) { n.position(prev[n.id()]); } else if (!n.data('isGroup')) { missing = true; }
             });
-            if (missing) { layout(); } else { applyPins(); }
+            if (missing) { ran = layout(); } else { applyPins(); }
         } else {
-            layout();
+            ran = layout();
         }
         pruneSelection();
         applySearch();
         drawOffCanvas();
         drawLegend();
         drawPanel();
+        drawTimeBar();
         minimap();
+        return ran || Promise.resolve();
     }
 
     function applyPins() {
@@ -500,14 +578,18 @@
                 idealEdgeLength: function () { return 120; }, gravity: 0.5, numIter: 1500, randomize: true, padding: 40};
         }
         var l = cy.layout(opts);
-        l.on('layoutstop', function () {
-            pinned.unlock();
-            if (v.locked) { cy.autolock(true); }
-            fitView();
-            minimap();
+        var stopped = new Promise(function (resolve) {
+            l.one('layoutstop', function () {
+                pinned.unlock();
+                if (v.locked) { cy.autolock(true); }
+                fitView();
+                minimap();
+                resolve();
+            });
         });
         if (v.locked) { cy.autolock(false); }
         l.run();
+        return stopped;
     }
 
     /* A side panel opened or closed: the canvas changes width (Cytoscape measures its box only when told). */
@@ -563,10 +645,18 @@
         cy.on('cxttap', 'node', function (ev) { contextMenu(ev.target.id(), ev.originalEvent); });
         cy.on('mouseover', 'node, edge', function (ev) { tooltip(ev.target, ev.originalEvent); });
         cy.on('mouseout', 'node, edge', function () { tooltip(null); });
+        // a move is an undo step: the snapshot when grabbed, the step when let go somewhere else
+        cy.on('grab', 'node', function () { S.dragBefore = snap(); });
         cy.on('dragfree', 'node', function (ev) {
             var nid = ev.target.id();
-            if (S.view.pinned[nid]) { S.view.pinned[nid] = ev.target.position(); saveView(); }
+            if (S.view.pinned[nid]) { var p = ev.target.position(); S.view.pinned[nid] = {x: p.x, y: p.y}; saveView(); }
             minimap();
+            var before = S.dragBefore;
+            S.dragBefore = null;
+            if (before) {
+                var after = snap();
+                if (!sameSnap(before, after)) { pushCanvasStep('Move ' + endLabel(nid), before, after); }
+            }
         });
         cy.on('viewport', function () { minimapViewport(); });
     }
@@ -607,8 +697,8 @@
         return null;
     }
     function kindLabel(n) {
-        return {asset: 'Asset', ioc: 'IOC', event: 'Timeline event', evidence: 'Evidence', note: 'Note', alert: 'Alert',
-            'case': 'Case', vulnerability: 'Vulnerability', fold: 'Folded IOCs'}[n.kind] || 'Object';
+        return {asset: 'Asset', ioc: 'IOC', node: 'Free node', event: 'Timeline event', evidence: 'Evidence', note: 'Note',
+            alert: 'Alert', 'case': 'Case', vulnerability: 'Vulnerability', fold: 'Folded IOCs'}[n.kind] || 'Object';
     }
     function originText(r) {
         if (r.kind === 'derived') { return 'from the timeline (' + r.events + ' event' + (r.events === 1 ? '' : 's') + ')'; }
@@ -641,6 +731,7 @@
             }
         }
         applyFocus();
+        drawTable();
     }
 
     /* ------------------------------------------------------------ focus: one object and what touches it */
@@ -673,25 +764,37 @@
     /* Expand: the objects related to it that were hidden from the canvas come back, and its folded IOCs unfold. */
     function expandFrom(nid) {
         var add = [];
-        C.shownRelations(S.payload, S.view).forEach(function (r) {
+        // the relations the view and the time window keep: an object the window hides stays hidden
+        S.timeRels.forEach(function (r) {
             var other = r.source === nid ? r.target : r.target === nid ? r.source : null;
-            if (other && S.byId[other] && !S.on[other] && add.indexOf(other) < 0) { add.push(other); }
+            if (other && S.byId[other] && !S.on[other] && !S.timeOut[other] && add.indexOf(other) < 0) { add.push(other); }
         });
         var folded = Object.keys(S.folds).filter(function (fid) { return S.folds[fid].hub === nid; })
             .reduce(function (n, fid) { return n + S.folds[fid].members.length; }, 0);
         if (!add.length && !folded) {
-            toast('info', 'Every object related to ' + endLabel(nid) + ' is on the canvas already.');
+            toast('info', 'Every object related to ' + endLabel(nid) + ' is on the canvas already' +
+                (S.tf.active ? ', or outside the time window.' : '.'));
             return;
         }
-        if (folded) { S.expanded = S.expanded || {}; S.expanded[nid] = true; }
-        if (add.length) { addToCanvas(add); } else { draw(false); }
         var n = add.length + folded;
+        canvasStep('Expand ' + endLabel(nid), function () {
+            if (folded) { S.expanded = S.expanded || {}; S.expanded[nid] = true; }
+            return add.length ? addToCanvas(add) : draw(false);
+        });
         toast('info', n + ' object' + (n === 1 ? '' : 's') + ' related to ' + endLabel(nid) + ' brought back on the canvas.');
     }
 
     /* ------------------------------------------------------------ selection and the side panel */
+    /* An object, a layer node, a drawn line, or (from the Table view) a relation of the payload drawn or not. */
     function selectable(eid) {
-        return !!(S.byId[eid] || S.layerNodes[eid] || edgeById(eid));
+        return !!(S.byId[eid] || S.layerNodes[eid] || edgeById(eid) || relById(eid));
+    }
+    /* The payload's own id for one read back from the page (a table row), else null. */
+    function pageId(v) {
+        var s = String(v == null ? '' : v);
+        if (S.byId[s]) { return S.byId[s].id; }
+        var r = relById(s);
+        return r ? r.id : null;
     }
     /* The selection becomes `list` (what cannot be selected dropped, each once, at most the server's bulk limit);
      * S.selected is its only member, else null. */
@@ -704,8 +807,10 @@
         }).slice(0, max);
         S.selected = S.selection.length === 1 ? S.selection[0] : null;
         paintSelection();
-        if (S.selection.length && S.panel !== 'paths') { S.panel = 'info'; }
+        // the Paths and Insights tabs stay open while one picks from them
+        if (S.selection.length && S.panel !== 'paths' && S.panel !== 'insights') { S.panel = 'info'; }
         drawPanel();
+        paintTableSelection();
         syncButtons();
     }
     function select(eid) { setSelection(eid ? [eid] : []); }
@@ -725,9 +830,13 @@
         S.cy.elements('.cg-sel').removeClass('cg-sel');
         S.selection.forEach(function (x) { S.cy.getElementById(x).addClass('cg-sel'); });
     }
-    /* After a redraw, what is no longer drawn (an object hidden, a relation deleted) leaves the selection. */
+    /* After a redraw, what is no longer drawn (an object hidden, a relation deleted) leaves the selection; in the Table
+     * view what is still in the payload stays. */
     function pruneSelection() {
-        S.selection = S.selection.filter(function (x) { return S.cy && S.cy.getElementById(x).length > 0 && selectable(x); });
+        var table = S.view.mode === 'table';
+        S.selection = S.selection.filter(function (x) {
+            return selectable(x) && (table || (S.cy && S.cy.getElementById(x).length > 0));
+        });
         S.selected = S.selection.length === 1 ? S.selection[0] : null;
         paintSelection();
     }
@@ -739,8 +848,9 @@
         var tabs = '<div class="iris-cg-ptabs" role="tablist">' +
             '<button type="button" role="tab" data-cg="ptab" data-tab="info" aria-selected="' + (S.panel === 'info') + '">' + svg('info', 13) + ' Details</button>' +
             '<button type="button" role="tab" data-cg="ptab" data-tab="paths" aria-selected="' + (S.panel === 'paths') + '">' + svg('route', 13) + ' Paths</button>' +
+            '<button type="button" role="tab" data-cg="ptab" data-tab="insights" aria-selected="' + (S.panel === 'insights') + '">' + svg('bulb', 13) + ' Insights</button>' +
             '<button type="button" class="iris-cg-x" data-cg="pclose" aria-label="Close the panel">' + svg('x', 14) + '</button></div>';
-        return tabs + '<div class="iris-cg-pbody">' + (S.panel === 'paths' ? pathsHtml() : infoHtml()) + '</div>';
+        return tabs + '<div class="iris-cg-pbody">' + (S.panel === 'paths' ? pathsHtml() : S.panel === 'insights' ? insightsHtml() : infoHtml()) + '</div>';
     }
 
     function drawPanel() {
@@ -780,6 +890,12 @@
         if (n) { return nodeInfo(n); }
         var e = edgeById(eid);
         if (e) { return edgeInfo(e); }
+        var r = relById(eid);
+        if (r) {
+            var drawn = edgeOfRel(r.id);
+            return relCard(r, false) + (drawn ? '' : '<div class="iris-cg-muted small mt-2">Not drawn on the canvas: an end is off it' +
+                (S.tf.active ? ' or outside the time window' : '') + '.</div>');
+        }
         return '<div class="iris-cg-muted">Nothing selected.</div>';
     }
 
@@ -788,9 +904,10 @@
     }
 
     function nodeInfo(n) {
-        var h = '<div class="iris-cg-ititle">' + svg(n.kind === 'asset' ? assetIcon(n.type) : n.kind === 'ioc' ? iocIcon(n.type) : (LAYER_ICON[n.kind] || 'info'), 16) +
+        var h = '<div class="iris-cg-ititle">' + svg(iconOf(n), 16) +
             ' <span>' + esc(n.label) + '</span></div>';
         h += '<div class="iris-cg-isub">' + esc(kindLabel(n)) + (n.type ? ' · ' + esc(n.type) : '') + '</div>';
+        if (n.kind === 'node') { return freeNodeInfo(n, h); }
         var chips = [];
         if (n.kind === 'asset' && n.compromise) { chips.push(chip(COMPROMISE_LABEL[n.compromise] || n.compromise, COMPROMISE[n.compromise] || '#94a3b8')); }
         if (n.criticality) { chips.push(chip('Criticality: ' + n.criticality, CRITICALITY[n.criticality] || '#94a3b8')); }
@@ -819,7 +936,7 @@
         if (obj) {
             acts.push(actBtn('expand', 'maximize', 'Expand', n.id, 'Bring back the related objects hidden from the canvas, unfold its IOCs'));
             acts.push(actBtn('pin', 'pin', S.view.pinned[n.id] ? 'Unpin' : 'Pin', n.id, 'Keep it where it is when the layout runs'));
-            acts.push(actBtn('remove', 'x', 'Hide', n.id, 'Take it off the canvas (it waits in the list off the canvas)'));
+            acts.push(hideOrShow(n));
             acts.push(actBtn('pathsfrom', 'route', 'Paths', n.id, 'The chains of relations from it to another object'));
             if (S.payload.can_edit) {
                 acts.push(actBtn('draw', 'link', 'Connect', n.id, 'Draw a relation: click the object it goes to'));
@@ -841,6 +958,35 @@
                 '<div class="iris-cg-muted">No relation yet.</div>';
         }
         return h;
+    }
+    /* A free node: its note, who added it, its actions (Edit and Delete with full access) and its relations. */
+    function freeNodeInfo(n, h) {
+        h += '<div class="iris-cg-chips">' + chip(n.type || 'Free node', NODE_COLOR) + '</div>';
+        if (n.note) { h += '<div class="iris-cg-desc">' + esc(n.note) + '</div>'; }
+        if (n.created_at) { h += kv('Added', utc(n.created_at) + (n.created_by ? ' by ' + n.created_by.name : '')); }
+        if (n.updated_at) { h += kv('Changed', utc(n.updated_at)); }
+        var acts = [actBtn('focus', 'eye', 'Focus', n.id, 'Dim everything but it and what touches it'),
+            actBtn('expand', 'maximize', 'Expand', n.id, 'Bring back the related objects hidden from the canvas'),
+            actBtn('pin', 'pin', S.view.pinned[n.id] ? 'Unpin' : 'Pin', n.id, 'Keep it where it is when the layout runs'),
+            hideOrShow(n),
+            actBtn('pathsfrom', 'route', 'Paths', n.id, 'The chains of relations from it to another object')];
+        if (S.payload.can_edit) {
+            acts.push(actBtn('draw', 'link', 'Connect', n.id, 'Draw a relation: click the object it goes to'));
+            acts.push(actBtn('addrel', 'plus', 'Relation', n.id, 'Add a relation from it'));
+            acts.push(actBtn('nodeedit', 'pencil', 'Edit', n.id, 'Change its kind, name or note'));
+            acts.push(actBtn('nodedel', 'trash', 'Delete', n.id, 'Delete it and its relations'));
+        }
+        h += '<div class="iris-cg-agrid">' + acts.join('') + '</div>';
+        var rels = (S.payload.relations || []).filter(function (r) { return r.source === n.id || r.target === n.id; });
+        h += '<div class="iris-cg-sec">Relations (' + rels.length + ')</div>';
+        h += rels.length ? rels.map(function (r) { return relRow(r, n.id); }).join('') :
+            '<div class="iris-cg-muted">No relation yet: Connect draws one.</div>';
+        return h;
+    }
+    /* Hide (on the canvas) or Show (off it: the Table view selects objects that are not drawn). */
+    function hideOrShow(n) {
+        return S.on && S.on[n.id] ? actBtn('remove', 'x', 'Hide', n.id, 'Take it off the canvas (it waits in the list off the canvas)') :
+            actBtn('offadd', 'plus', 'Show', n.id, 'Put it on the canvas');
     }
     function kv(k, v) {
         return '<div class="iris-cg-kv"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div></div>';
@@ -959,7 +1105,7 @@
     function endsCard(a, b, directed) {
         function end(nid) {
             var o = S.byId[nid] || S.layerNodes[nid] || {};
-            var icon = o.kind === 'asset' ? assetIcon(o.type) : o.kind === 'ioc' ? iocIcon(o.type) : (LAYER_ICON[o.kind] || 'info');
+            var icon = iconOf(o);
             return '<a href="#" class="iris-cg-end" data-cg="goto" data-node="' + esc(nid) + '">' + svg(icon, 15) +
                 '<span><b>' + esc(endLabel(nid)) + '</b><small>' + esc(kindLabel(o) + (o.type ? ' · ' + o.type : '')) + '</small></span></a>';
         }
@@ -1003,20 +1149,25 @@
 
     /* ------------------------------------------------------------ several selected */
     function selectionParts() {
-        var p = {objs: [], assets: [], iocs: [], others: [], rels: [], stored: [], edges: 0};
+        var p = {objs: [], assets: [], iocs: [], free: [], others: [], rels: [], stored: [], edges: 0};
         S.selection.forEach(function (x) {
             if (S.byId[x]) {
                 p.objs.push(x);
-                (S.byId[x].kind === 'asset' ? p.assets : p.iocs).push(x);
+                var k = S.byId[x].kind;
+                (k === 'asset' ? p.assets : k === 'ioc' ? p.iocs : p.free).push(x);
             } else if (S.layerNodes[x]) {
                 p.others.push(x);
             } else {
                 var e = edgeById(x);
-                if (e && e.kind === 'rel') { p.edges += 1; p.rels = p.rels.concat(e.rels); }
+                if (e && e.kind === 'rel') { p.edges += 1; p.rels = p.rels.concat(e.rels); } else {
+                    var r = relById(x);     // a relation row selected in the Table view, drawn or not
+                    if (r && p.rels.indexOf(r) < 0) { p.edges += 1; p.rels.push(r); }
+                }
             }
         });
         p.stored = p.rels.filter(function (r) { return r.kind === 'stored'; });
         p.nodes = p.objs.concat(p.others);
+        p.tagged = p.assets.concat(p.iocs);     // what a tag goes on (a free node has none)
         return p;
     }
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
@@ -1025,6 +1176,7 @@
         var parts = [];
         if (p.assets.length) { parts.push(plural(p.assets.length, 'asset')); }
         if (p.iocs.length) { parts.push(plural(p.iocs.length, 'IOC')); }
+        if (p.free.length) { parts.push(plural(p.free.length, 'free node')); }
         if (p.rels.length) { parts.push(plural(p.rels.length, 'relation')); }
         if (p.others.length) { parts.push(plural(p.others.length, 'other object')); }
         var h = '<div class="iris-cg-ititle">' + svg('layers', 16) + ' <span>' + S.selection.length + ' selected</span></div>' +
@@ -1034,14 +1186,19 @@
             var allPinned = p.nodes.every(function (x) { return !!S.view.pinned[x]; });
             acts.push(actBtn('mpin', 'pin', allPinned ? 'Unpin' : 'Pin', null, allPinned ? 'Unpin them all' : 'Pin them where they are'));
         }
-        if (p.objs.length) { acts.push(actBtn('mhide', 'x', 'Hide', null, 'Take the selected assets and IOCs off the canvas')); }
+        if (p.objs.length) { acts.push(actBtn('mhide', 'x', 'Hide', null, 'Take the selected objects off the canvas')); }
         acts.push(actBtn('selclear', 'refresh', 'Clear', null, 'Clear the selection'));
         h += '<div class="iris-cg-agrid">' + acts.join('') + '</div>';
         if (S.payload.can_edit && (p.objs.length || p.stored.length)) {
             h += '<div class="iris-cg-sec">Act on them</div><div class="iris-cg-mlist">';
             if (p.objs.length) {
                 h += '<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="mtask">Create a task about ' + esc(plural(p.objs.length, 'object')) + '</button>';
-                h += '<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="mtag">Add a tag to ' + esc(plural(p.objs.length, 'object')) + '</button>';
+            }
+            if (p.tagged.length) {
+                var tagWhat = [];
+                if (p.assets.length) { tagWhat.push(plural(p.assets.length, 'asset')); }
+                if (p.iocs.length) { tagWhat.push(plural(p.iocs.length, 'IOC')); }
+                h += '<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="mtag">Add a tag to ' + esc(tagWhat.join(' and ')) + '</button>';
             }
             if (p.assets.length) { h += '<button type="button" class="btn btn-sm btn-outline-secondary" data-cg="mflag">Flag ' + esc(plural(p.assets.length, 'asset')) + '</button>'; }
             if (p.stored.length) { h += '<button type="button" class="btn btn-sm btn-outline-danger" data-cg="mdelrels">Delete ' + esc(plural(p.stored.length, 'stored relation')) + '</button>'; }
@@ -1054,10 +1211,11 @@
         var cap = (S.payload.limits && S.payload.limits.relation_events) || 100;
         h += eventsHtml(evs.slice(0, cap), evs.length, 'None of them is on a timeline event included in the graph.');
         h += '<div class="iris-cg-sec">Selected</div><ul class="iris-cg-sellist">' + S.selection.map(function (x) {
-            var o = S.byId[x] || S.layerNodes[x], e = o ? null : edgeById(x);
-            var icon = o ? (o.kind === 'asset' ? assetIcon(o.type) : o.kind === 'ioc' ? iocIcon(o.type) : (LAYER_ICON[o.kind] || 'info')) : 'link';
-            var label = o ? o.label : e && e.kind === 'rel' ? (e.count > 1 ? e.count + ' relations' : relLabel(e.rels[0])) : 'Link';
-            var sub = o ? kindLabel(o) + (o.type ? ' · ' + o.type : '') : e ? endLabel(e.source) + ' — ' + endLabel(e.target) : '';
+            var o = S.byId[x] || S.layerNodes[x], e = o ? null : edgeById(x), r = o || e ? null : relById(x);
+            var icon = o ? iconOf(o) : 'link';
+            var label = o ? o.label : e && e.kind === 'rel' ? (e.count > 1 ? e.count + ' relations' : relLabel(e.rels[0])) : r ? relLabel(r) : 'Link';
+            var sub = o ? kindLabel(o) + (o.type ? ' · ' + o.type : '') : e ? endLabel(e.source) + ' — ' + endLabel(e.target) :
+                r ? endLabel(r.source) + ' — ' + endLabel(r.target) : '';
             return '<li><button type="button" class="iris-cg-selrow" data-cg="selonly" data-sel="' + esc(x) + '" title="Select only this one">' + svg(icon, 14) +
                 '<span><b>' + esc(label) + '</b><small>' + esc(sub) + '</small></span></button>' +
                 '<button type="button" class="iris-cg-x" data-cg="seldrop" data-sel="' + esc(x) + '" aria-label="Take it out of the selection">' + svg('x', 12) + '</button></li>';
@@ -1077,16 +1235,17 @@
             if (i >= 0) { v.added.splice(i, 1); }
         });
         saveView();
-        draw(false);
+        return draw(false);
     }
     function pinNodes(ids) {
-        if (!S.cy) { return; }
+        if (!S.cy) { return Promise.resolve(); }
         var all = ids.every(function (x) { return !!S.view.pinned[x]; });
         ids.forEach(function (x) {
-            if (all) { delete S.view.pinned[x]; } else if (S.cy.getElementById(x).length) { S.view.pinned[x] = S.cy.getElementById(x).position(); }
+            var p = S.cy.getElementById(x).length ? S.cy.getElementById(x).position() : null;
+            if (all) { delete S.view.pinned[x]; } else if (p) { S.view.pinned[x] = {x: p.x, y: p.y}; }
         });
         saveView();
-        draw(false);
+        return draw(false);
     }
 
     function relById(rid) {
@@ -1168,11 +1327,11 @@
             addAll.textContent = 'Add the ' + rows.length + ' listed to the canvas';
         }
         list.innerHTML = rows.length ? rows.slice(0, 500).map(function (o) {
-            return '<li><button type="button" data-cg="offadd" data-node="' + esc(o.id) + '">' +
-                svg(o.kind === 'asset' ? assetIcon(o.type) : iocIcon(o.type), 14) +
-                '<span><b>' + esc(o.label) + '</b><small>' + esc(o.type || kindLabel(o)) + '</small></span></button></li>';
+            var out = S.timeOut[o.id] ? ' · outside the time window' : '';
+            return '<li><button type="button" data-cg="offadd" data-node="' + esc(o.id) + '">' + svg(iconOf(o), 14) +
+                '<span><b>' + esc(o.label) + '</b><small>' + esc((o.kind === 'node' ? 'Free node · ' : '') + (o.type || kindLabel(o)) + out) + '</small></span></button></li>';
         }).join('') + (rows.length > 500 ? '<li class="iris-cg-muted p-2">' + (rows.length - 500) + ' more: narrow the filter.</li>' : '') :
-            '<li class="iris-cg-muted p-2">' + (S.payload.objects.length ? 'Every object is on the canvas.' : 'No asset or IOC in this case.') + '</li>';
+            '<li class="iris-cg-muted p-2">' + (S.payload.objects.length ? 'Every object is on the canvas.' : 'No asset, IOC or free node in this case.') + '</li>';
     }
 
     function addToCanvas(ids) {
@@ -1182,7 +1341,7 @@
             if (i >= 0) { S.view.removed.splice(i, 1); }
         });
         saveView();
-        draw(false);
+        return draw(false);
     }
 
     /* ------------------------------------------------------------ legend */
@@ -1203,6 +1362,7 @@
         var types = S.typeList.filter(function (t) { return used[t.name]; });
         el.innerHTML = '<div class="iris-cg-lhead">Legend <button type="button" class="iris-cg-x" data-cg="legendtoggle" aria-label="Close the legend">' + svg('x', 13) + '</button></div>' +
             '<div class="iris-cg-sec">Objects</div><div class="iris-cg-lrow">' + svg('monitor', 13) + ' Asset</div><div class="iris-cg-lrow">' + svg('link', 13) + ' IOC</div>' +
+            '<div class="iris-cg-lrow"><span style="color:' + NODE_COLOR + ';">' + svg('mask', 13) + '</span> Free node (a hexagon: actor, account, place…)</div>' +
             '<div class="iris-cg-sec">Relations ' + IrisHelp.icon('graph.relations') + '</div>' +
             line('solid', '#cbd5e1', 'Stored (analyst, module, import): the type\'s line') +
             line('dashed', '#94a3b8', 'Seen together (from the timeline)') +
@@ -1239,7 +1399,7 @@
         S.cy.nodes().forEach(function (n) {
             if (n.data('isGroup')) { return; }
             var d = S.byId[n.id()], p = mp(n.position());
-            ctx.fillStyle = d ? (d.kind === 'asset' ? (COMPROMISE[d.compromise] || '#14b8a6') : '#3b82f6') : '#94a3b8';
+            ctx.fillStyle = d ? (d.kind === 'asset' ? (COMPROMISE[d.compromise] || '#14b8a6') : d.kind === 'node' ? NODE_COLOR : '#3b82f6') : '#94a3b8';
             ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2); ctx.fill();
         });
         minimapViewport();
@@ -1298,12 +1458,16 @@
             h += item('data-cg="toggle" data-key="showIsolated"', v.showIsolated, 'Show assets / IOCs without relations');
             h += '<div class="iris-cg-mi-row"><label for="iris-cg-fold">Fold IOC fan-outs above</label><input id="iris-cg-fold" type="number" min="0" max="999" value="' + Number(v.foldAbove) + '" class="form-control form-control-sm"></div>';
             h += '<div class="dropdown-divider"></div>' + item('data-cg="toggle" data-key="minimap"', v.minimap, 'Minimap');
-            h += '<button type="button" class="dropdown-item" data-cg="resetview">' + svg('refresh', 12) + ' Reset the view</button>';
+            h += '<button type="button" class="dropdown-item" data-cg="resetview">' + svg('refresh', 12) +
+                (defaultViewRow() ? ' Reset to the case\'s default view' : ' Reset the view') + '</button>';
+        } else if (which === 'views') {
+            h += viewsMenu();
         } else if (which === 'add') {
-            h += '<button type="button" class="dropdown-item" data-cg="addexisting">Existing asset / IOC…</button>';
+            h += '<button type="button" class="dropdown-item" data-cg="addexisting">Existing asset / IOC / node…</button>';
             if (S.payload && S.payload.can_edit) {
                 h += '<button type="button" class="dropdown-item" data-cg="newasset">New asset…</button>';
                 h += '<button type="button" class="dropdown-item" data-cg="newioc">New IOC…</button>';
+                h += '<button type="button" class="dropdown-item" data-cg="newnode">Free node (actor, account, place…)…</button>';
                 h += '<div class="dropdown-divider"></div><button type="button" class="dropdown-item" data-cg="addrel">Relation…</button>';
             }
         } else if (which === 'export') {
@@ -1355,6 +1519,10 @@
             h += '<button type="button" class="dropdown-item" data-cg="draw"' + node + '>Connect: draw a relation from here</button>';
             h += '<button type="button" class="dropdown-item" data-cg="addrel"' + node + '>Add relation…</button>';
             if (n.kind === 'asset') { h += '<button type="button" class="dropdown-item" data-cg="paste"' + node + '>Paste indicators linked to it…</button>'; }
+            if (n.kind === 'node') {
+                h += '<button type="button" class="dropdown-item" data-cg="nodeedit"' + node + '>Edit the free node…</button>';
+                h += '<button type="button" class="dropdown-item" data-cg="nodedel"' + node + '>Delete the free node…</button>';
+            }
         }
         h += '<div class="dropdown-divider"></div>';
         h += '<button type="button" class="dropdown-item" data-cg="pin"' + node + '>' + (S.view.pinned[nid] ? 'Unpin' : 'Pin here') + '</button>';
@@ -1426,7 +1594,7 @@
     function modalError(el, msg) { el.querySelector('.iris-cg-merr').textContent = msg || ''; }
 
     function objectOptions(selected) {
-        var groups = [['asset', 'Assets'], ['ioc', 'IOCs']];
+        var groups = [['asset', 'Assets'], ['ioc', 'IOCs'], ['node', 'Free nodes']];
         return '<option value="">Choose…</option>' + groups.map(function (g) {
             var rows = S.payload.objects.filter(function (o) { return o.kind === g[0]; })
                 .sort(function (a, b) { return a.label < b.label ? -1 : 1; });
@@ -1455,7 +1623,7 @@
             '<label class="iris-cg-lbl mt-2" for="iris-cg-rdst">To</label><select id="iris-cg-rdst" class="form-select form-select-sm">' + objectOptions(o.target) + '</select>' +
             '<label class="iris-cg-lbl mt-2" for="iris-cg-rnote">Note</label><textarea id="iris-cg-rnote" class="form-control form-control-sm" rows="2" maxlength="4000" placeholder="Why the two are related (optional)"></textarea>' +
             pickerHtml();
-        pickerStart([], null);
+        pickerStart(o.events || [], null);
         var el = modal('Add a relation', body, 'Add', function (m) {
             var s = C.nodeId(m.querySelector('#iris-cg-rsrc').value), t = C.nodeId(m.querySelector('#iris-cg-rdst').value);
             if (!s || !t) { modalError(m, 'Choose both objects.'); return false; }
@@ -1470,12 +1638,17 @@
             }).then(function (res) {
                 if (!res.ok) { modalError(m, errText(res)); return false; }
                 toast('success', 'Relation added.');
+                if (res.j && res.j.id) { pushStep(createdRelStep('Add ' + relText(res.j), res.j)); }
                 reload().then(function () { select(s); });
                 return true;
             });
         }, true);
         describeType(el);
         drawPicker(el);
+    }
+    /* '"Executed on" between A and B' for an undo step's label. */
+    function relText(r) {
+        return '"' + relLabel(r) + '" between ' + endLabel(r.source) + ' and ' + endLabel(r.target);
     }
 
     /* ------------------------------------------------------------ the supporting events picker (Add / Edit relation):
@@ -1572,10 +1745,15 @@
         var el = modal('Edit the relation', body, 'Save', function (m) {
             var events = pickedEvents(m);
             if (!events) { return false; }
-            return api(base() + '/relations/' + id(r.rel_id), 'PUT', {type: m.querySelector('#iris-cg-rtype').value,
-                note: m.querySelector('#iris-cg-rnote').value, events: events}).then(function (res) {
+            var after = {type: m.querySelector('#iris-cg-rtype').value, note: m.querySelector('#iris-cg-rnote').value, events: events};
+            // what an undo puts back (the events only when the payload listed them all)
+            var before = {type: r.type, note: r.note || ''};
+            if ((parseInt(r.events, 10) || 0) <= (r.event_ids || []).length) { before.events = byTime(r.event_ids); }
+            return api(base() + '/relations/' + id(r.rel_id), 'PUT', after).then(function (res) {
                 if (!res.ok) { modalError(m, errText(res)); return false; }
                 toast('success', 'Relation saved.');
+                trackStamp(res.j);
+                pushStep(updatedRelStep('Edit ' + relText(r), r.id, before, after));
                 reload();
                 return true;
             });
@@ -1918,8 +2096,16 @@
     function deleteRelations(rels) {
         if (!rels.length) { return; }
         if (!window.confirm('Delete the ' + plural(rels.length, 'stored relation') + ' selected? Seen together lines and IOC-asset links are not touched.')) { return; }
-        sequence(rels, function (r) { return api(base() + '/relations/' + id(r.rel_id), 'DELETE'); }).then(function (out) {
+        var steps = [];
+        sequence(rels, function (r) {
+            // each delete answers the snapshot an undo brings back
+            return api(base() + '/relations/' + id(r.rel_id) + '?restore=true', 'DELETE').then(function (res) {
+                if (res.ok && res.j && res.j.restore) { steps.push(deletedRelStep('Delete ' + relText(r), r.id, res.j.restore)); }
+                return res;
+            });
+        }).then(function (out) {
             toast(out.failed ? 'error' : 'success', plural(out.ok, 'relation') + ' deleted' + (out.failed ? '; ' + out.failed + ' refused: ' + out.firstError : '.'));
+            if (steps.length) { pushStep(steps.length === 1 ? steps[0] : compound('Delete ' + plural(steps.length, 'relation'), steps)); }
             reload();
         });
     }
@@ -1934,8 +2120,732 @@
             if (!res.ok) { toast('error', errText(res)); return; }
             toast('success', 'Stored as a relation with its ' + plural(parseInt(res.j.events, 10) || 0, 'event') + '.');
             var rid = 'rel:' + id(res.j.rel_id);
+            pushStep(createdRelStep('Materialise ' + endLabel(a) + ' and ' + endLabel(b), res.j));
             reload().then(function () { var e = edgeOfRel(rid); if (e) { select(e.id); } });
         });
+    }
+
+    /* ============================================================ slice 2 (iris-ng 2026-12-05) */
+
+    /* ------------------------------------------------------------ undo / redo
+     * A step is {label, data, undo(), redo()}; each answers a promise of true (done) or false (refused: the step is
+     * dropped, never retried). A canvas step puts a snapshot of the view and of the positions back. A data step sends
+     * the opposite request with the stamp this page last saw of the row: when someone else changed it since, the
+     * server answers 409 `changed` and nothing is overwritten. A deleted relation or free node comes back as a new
+     * row: S.remap follows an old id to the new one (C.follow). The history lives in the page: 50 steps, gone on
+     * reload. Not undone: new assets / IOCs, tasks, tags, flags, pasted indicators, AI suggestions. */
+    function pushStep(st) {
+        S.hist.push(st);
+        syncUndo();
+    }
+    function syncUndo() {
+        [['undo', S.hist.peekUndo(), 'Undo', ' (Ctrl+Z)'], ['redo', S.hist.peekRedo(), 'Redo', ' (Ctrl+Shift+Z)']].forEach(function (x) {
+            var b = document.querySelector('[data-cg="' + x[0] + '"]');
+            if (!b) { return; }
+            b.disabled = S.busy || !x[1];
+            b.title = x[1] ? x[2] + ': ' + x[1].label + x[3] : 'Nothing to ' + x[0];
+        });
+    }
+    function runUndo(dir) {
+        if (S.busy) { return Promise.resolve(false); }
+        var st = dir === 'redo' ? S.hist.takeRedo() : S.hist.takeUndo();
+        if (!st) { return Promise.resolve(false); }
+        S.busy = true;
+        syncUndo();
+        var word = dir === 'redo' ? 'Redone' : 'Undone';
+        return Promise.resolve().then(function () { return dir === 'redo' ? st.redo() : st.undo(); }).then(function (ok) {
+            return ok === true;
+        }, function () { return false; }).then(function (ok) {
+            if (ok) { if (dir === 'redo') { S.hist.redone(st); } else { S.hist.undone(st); } }
+            S.busy = false;
+            syncUndo();
+            return Promise.resolve(st.data ? reload() : null).then(function () {
+                if (ok) { status(word + ': ' + st.label + '.'); }
+                return ok;
+            });
+        });
+    }
+
+    /* the canvas: the view, the positions (to a tenth of a pixel), the unfolded hubs and the search as typed (opening
+     * a saved view sets it) */
+    function snap() {
+        var pos = {};
+        if (S.cy) {
+            S.cy.nodes().forEach(function (n) {
+                if (n.data('isGroup')) { return; }
+                var p = n.position();
+                pos[n.id()] = {x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10};
+            });
+        }
+        return {view: JSON.parse(JSON.stringify(S.view)), pos: pos, expanded: JSON.parse(JSON.stringify(S.expanded || {})),
+            search: String((document.getElementById('iris-cg-search') || {}).value || '')};
+    }
+    function sameSnap(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+    function followId(x) { return C.follow(S.remap, x); }
+    /* A view's ids after an undo brought rows back under new ids. */
+    function remapView(v) {
+        v.added = (v.added || []).map(followId);
+        v.removed = (v.removed || []).map(followId);
+        var pinned = {};
+        Object.keys(v.pinned || {}).forEach(function (k) { pinned[followId(k)] = v.pinned[k]; });
+        v.pinned = pinned;
+        return v;
+    }
+    /* `withSearch`: the step changed the search (a view opened) - it goes back too; any other step leaves what was typed */
+    function restoreSnap(s, withSearch) {
+        var before = layersOf(S.view);
+        S.view = remapView(JSON.parse(JSON.stringify(s.view)));
+        S.expanded = JSON.parse(JSON.stringify(s.expanded || {}));
+        var pos = {};
+        Object.keys(s.pos || {}).forEach(function (k) { pos[followId(k)] = s.pos[k]; });
+        S.restorePos = pos;
+        var box = document.getElementById('iris-cg-search');
+        if (withSearch && box && typeof s.search === 'string' && box.value !== s.search) {
+            box.value = s.search;
+            S.query = C.parseQuery(s.search);
+        }
+        saveView();
+        setText('iris-cg-layout-label', layoutLabel());
+        syncMode();
+        syncButtons();
+        refreshMenu();
+        return Promise.resolve(layersOf(S.view) !== before ? reload(false) : draw(false)).then(function () { return true; });
+    }
+    function pushCanvasStep(label, before, after) {
+        var ws = before.search !== after.search;
+        pushStep({label: label, data: false,
+            undo: function () { return restoreSnap(before, ws); },
+            redo: function () { return restoreSnap(after, ws); }});
+    }
+    /* Runs fn (a change of the canvas, a promise) and records it as a step when the canvas changed. */
+    function canvasStep(label, fn) {
+        var before = snap();
+        return Promise.resolve(fn()).then(function () {
+            var after = snap();
+            if (!sameSnap(before, after)) { pushCanvasStep(label, before, after); }
+        });
+    }
+
+    /* the data: stamps, the opposite requests, the snapshots a delete answers */
+    function trackStamp(row) {
+        if (row && typeof row.id === 'string' && typeof row.stamp === 'string') { S.stamps[row.id] = row.stamp; }
+    }
+    function refOf(key) { return parseInt(String(key).split(':')[1], 10) || 0; }
+    function expectOf(key) { return S.stamps[key] ? '&expect=' + encodeURIComponent(S.stamps[key]) : ''; }
+    function refusal(res) {
+        var code = res && res.j && res.j.data && res.j.data.code;
+        if (res && res.status === 409 && code === 'changed') {
+            toast('error', 'Someone changed it since: that step was dropped (nothing was overwritten). Reload to see the change.');
+        } else if (res && res.status === 404) {
+            toast('error', 'It was deleted since: that step was dropped.');
+        } else {
+            toast('error', 'That step could not be replayed: ' + errText(res));
+        }
+    }
+    function putRow(path, key, body) {
+        var k = followId(key), b = Object.assign({}, body);
+        if (S.stamps[k]) { b.expect = S.stamps[k]; }
+        return api(base() + path + refOf(k), 'PUT', b).then(function (res) {
+            if (!res.ok) { refusal(res); return false; }
+            trackStamp(res.j);
+            return true;
+        });
+    }
+    function deleteRow(path, key) {
+        var k = followId(key);
+        return api(base() + path + refOf(k) + '?restore=true' + expectOf(k), 'DELETE').then(function (res) {
+            if (!res.ok || !res.j || typeof res.j.restore !== 'string') { refusal(res); return null; }
+            delete S.stamps[k];
+            return res.j.restore;
+        });
+    }
+    function renameInView(a, b) {
+        var v = S.view;
+        v.added = v.added.map(function (x) { return x === a ? b : x; });
+        v.removed = v.removed.map(function (x) { return x === a ? b : x; });
+        if (v.pinned[a]) { v.pinned[b] = v.pinned[a]; delete v.pinned[a]; }
+        if (S.posMem[a]) { S.posMem[b] = S.posMem[a]; delete S.posMem[a]; }
+        saveView();
+    }
+    /* Brings back what a delete answered; `nodeKey` = the id the free node had (it comes back under a new one). */
+    function restoreToken(token, nodeKey) {
+        return api(base() + '/restore', 'POST', {restore: token}).then(function (res) {
+            if (!res.ok) { refusal(res); return null; }
+            var j = res.j || {};
+            if (nodeKey && id(j.node)) {
+                var nk = 'node:' + id(j.node);
+                S.remap[nodeKey] = nk;
+                renameInView(nodeKey, nk);
+                trackStamp(j.node_row);
+            }
+            (j.relations || []).forEach(function (x) {
+                var o = id(x.old), n = id(x.new);
+                if (o && n) { S.remap['rel:' + o] = 'rel:' + n; trackStamp(x.row); }
+            });
+            var skipped = (j.skipped || []).length;
+            if (skipped) { toast('error', plural(skipped, 'relation') + ' could not come back (an end or its type is gone, or it exists again).'); }
+            return j;
+        });
+    }
+    function restoredRels(j) { return !!(j && j.relations && j.relations.length); }
+    function createdRelStep(label, row) {
+        trackStamp(row);
+        var key = row.id, token = null;
+        return {label: label, data: true,
+            undo: function () { return deleteRow('/relations/', key).then(function (t) { token = t; return !!t; }); },
+            redo: function () { return token ? restoreToken(token).then(restoredRels) : Promise.resolve(false); }};
+    }
+    function deletedRelStep(label, key, token) {
+        return {label: label, data: true,
+            undo: function () { return restoreToken(token).then(restoredRels); },
+            redo: function () { return deleteRow('/relations/', key).then(function (t) { if (t) { token = t; } return !!t; }); }};
+    }
+    function updatedRelStep(label, key, before, after) {
+        return {label: label, data: true,
+            undo: function () { return putRow('/relations/', key, before); },
+            redo: function () { return putRow('/relations/', key, after); }};
+    }
+    function createdNodeStep(label, row) {
+        trackStamp(row);
+        var key = row.id, token = null;
+        return {label: label, data: true,
+            undo: function () { return deleteRow('/nodes/', key).then(function (t) { token = t; return !!t; }); },
+            redo: function () {
+                return token ? restoreToken(token, followId(key)).then(function (j) { return !!(j && j.node); }) : Promise.resolve(false);
+            }};
+    }
+    function deletedNodeStep(label, key, token) {
+        return {label: label, data: true,
+            undo: function () { return restoreToken(token, followId(key)).then(function (j) { return !!(j && j.node); }); },
+            redo: function () { return deleteRow('/nodes/', key).then(function (t) { if (t) { token = t; } return !!t; }); }};
+    }
+    function updatedNodeStep(label, key, before, after) {
+        return {label: label, data: true,
+            undo: function () { return putRow('/nodes/', key, before); },
+            redo: function () { return putRow('/nodes/', key, after); }};
+    }
+    /* Several steps as one (a multi-delete): undone last first; done when every part is. */
+    function compound(label, steps) {
+        function run(list, dir) {
+            return list.reduce(function (p, s) {
+                return p.then(function (ok) { return s[dir]().then(function (x) { return ok && x === true; }); });
+            }, Promise.resolve(true));
+        }
+        return {label: label, data: true,
+            undo: function () { return run(steps.slice().reverse(), 'undo'); },
+            redo: function () { return run(steps, 'redo'); }};
+    }
+    function typing(el) {
+        return !!(el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName || '')));
+    }
+
+    /* ------------------------------------------------------------ free nodes: what is neither an asset nor an IOC */
+    function nodeDialog(n) {
+        if (!S.payload.can_edit) { return; }
+        var kinds = S.payload.node_kinds || [];
+        var lim = S.payload.limits || {};
+        var cur = n ? n.node_kind : 'threat_actor';
+        var body = '<label class="iris-cg-lbl" for="iris-cg-nkind">Kind *</label><select id="iris-cg-nkind" class="form-select form-select-sm">' +
+            kinds.map(function (k) {
+                return '<option value="' + esc(k.value) + '"' + (k.value === cur ? ' selected' : '') + '>' + esc(k.label) + '</option>';
+            }).join('') + '</select>' +
+            '<label class="iris-cg-lbl mt-2" for="iris-cg-nlabel">Name *</label><input id="iris-cg-nlabel" class="form-control form-control-sm" maxlength="' +
+            (parseInt(lim.node_label, 10) || 128) + '" autocomplete="off">' +
+            '<label class="iris-cg-lbl mt-2" for="iris-cg-nnote">Note</label><textarea id="iris-cg-nnote" class="form-control form-control-sm" rows="3" maxlength="' +
+            (parseInt(lim.note_max, 10) || 4000) + '" placeholder="What it is, where it comes from (optional)"></textarea>' +
+            '<div class="iris-cg-muted small mt-2">A free node holds what is neither an asset nor an IOC of the case: a threat actor, ' +
+            'an account, a person, a place… Relations join it like any object; the STIX export leaves it out. ' + IrisHelp.icon('graph.nodes') + '</div>' +
+            (n ? '' : relateFields());
+        var el = modal(n ? 'Edit the free node' : 'Add a free node', body, n ? 'Save' : 'Add', function (m) {
+            var label = m.querySelector('#iris-cg-nlabel').value.trim();
+            if (!label) { modalError(m, 'Give it a name.'); return false; }
+            var after = {kind: m.querySelector('#iris-cg-nkind').value, label: label, note: m.querySelector('#iris-cg-nnote').value};
+            if (n) {
+                var before = {kind: n.node_kind, label: n.label, note: n.note || ''};
+                return api(base() + '/nodes/' + id(n.ref_id), 'PUT', after).then(function (res) {
+                    if (!res.ok) { modalError(m, errText(res)); return false; }
+                    trackStamp(res.j);
+                    pushStep(updatedNodeStep('Edit the free node "' + n.label + '"', n.id, before, after));
+                    toast('success', 'Free node saved.');
+                    reload();
+                    return true;
+                });
+            }
+            return api(base() + '/nodes', 'POST', after).then(function (res) {
+                if (!res.ok || !res.j || !C.nodeId(res.j.id)) { modalError(m, errText(res)); return false; }
+                pushStep(createdNodeStep('Add the free node "' + label + '"', res.j));
+                return afterCreate(m, res.j.id);
+            });
+        });
+        el.querySelector('#iris-cg-nlabel').value = n ? n.label : '';
+        el.querySelector('#iris-cg-nnote').value = n ? (n.note || '') : '';
+    }
+    function deleteNode(n) {
+        if (!S.payload.can_edit || !n || n.kind !== 'node') { return; }
+        var rels = (S.payload.relations || []).filter(function (r) {
+            return r.kind === 'stored' && (r.source === n.id || r.target === n.id);
+        }).length;
+        if (!window.confirm('Delete the free node "' + n.label + '"' + (rels ? ' and its ' + plural(rels, 'relation') : '') + '? Undo brings it back.')) { return; }
+        api(base() + '/nodes/' + id(n.ref_id) + '?restore=true', 'DELETE').then(function (res) {
+            if (!res.ok) { toast('error', errText(res)); return; }
+            var gone = parseInt(res.j && res.j.relations_deleted, 10) || 0;
+            toast('success', 'Free node deleted' + (gone ? ' with ' + plural(gone, 'relation') : '') + '.');
+            if (res.j && typeof res.j.restore === 'string') { pushStep(deletedNodeStep('Delete the free node "' + n.label + '"', n.id, res.j.restore)); }
+            setSelection(S.selection.filter(function (x) { return x !== n.id; }));
+            reload();
+        });
+    }
+
+    /* ------------------------------------------------------------ saved views, shared with the case */
+    function defaultViewRow() {
+        return ((S.payload && S.payload.views) || []).filter(function (v) { return v.is_default; })[0] || null;
+    }
+    function viewById(v) {
+        var x = id(v);
+        return ((S.payload && S.payload.views) || []).filter(function (r) { return id(r.id) === x; })[0] || null;
+    }
+    function viewsMenu() {
+        var rows = (S.payload && S.payload.views) || [];
+        var h = '<div class="dropdown-header">Saved views of this case ' + IrisHelp.icon('graph.views') + '</div>';
+        h += rows.length ? rows.map(function (v) {
+            return '<button type="button" class="dropdown-item iris-cg-vitem" data-cg="viewopen" data-view="' + id(v.id) + '">' +
+                svg(v.is_default ? 'star' : 'bookmark', 12) + ' <span>' + esc(v.name) + '</span>' +
+                (v.created_by ? ' <small class="iris-cg-muted">' + esc(v.created_by.name) + '</small>' : '') + '</button>';
+        }).join('') : '<div class="dropdown-item-text iris-cg-muted small">No saved view yet.</div>';
+        h += '<div class="dropdown-divider"></div><button type="button" class="dropdown-item" data-cg="viewsave">' + svg('plus', 12) + ' Save the current view…</button>';
+        if (rows.length) { h += '<button type="button" class="dropdown-item" data-cg="viewmanage">' + svg('pencil', 12) + ' Manage the views…</button>'; }
+        return h;
+    }
+    /* What a view saves: this page's view, the search as typed. */
+    function currentView() {
+        var v = JSON.parse(JSON.stringify(S.view));
+        v.search = ((document.getElementById('iris-cg-search') || {}).value || '').trim();
+        return C.cleanView(v);
+    }
+    function refreshViews() {
+        return api(base() + '/views').then(function (res) {
+            if (res.ok && Array.isArray(res.j) && S.payload) { S.payload.views = res.j; }
+            refreshMenu();
+            return res;
+        });
+    }
+    /* A view becomes the page's: the search box, the time bar, the mode; the layout runs (pins kept). */
+    function applyView(raw) {
+        var v = C.cleanView(raw);
+        var before = layersOf(S.view);
+        var box = document.getElementById('iris-cg-search');
+        if (box) { box.value = v.search || ''; }
+        S.query = C.parseQuery(v.search || '');
+        v.search = '';
+        S.view = v;
+        S.expanded = {};
+        S.focus = null;
+        if (C.timeActive(v.time)) { S.timeOpen = true; }
+        saveView();
+        setText('iris-cg-layout-label', layoutLabel());
+        syncMode();
+        syncButtons();
+        return Promise.resolve(layersOf(v) !== before ? reload(true) : draw(true));
+    }
+    function openView(vid, label) {
+        return api(base() + '/views/' + id(vid)).then(function (res) {
+            if (!res.ok || !res.j || !res.j.view) { toast('error', errText(res)); return; }
+            var name = String(res.j.name || '');
+            return canvasStep(label || 'Open the view "' + name + '"', function () { return applyView(res.j.view); }).then(function () {
+                status('View "' + name + '" opened.');
+            });
+        });
+    }
+    function saveViewDialog() {
+        var lim = S.payload.limits || {};
+        var body = '<label class="iris-cg-lbl" for="iris-cg-vname">Name *</label><input id="iris-cg-vname" class="form-control form-control-sm" maxlength="' +
+            (parseInt(lim.view_name, 10) || 80) + '" autocomplete="off">' +
+            (S.payload.can_edit ? '<label class="iris-cg-check mt-2"><input type="checkbox" id="iris-cg-vdefault"> Open it by default for this case</label>' : '') +
+            '<div class="iris-cg-muted small mt-2">Saved with the case: every reader of the case lists and opens it. It keeps the data shown, the layout ' +
+            'and grouping, the overlays, the search, the time window, the objects added or hidden by hand and the pinned positions. ' + IrisHelp.icon('graph.views') + '</div>';
+        modal('Save the current view', body, 'Save', function (m) {
+            var name = m.querySelector('#iris-cg-vname').value.trim();
+            if (!name) { modalError(m, 'Give the view a name.'); return false; }
+            var d = m.querySelector('#iris-cg-vdefault'), vb = {name: name, view: currentView()};
+            if (d) { vb.is_default = !!d.checked; }   // the box exists with full access only
+            return api(base() + '/views', 'POST', vb).then(function (res) {
+                if (!res.ok) { modalError(m, errText(res)); return false; }
+                toast('success', 'View "' + name + '" saved.');
+                refreshViews();
+                return true;
+            });
+        });
+    }
+    function manageViewsHtml() {
+        var rows = (S.payload && S.payload.views) || [];
+        if (!rows.length) { return '<div class="iris-cg-muted">No saved view.</div>'; }
+        return '<div class="iris-cg-ptable-wrap"><table class="iris-cg-ptable iris-cg-vtable"><thead><tr><th>Name</th><th>Saved by</th><th>Changed</th><th></th></tr></thead><tbody>' +
+            rows.map(function (v) {
+                var vid = id(v.id);
+                var acts = '<button type="button" class="btn btn-xs btn-outline-primary" data-cg="vmopen" data-view="' + vid + '">Open</button>';
+                if (v.can_edit) {
+                    acts += '<button type="button" class="btn btn-xs btn-outline-secondary" data-cg="vmupdate" data-view="' + vid + '" title="Save the current view into it">Update</button>';
+                    acts += '<button type="button" class="btn btn-xs btn-outline-secondary" data-cg="vmrename" data-view="' + vid + '">Rename</button>';
+                }
+                if (S.payload.can_edit) {
+                    acts += '<button type="button" class="btn btn-xs btn-outline-secondary" data-cg="vmdefault" data-view="' + vid + '">' +
+                        (v.is_default ? 'Not the default' : 'Make it the default') + '</button>';
+                }
+                if (v.can_edit) { acts += '<button type="button" class="btn btn-xs btn-outline-danger" data-cg="vmdelete" data-view="' + vid + '">Delete</button>'; }
+                return '<tr><td>' + (v.is_default ? chip('Default', '#f4c430') + ' ' : '') + esc(v.name) + '</td><td>' +
+                    esc(v.created_by ? v.created_by.name : '') + '</td><td class="iris-cg-muted small">' + esc(utc(v.updated_at || v.created_at)) + '</td>' +
+                    '<td><div class="iris-cg-acts">' + acts + '</div></td></tr>';
+            }).join('') + '</tbody></table></div>' +
+            '<div class="iris-cg-muted small mt-2">The one who saved a view, or anyone with full access to the case, changes or deletes it; ' +
+            'the default view (opened when this browser remembers no view of the case) is set with full access.</div>';
+    }
+    function manageViewsDialog() {
+        modal('Saved views', '<div id="iris-cg-vmanage">' + manageViewsHtml() + '</div>', 'Done', function () { return true; }, true);
+    }
+    function manageAction(a, raw) {
+        var v = viewById(raw);
+        if (!v) { return; }
+        var url = base() + '/views/' + id(v.id);
+        function done(res, msg) {
+            if (!res.ok) { toast('error', errText(res)); return; }
+            toast('success', msg);
+            refreshViews().then(function () {
+                var box = document.getElementById('iris-cg-vmanage');
+                if (box) { box.innerHTML = manageViewsHtml(); }
+            });
+        }
+        if (a === 'vmopen') {
+            closeModal(document.getElementById('iris-cg-modal'));
+            openView(v.id);
+        } else if (a === 'vmupdate') {
+            if (window.confirm('Replace the view "' + v.name + '" with what the graph shows now?')) {
+                api(url, 'PUT', {view: currentView()}).then(function (res) { done(res, 'View "' + v.name + '" updated.'); });
+            }
+        } else if (a === 'vmrename') {
+            var name = window.prompt('New name of the view', v.name);
+            name = name == null ? '' : String(name).trim();
+            if (name && name !== v.name) { api(url, 'PUT', {name: name}).then(function (res) { done(res, 'View renamed.'); }); }
+        } else if (a === 'vmdefault') {
+            api(url, 'PUT', {is_default: !v.is_default}).then(function (res) {
+                done(res, v.is_default ? 'The case has no default view now.' : '"' + v.name + '" opens by default now.');
+            });
+        } else if (a === 'vmdelete') {
+            if (window.confirm('Delete the view "' + v.name + '"?')) { api(url, 'DELETE').then(function (res) { done(res, 'View deleted.'); }); }
+        }
+    }
+
+    /* ------------------------------------------------------------ the Table view: the objects and the relations the
+     * search and the time window keep (the relations as the View menu shows them), selectable like the canvas */
+    var OBJ_COLS = [['kind', 'Kind'], ['label', 'Name'], ['type', 'Type'], ['rels', 'Relations'], ['events', 'Events'],
+        ['first', 'First seen'], ['last', 'Last seen'], ['canvas', 'On the canvas']];
+    var REL_COLS = [['type', 'Relation'], ['from', 'From'], ['to', 'To'], ['status', 'Status'], ['origin', 'Origin'],
+        ['events', 'Events'], ['first', 'First seen'], ['last', 'Last seen']];
+    var TABLE_MAX = 2000;
+    function tableRows(tab) {
+        var q = S.query;
+        if (tab === 'relations') {
+            return S.timeRels.filter(function (r) { return C.relationMatches(r, q, S.byId); }).map(function (r) {
+                return {id: r.id, type: relLabel(r), from: endLabel(r.source), to: endLabel(r.target),
+                    status: r.kind === 'stored' ? (STATUS_CHIP[r.status] || STATUS_CHIP.accepted)[0] : '',
+                    origin: ORIGIN_CHIP[r.origin] || ORIGIN_CHIP[r.kind] || '', events: parseInt(r.events, 10) || 0,
+                    first: r.first_seen || '', last: r.last_seen || ''};
+            });
+        }
+        var count = {};
+        S.timeRels.forEach(function (r) {
+            count[r.source] = (count[r.source] || 0) + 1;
+            count[r.target] = (count[r.target] || 0) + 1;
+        });
+        return S.payload.objects.filter(function (o) { return !S.timeOut[o.id] && C.matches(o, q); }).map(function (o) {
+            return {id: o.id, kind: kindLabel(o), label: o.label, type: o.type || '', rels: count[o.id] || 0,
+                events: parseInt(o.events, 10) || 0, first: o.first_seen || '', last: o.last_seen || '',
+                canvas: S.on && S.on[o.id] ? 'Yes' : 'No', icon: iconOf(o)};
+        });
+    }
+    function drawTable() {
+        var el = document.getElementById('iris-cg-table');
+        if (!el || !S.payload || S.view.mode !== 'table') { return; }
+        var tab = S.table.tab === 'relations' ? 'relations' : 'objects';
+        var cols = tab === 'relations' ? REL_COLS : OBJ_COLS;
+        var sort = S.table.sort[tab];
+        var objs = tableRows('objects'), rels = tableRows('relations');
+        var rows = C.sortRows(tab === 'relations' ? rels : objs, sort[0], sort[1]);
+        var shown = rows.slice(0, TABLE_MAX);
+        var wrap = el.querySelector('.iris-cg-twrap'), top = wrap ? wrap.scrollTop : 0;
+        var why = [];
+        if (!C.isEmpty(S.query)) { why.push('the search'); }
+        if (S.tf.active) { why.push('the time window'); }
+        var h = '<div class="iris-cg-ttabs" role="tablist" aria-label="Table">' +
+            '<button type="button" role="tab" data-cg="ttab" data-tab="objects" aria-selected="' + (tab === 'objects') + '">Objects (' + objs.length + ')</button>' +
+            '<button type="button" role="tab" data-cg="ttab" data-tab="relations" aria-selected="' + (tab === 'relations') + '">Relations (' + rels.length + ')</button>' +
+            '<span class="iris-cg-muted small ms-auto">' + esc(why.length ? 'Filtered by ' + why.join(' and ') : 'Everything in the case') +
+            (tab === 'relations' ? esc(' · to review and rejected ones as the View menu says') : '') + '</span></div>';
+        h += '<div class="iris-cg-twrap"><table class="iris-cg-tbl"><thead><tr><th class="iris-cg-tcheck"><input type="checkbox" id="iris-cg-tall" aria-label="Select every listed row"></th>' +
+            cols.map(function (c) {
+                var on = sort[0] === c[0];
+                return '<th aria-sort="' + (on ? (sort[1] === 'desc' ? 'descending' : 'ascending') : 'none') + '"><button type="button" data-cg="tsort" data-key="' + c[0] + '">' +
+                    esc(c[1]) + (on ? (sort[1] === 'desc' ? ' ↓' : ' ↑') : '') + '</button></th>';
+            }).join('') + '</tr></thead><tbody>';
+        h += shown.length ? shown.map(function (r) {
+            var cells = tab === 'relations' ? [esc(r.type), esc(r.from), esc(r.to), esc(r.status), esc(r.origin), String(r.events), esc(utc(r.first)), esc(utc(r.last))] :
+                [svg(r.icon, 13) + ' ' + esc(r.kind), '<b>' + esc(r.label) + '</b>', esc(r.type), String(r.rels), String(r.events), esc(utc(r.first)), esc(utc(r.last)), esc(r.canvas)];
+            var name = tab === 'relations' ? r.type + ': ' + r.from + ' - ' + r.to : r.label;
+            return '<tr data-cg="trow" data-id="' + esc(r.id) + '"><td class="iris-cg-tcheck"><input type="checkbox" data-tsel="' + esc(r.id) + '" aria-label="Select ' + esc(name) + '"></td>' +
+                cells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+        }).join('') : '<tr><td colspan="' + (cols.length + 1) + '" class="iris-cg-muted p-3">' +
+            (why.length ? 'Nothing matches ' + esc(why.join(' and ')) + '.' : tab === 'relations' ? 'No relation yet.' : 'This case has no asset, no IOC and no free node yet.') + '</td></tr>';
+        h += '</tbody></table></div>';
+        if (rows.length > TABLE_MAX) { h += '<div class="iris-cg-muted small p-2">The first ' + TABLE_MAX + ' of ' + rows.length + ': narrow the search.</div>'; }
+        el.innerHTML = h;
+        wrap = el.querySelector('.iris-cg-twrap');
+        if (wrap) { wrap.scrollTop = top; }
+        paintTableSelection();
+    }
+    function paintTableSelection() {
+        var el = document.getElementById('iris-cg-table');
+        if (!el || el.hidden) { return; }
+        var rows = el.querySelectorAll('tr[data-id]'), n = 0;
+        rows.forEach(function (tr) {
+            var on = S.selection.indexOf(tr.getAttribute('data-id')) >= 0;
+            if (on) { n += 1; }
+            tr.classList.toggle('iris-cg-tsel', on);
+            var cb = tr.querySelector('input[data-tsel]');
+            if (cb) { cb.checked = on; }
+        });
+        var all = el.querySelector('#iris-cg-tall');
+        if (all) { all.checked = rows.length > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length; }
+    }
+    function syncMode() {
+        var table = S.view.mode === 'table';
+        var el = document.getElementById('iris-cg-table');
+        if (el) { el.hidden = !table; }
+        document.querySelectorAll('[data-cg="mode"]').forEach(function (b) {
+            b.setAttribute('aria-pressed', String((b.getAttribute('data-mode') === 'table') === table));
+        });
+        if (table) { drawTable(); } else { resizeSoon(); }
+    }
+    /* The ids of the rows listed (re-derived from the payload). */
+    function tableIds() {
+        var el = document.getElementById('iris-cg-table');
+        if (!el) { return []; }
+        return Array.prototype.map.call(el.querySelectorAll('tr[data-id]'), function (tr) { return pageId(tr.getAttribute('data-id')); })
+            .filter(Boolean);
+    }
+
+    /* ------------------------------------------------------------ the time window */
+    function utcField(iso) {
+        return iso ? String(iso).replace('T', ' ').replace(/Z$/, '').replace(/:00$/, '') : '';
+    }
+    function sliderOf(iso, dflt) {
+        var r = S.trange, t = C.ms(iso);
+        if (!r || t === null || r.max <= r.min) { return dflt; }
+        return Math.max(0, Math.min(1000, Math.round((t - r.min) / (r.max - r.min) * 1000)));
+    }
+    /* A slider's place as a bound: none at its end (the window is open there), whole minutes otherwise. */
+    function boundOf(v, end) {
+        var r = S.trange, n = parseInt(v, 10);
+        if (!r || !(n >= 0) || r.max <= r.min) { return null; }
+        if ((!end && n <= 0) || (end && n >= 1000)) { return null; }
+        var ms = r.min + (r.max - r.min) * n / 1000;
+        return C.isoOf(end ? Math.ceil(ms / 60000) * 60000 : Math.floor(ms / 60000) * 60000);
+    }
+    function drawTimeBar() {
+        var bar = document.getElementById('iris-cg-timebar');
+        if (!bar) { return; }
+        var t = S.view.time, active = C.timeActive(t), open = !!(S.timeOpen || active);
+        if (bar.hidden === open) { bar.hidden = !open; resizeSoon(); }
+        var btn = document.querySelector('[data-cg="timetoggle"]');
+        if (btn) { btn.setAttribute('aria-pressed', String(open)); btn.classList.toggle('iris-cg-on', active); }
+        if (!open) { return; }
+        [['iris-cg-tfrom', t.from], ['iris-cg-tto', t.to]].forEach(function (x) {
+            var f = document.getElementById(x[0]);
+            if (f && document.activeElement !== f) { f.value = utcField(x[1]); f.classList.remove('is-invalid'); }
+        });
+        S.trange = S.payload ? C.timeRange(S.payload) : null;
+        var r = S.trange, a = document.getElementById('iris-cg-tslfrom'), b = document.getElementById('iris-cg-tslto');
+        [a, b].forEach(function (x) { if (x) { x.disabled = !r || r.max <= r.min; } });
+        if (a && b) { a.value = String(sliderOf(t.from, 0)); b.value = String(sliderOf(t.to, 1000)); }
+        var u = document.getElementById('iris-cg-tundated');
+        if (u) { u.checked = !!t.hideUndated; }
+        var out = Object.keys(S.timeOut).length;
+        setText('iris-cg-tinfo', !r ? 'Nothing in the graph has a date.' :
+            active ? plural(out, 'object') + ' outside the window' + (t.hideUndated ? ' (undated ones hidden)' : '') + '.' :
+            'The graph runs from ' + utc(C.isoOf(r.min)) + ' to ' + utc(C.isoOf(r.max)) + '.');
+    }
+    function setTime(patch) {
+        var t = Object.assign({}, S.view.time, patch);
+        S.view.time = C.cleanView({time: t}).time;
+        S.timeOpen = true;
+        saveView();
+        draw(false);
+    }
+    /* A From / To field typed: a UTC date, a date and a time, or nothing (no bound). A To date alone takes the whole day. */
+    function timeField(el, key) {
+        var raw = String(el.value || '').trim();
+        var iso = raw ? C.parseUtc(raw) : null;
+        if (raw && !iso) {
+            el.classList.add('is-invalid');
+            setText('iris-cg-tinfo', 'Not a date: write 2026-01-02 or 2026-01-02 08:00 (UTC).');
+            return;
+        }
+        el.classList.remove('is-invalid');
+        if (iso && key === 'to' && /^\d{4}-\d{2}-\d{2}$/.test(raw)) { iso = C.isoOf(C.ms(iso) + 86399000); }
+        var patch = {};
+        patch[key] = iso;
+        setTime(patch);
+    }
+
+    /* ------------------------------------------------------------ Insights: AI suggestions and the gaps of the graph */
+    var GAP_HELP = {
+        compromised_unrelated: 'Compromised assets no relation joins to anything.',
+        ioc_orphans: 'IOCs on no timeline event and linked to no asset.',
+        untyped_pairs: 'Pairs seen together on 3 events or more that no typed relation joins (a stored "Seen together" is no type): Relate gives one a type.',
+        relations_without_events: 'Stored relations no timeline event supports: Edit adds some.',
+        to_review: 'Suggestions (AI, modules, imports) waiting for an analyst: Accept or Reject each.'
+    };
+    var AI_STATE = {queued: 'wait', running: 'wait', done: 'ok', error: 'err'};
+    function loadGaps() {
+        return api(base() + '/gaps').then(function (res) {
+            if (res.ok && res.j && Array.isArray(res.j.gaps)) { S.gaps = res.j; S.gapsError = ''; } else {
+                S.gaps = null;
+                S.gapsError = 'The gaps could not be read: ' + errText(res);
+            }
+            if (S.panel === 'insights') { drawPanel(); }
+        });
+    }
+    function insightsHtml() {
+        var lim = (S.payload && S.payload.limits) || {};
+        var h = '<div class="iris-cg-sec">' + svg('star', 13) + ' AI suggestions ' + IrisHelp.icon('graph.insights') + '</div>';
+        if (S.payload && S.payload.can_edit) {
+            var busy = S.ai && (S.ai.state === 'queued' || S.ai.state === 'running');
+            h += '<button type="button" class="btn btn-sm btn-outline-primary w-100" data-cg="aisuggest"' + (busy ? ' disabled' : '') + '>' +
+                svg('bulb', 12) + ' Suggest relations</button>' +
+                '<div class="iris-cg-muted small mt-1">The AI reads the case\'s assets, IOCs and timeline and proposes up to ' +
+                (parseInt(lim.suggestions_per_run, 10) || 25) + ' relations between them, each with its reason and events. They wait under ' +
+                '<i>To review</i>: nothing is accepted without an analyst.</div>';
+        } else {
+            h += '<div class="iris-cg-muted small">Asking for suggestions needs full access to the case.</div>';
+        }
+        if (S.ai) { h += '<div class="iris-cg-aistate iris-cg-ai-' + (AI_STATE[S.ai.state] || 'wait') + '" role="status">' + esc(S.ai.msg) + '</div>'; }
+        h += '<div class="iris-cg-sec d-flex align-items-center">Gaps<button type="button" class="btn btn-xs btn-link ms-auto" data-cg="gapsreload">' +
+            svg('refresh', 11) + ' Refresh</button></div>';
+        if (!S.gaps) { return h + '<div class="iris-cg-muted">' + esc(S.gapsError || 'Looking for gaps…') + '</div>'; }
+        return h + S.gaps.gaps.map(gapHtml).join('');
+    }
+    function gapHtml(g) {
+        var n = parseInt(g.count, 10) || 0;
+        var items = Array.isArray(g.items) ? g.items.slice(0, 50) : [];
+        var h = '<details class="iris-cg-gap"' + (n && n <= 10 ? ' open' : '') + '><summary><span class="iris-cg-gapn' + (n ? '' : ' iris-cg-zero') + '">' + n +
+            '</span> ' + esc(g.label) + '</summary>';
+        if (GAP_HELP[g.key]) { h += '<div class="iris-cg-muted small mb-1">' + esc(GAP_HELP[g.key]) + '</div>'; }
+        if (!n) { return h + '<div class="iris-cg-muted small">None.</div></details>'; }
+        h += '<ul class="iris-cg-gaplist">' + items.map(function (it) { return '<li>' + gapItem(g.key, it) + '</li>'; }).join('') + '</ul>';
+        if (n > items.length) { h += '<div class="iris-cg-muted small">' + (n - items.length) + ' more not listed.</div>'; }
+        return h + '</details>';
+    }
+    function gapItem(key, it) {
+        var edit = !!(S.payload && S.payload.can_edit);
+        if (key === 'compromised_unrelated' || key === 'ioc_orphans') {
+            var nid = C.nodeId(it.id);
+            if (!nid) { return ''; }
+            var o = S.byId[nid] || {kind: nid.split(':')[0], type: it.type};
+            return '<button type="button" class="iris-cg-linkbtn" data-cg="gapgo" data-node="' + esc(nid) + '">' + svg(iconOf(o), 12) + ' ' + esc(it.label) + '</button>' +
+                (it.type ? ' <small class="iris-cg-muted">' + esc(it.type) + '</small>' : '') +
+                (edit ? ' <button type="button" class="btn btn-xs btn-outline-secondary" data-cg="addrel" data-node="' + esc(nid) + '">Relate</button>' : '');
+        }
+        if (key === 'untyped_pairs') {
+            var a = C.nodeId(it.source), b = C.nodeId(it.target);
+            if (!a || !b) { return ''; }
+            return '<span>' + esc(it.source_label) + ' — ' + esc(it.target_label) + '</span> <small class="iris-cg-muted">' +
+                esc(plural(parseInt(it.events, 10) || 0, 'event')) + '</small><div class="iris-cg-acts">' +
+                '<button type="button" class="btn btn-xs btn-outline-secondary" data-cg="gappair" data-node="' + esc(a) + '" data-other="' + esc(b) + '">Show</button>' +
+                (edit ? '<button type="button" class="btn btn-xs btn-outline-primary" data-cg="gaprelate" data-node="' + esc(a) + '" data-other="' + esc(b) + '" title="Add a typed relation between the two, their shared events ticked">Relate…</button>' : '') +
+                '</div>';
+        }
+        var rid = /^rel:\d+$/.test(String(it.id)) ? 'rel:' + id(String(it.id).slice(4)) : null;
+        if (!rid) { return ''; }
+        var r = relById(rid);
+        var h = '<button type="button" class="iris-cg-linkbtn" data-cg="gaprel" data-rel="' + esc(rid) + '">' + esc(it.type_label || it.type || 'Relation') + '</button> ' +
+            '<small>' + esc(it.source_label) + ' — ' + esc(it.target_label) + '</small>';
+        if (key === 'to_review') {
+            var meta = [ORIGIN_CHIP[it.origin] || ''];
+            if (it.confidence != null && it.confidence !== '') { meta.push((parseInt(it.confidence, 10) || 0) + '%'); }
+            h += '<div class="iris-cg-muted small">' + esc(meta.filter(Boolean).join(' · ')) + '</div>';
+            if (it.note) { h += '<div class="iris-cg-note">' + esc(it.note) + '</div>'; }
+        }
+        if (edit && r && r.kind === 'stored') {
+            h += '<div class="iris-cg-acts">' + (key === 'to_review' ?
+                '<button type="button" class="btn btn-xs btn-outline-success" data-cg="relstatus" data-status="accepted" data-rel="' + esc(rid) + '">Accept</button>' +
+                '<button type="button" class="btn btn-xs btn-outline-warning" data-cg="relstatus" data-status="rejected" data-rel="' + esc(rid) + '">Reject</button>' : '') +
+                '<button type="button" class="btn btn-xs btn-outline-secondary" data-cg="reledit" data-rel="' + esc(rid) + '">Edit</button></div>';
+        }
+        return h;
+    }
+    /* An object of a gap: on the canvas (a step, unless the time window hides it), selected, in the middle. */
+    function showObjects(ids) {
+        var out = ids.filter(function (x) { return S.timeOut[x]; });
+        if (out.length) { toast('info', endLabel(out[0]) + ' is outside the time window.'); }
+        var add = ids.filter(function (x) { return S.byId[x] && !S.on[x] && !S.timeOut[x]; });
+        var p = add.length ? canvasStep('Show ' + add.map(endLabel).join(' and '), function () { return addToCanvas(add); }) : Promise.resolve();
+        return p.then(function () {
+            setSelection(ids);
+            if (S.cy && ids.length === 1) { centerOn(ids[0]); } else if (S.cy && S.selection.length) {
+                S.cy.animate({fit: {eles: selectionCollection(), padding: 80}, duration: 250});
+            }
+        });
+    }
+    function derivedPair(a, b) {
+        return ((S.payload && S.payload.relations) || []).filter(function (r) {
+            return r.kind === 'derived' && ((r.source === a && r.target === b) || (r.source === b && r.target === a));
+        })[0] || null;
+    }
+    function aiSuggest() {
+        if (!S.payload || !S.payload.can_edit || (S.ai && (S.ai.state === 'queued' || S.ai.state === 'running'))) { return; }
+        S.ai = {state: 'queued', msg: 'Asking the AI…'};
+        drawPanel();
+        api(base() + '/ai/suggestions', 'POST', {}).then(function (res) {
+            var tid = res.status === 202 && res.j ? String(res.j.task_id || '') : '';
+            if (!/^[A-Za-z0-9-]{1,64}$/.test(tid)) {
+                S.ai = {state: 'error', msg: 'The AI could not be asked: ' + errText(res)};
+                drawPanel();
+                return;
+            }
+            pollAi(tid, 0);
+        });
+    }
+    function pollAi(tid, n) {
+        setTimeout(function () {
+            api('/api/v2/ai/jobs/' + encodeURIComponent(tid)).then(function (res) {
+                var j = res.j || {};
+                if (!res.ok) {
+                    S.ai = {state: 'error', msg: 'The AI job could not be read: ' + errText(res)};
+                } else if (j.state === 'done') {
+                    var r = j.result || {};
+                    var stored = parseInt(r.stored, 10) || 0, left = parseInt(r.objects_left_out, 10) || 0;
+                    var dropped = r.dropped && typeof r.dropped === 'object' ? Object.keys(r.dropped).reduce(function (a, k) {
+                        return a + (parseInt(r.dropped[k], 10) || 0);
+                    }, 0) : 0;
+                    S.ai = {state: 'done', msg: (stored ? plural(stored, 'suggestion') + ' stored under To review' : 'No new suggestion') +
+                        (dropped ? '; ' + dropped + ' left out (repeats, rejected before, unknown objects…)' : '') + '.' +
+                        (left ? ' The case is large: ' + plural(left, 'object was', 'objects were') + ' not shown to the AI.' : '')};
+                    drawPanel();
+                    reload();
+                    return;
+                } else if (j.state === 'error' || j.state === 'cancelled') {
+                    S.ai = {state: 'error', msg: 'The AI job failed: ' + (j.error || j.state)};
+                } else if (n >= 450) {
+                    S.ai = {state: 'error', msg: 'The AI has not answered in 15 minutes: try again later.'};
+                } else {
+                    var pos = parseInt(j.queue_position, 10) || 0;
+                    S.ai = {state: j.state === 'running' ? 'running' : 'queued', msg: j.state === 'running' ? 'The AI is reading the case…' :
+                        'Waiting in the AI queue' + (pos ? ' (position ' + pos + ')' : '') + '…'};
+                    if (S.panel === 'insights') { drawPanel(); }
+                    pollAi(tid, n + 1);
+                    return;
+                }
+                drawPanel();
+            });
+        }, 2000);
     }
 
     /* ------------------------------------------------------------ export */
@@ -1997,23 +2907,40 @@
         var url = base() + '/relations/' + id(r.rel_id);
         if (kind === 'reldel') {
             if (!window.confirm('Delete the relation "' + relLabel(r) + '" between ' + endLabel(r.source) + ' and ' + endLabel(r.target) + '?')) { return; }
-            api(url, 'DELETE').then(function (res) {
+            api(url + '?restore=true', 'DELETE').then(function (res) {
                 if (!res.ok) { toast('error', errText(res)); return; }
                 toast('success', 'Relation deleted.');
+                if (res.j && res.j.restore) { pushStep(deletedRelStep('Delete ' + relText(r), r.id, res.j.restore)); }
                 reload();
             });
         } else if (kind === 'relswap') {
-            api(url, 'PUT', {swap: true}).then(function (res) { if (!res.ok) { toast('error', errText(res)); return; } reload(); });
+            api(url, 'PUT', {swap: true}).then(function (res) {
+                if (!res.ok) { toast('error', errText(res)); return; }
+                trackStamp(res.j);
+                pushStep(updatedRelStep('Reverse ' + relText(r), r.id, {swap: true}, {swap: true}));
+                reload();
+            });
         } else if (kind === 'relstatus') {
             var st = ['accepted', 'pending', 'rejected'].indexOf(extra) >= 0 ? extra : null;
             if (!st) { return; }
-            api(url, 'PUT', {status: st}).then(function (res) { if (!res.ok) { toast('error', errText(res)); return; } reload(); });
+            var was = ['accepted', 'pending', 'rejected'].indexOf(r.status) >= 0 ? r.status : null;
+            api(url, 'PUT', {status: st}).then(function (res) {
+                if (!res.ok) { toast('error', errText(res)); return; }
+                trackStamp(res.j);
+                if (was && was !== st) {
+                    pushStep(updatedRelStep((st === 'accepted' ? 'Accept ' : st === 'rejected' ? 'Reject ' : 'Reopen ') + relText(r),
+                        r.id, {status: was}, {status: st}));
+                }
+                reload();
+            });
         } else if (kind === 'reledit') {
             editRelationDialog(r);
         }
     }
 
     function onClick(ev) {
+        // a checkbox (a table row's, the picker's) toggles itself; its change handler acts
+        if (ev.target.matches && ev.target.matches('input[type="checkbox"]')) { return; }
         var t = ev.target.closest('[data-cg], [data-cg-menu]');
         if (!t) {
             if (!ev.target.closest('#iris-cg-menu')) { closeMenu(); }
@@ -2021,7 +2948,7 @@
         }
         if (t.hasAttribute('data-cg-menu')) {
             ev.preventDefault();
-            openMenu(['data', 'layout', 'view', 'add', 'export'].indexOf(t.getAttribute('data-cg-menu')) >= 0 ? t.getAttribute('data-cg-menu') : 'view', t);
+            openMenu(['data', 'layout', 'view', 'views', 'add', 'export'].indexOf(t.getAttribute('data-cg-menu')) >= 0 ? t.getAttribute('data-cg-menu') : 'view', t);
             return;
         }
         var a = t.getAttribute('data-cg');
@@ -2037,15 +2964,27 @@
         }
         case 'layout': {
             var lay = LAYOUTS.map(function (x) { return x[0]; }).filter(function (x) { return x === t.getAttribute('data-layout'); })[0];
-            if (lay) { v.layout = lay; v.groupBy = null; saveView(); setText('iris-cg-layout-label', layoutLabel()); draw(true); refreshMenu(); }
+            if (lay) {
+                canvasStep('Layout: ' + (LAYOUTS.filter(function (x) { return x[0] === lay; })[0] || ['', lay])[1], function () {
+                    v.layout = lay; v.groupBy = null; saveView(); setText('iris-cg-layout-label', layoutLabel());
+                    return draw(true);
+                });
+                refreshMenu();
+            }
             return;
         }
         case 'group': {
             var g = GROUPS.map(function (x) { return x[0]; }).filter(function (x) { return x === t.getAttribute('data-group'); })[0];
-            if (g) { v.groupBy = v.groupBy === g ? null : g; saveView(); setText('iris-cg-layout-label', layoutLabel()); draw(true); refreshMenu(); }
+            if (g) {
+                canvasStep(v.groupBy === g ? 'Ungroup' : 'Group by ' + (GROUPS.filter(function (x) { return x[0] === g; })[0] || ['', g])[1].toLowerCase(), function () {
+                    v.groupBy = v.groupBy === g ? null : g; saveView(); setText('iris-cg-layout-label', layoutLabel());
+                    return draw(true);
+                });
+                refreshMenu();
+            }
             return;
         }
-        case 'relayout': closeMenu(); layout(); return;
+        case 'relayout': closeMenu(); canvasStep('Re-run the layout', function () { return layout(); }); return;
         case 'overlay': {
             var o = OVERLAYS.map(function (x) { return x[0]; }).filter(function (x) { return x === t.getAttribute('data-overlay'); })[0];
             if (o) { v.overlays[o] = !v.overlays[o]; saveView(); draw(false); refreshMenu(); }
@@ -2056,14 +2995,22 @@
             if (k) { v[k] = !v[k]; saveView(); if (k === 'minimap') { minimap(); minimapViewport(); syncButtons(); } else { draw(k === 'showIsolated'); } refreshMenu(); }
             return;
         }
-        case 'resetview':
-            S.view = defaults();
-            S.expanded = {};
-            saveView();
+        case 'resetview': {
             closeMenu();
-            setText('iris-cg-layout-label', layoutLabel());
-            reload(true);
+            // to the case's default view when it has one
+            var dv = defaultViewRow();
+            if (dv) { openView(dv.id, 'Reset to the default view'); return; }
+            canvasStep('Reset the view', function () {
+                S.view = defaults();
+                S.expanded = {};
+                saveView();
+                setText('iris-cg-layout-label', layoutLabel());
+                syncMode();
+                syncButtons();
+                return reload(true);
+            });
             return;
+        }
         case 'lock':
             v.locked = !v.locked;
             saveView();
@@ -2076,18 +3023,38 @@
             return;
         }
         case 'offtoggle': S.offOpen = !S.offOpen; drawOffCanvas(); return;
-        case 'offtab': S.offTab = ['all', 'asset', 'ioc'].indexOf(t.getAttribute('data-tab')) >= 0 ? t.getAttribute('data-tab') : 'all'; drawOffCanvas(); return;
-        case 'offadd': if (nid && S.byId[nid]) { addToCanvas([nid]); select(nid); } return;
+        case 'offtab': S.offTab = ['all', 'asset', 'ioc', 'node'].filter(function (x) { return x === t.getAttribute('data-tab'); })[0] || 'all'; drawOffCanvas(); return;
+        case 'offadd':
+            if (nid && S.byId[nid]) {
+                if (S.timeOut[nid]) { toast('info', endLabel(nid) + ' is outside the time window: widen it to draw it.'); return; }
+                canvasStep('Show ' + endLabel(nid), function () { return addToCanvas([nid]); }).then(function () { select(nid); });
+            }
+            return;
         case 'offaddall': {
             var f = C.parseQuery((document.getElementById('iris-cg-off-filter') || {}).value || '');
             var tab = S.offTab || 'all';
-            addToCanvas(S.payload.objects.filter(function (o) { return !S.on[o.id] && (tab === 'all' || o.kind === tab) && C.matches(o, f); })
-                .map(function (o) { return o.id; }));
+            var all = S.payload.objects.filter(function (o) {
+                return !S.on[o.id] && !S.timeOut[o.id] && (tab === 'all' || o.kind === tab) && C.matches(o, f);
+            }).map(function (o) { return o.id; });
+            if (all.length) { canvasStep('Show ' + plural(all.length, 'object'), function () { return addToCanvas(all); }); }
             return;
         }
         case 'legendtoggle': S.legendOpen = !S.legendOpen; drawLegend(); return;
         case 'pathstoggle': S.panel = S.panel === 'paths' ? null : 'paths'; drawPanel(); syncButtons(); return;
-        case 'ptab': S.panel = t.getAttribute('data-tab') === 'paths' ? 'paths' : 'info'; drawPanel(); syncButtons(); return;
+        case 'insightstoggle':
+            S.panel = S.panel === 'insights' ? null : 'insights';
+            if (S.panel) { loadGaps(); }
+            drawPanel();
+            syncButtons();
+            return;
+        case 'ptab': {
+            var pt = t.getAttribute('data-tab');
+            S.panel = pt === 'paths' ? 'paths' : pt === 'insights' ? 'insights' : 'info';
+            if (S.panel === 'insights') { loadGaps(); }
+            drawPanel();
+            syncButtons();
+            return;
+        }
         case 'pclose': S.panel = null; drawPanel(); syncButtons(); return;
         case 'pswap': {
             var f1 = document.getElementById('iris-cg-pfrom'), f2 = document.getElementById('iris-cg-pto');
@@ -2120,10 +3087,19 @@
         }
         case 'selclear': select(null); return;
         case 'mzoom': if (S.cy && S.selection.length) { S.cy.animate({fit: {eles: selectionCollection(), padding: 80}, duration: 250}); } return;
-        case 'mhide': hideObjects(selectionParts().objs); return;
-        case 'mpin': pinNodes(selectionParts().nodes); return;
+        case 'mhide': {
+            var hid = selectionParts().objs;
+            if (hid.length) { canvasStep('Hide ' + plural(hid.length, 'object'), function () { return hideObjects(hid); }); }
+            return;
+        }
+        case 'mpin': {
+            var pn = selectionParts().nodes;
+            var unpin = pn.every(function (x) { return !!v.pinned[x]; });
+            if (pn.length) { canvasStep((unpin ? 'Unpin ' : 'Pin ') + plural(pn.length, 'object'), function () { return pinNodes(pn); }); }
+            return;
+        }
         case 'mtask': if (S.payload.can_edit) { taskDialog(selectionParts().objs); } return;
-        case 'mtag': if (S.payload.can_edit) { tagDialog(selectionParts().objs); } return;
+        case 'mtag': if (S.payload.can_edit) { tagDialog(selectionParts().tagged); } return;
         case 'mflag': if (S.payload.can_edit) { flagDialog(selectionParts().assets); } return;
         case 'mdelrels': if (S.payload.can_edit) { deleteRelations(selectionParts().stored); } return;
         case 'materialise': {
@@ -2137,16 +3113,87 @@
         case 'canceldraw': cancelDraw(); return;
         case 'pin':
             closeMenu();
-            if (nid && S.cy) {
-                if (v.pinned[nid]) { delete v.pinned[nid]; } else { v.pinned[nid] = S.cy.getElementById(nid).position(); }
-                saveView();
-                draw(false);
+            if (nid && S.cy && S.cy.getElementById(nid).length) {
+                canvasStep((v.pinned[nid] ? 'Unpin ' : 'Pin ') + endLabel(nid), function () {
+                    if (v.pinned[nid]) { delete v.pinned[nid]; } else { var pp = S.cy.getElementById(nid).position(); v.pinned[nid] = {x: pp.x, y: pp.y}; }
+                    saveView();
+                    return draw(false);
+                });
             }
             return;
-        case 'remove': closeMenu(); if (nid && S.byId[nid]) { hideObjects([nid]); } return;
+        case 'remove': closeMenu(); if (nid && S.byId[nid]) { canvasStep('Hide ' + endLabel(nid), function () { return hideObjects([nid]); }); } return;
         case 'addexisting': closeMenu(); S.offOpen = true; drawOffCanvas(); var fi = document.getElementById('iris-cg-off-filter'); if (fi) { fi.focus(); } return;
         case 'newasset': closeMenu(); newAssetDialog(); return;
         case 'newioc': closeMenu(); newIocDialog(); return;
+        // slice 2: free nodes
+        case 'newnode': closeMenu(); nodeDialog(null); return;
+        case 'nodeedit': closeMenu(); if (nid && S.byId[nid] && S.byId[nid].kind === 'node') { nodeDialog(S.byId[nid]); } return;
+        case 'nodedel': closeMenu(); if (nid && S.byId[nid]) { deleteNode(S.byId[nid]); } return;
+        // undo / redo
+        case 'undo': case 'redo': runUndo(a); return;
+        // saved views
+        case 'viewopen': closeMenu(); if (viewById(t.getAttribute('data-view'))) { openView(viewById(t.getAttribute('data-view')).id); } return;
+        case 'viewsave': closeMenu(); saveViewDialog(); return;
+        case 'viewmanage': closeMenu(); manageViewsDialog(); return;
+        case 'vmopen': case 'vmupdate': case 'vmrename': case 'vmdefault': case 'vmdelete': manageAction(a, t.getAttribute('data-view')); return;
+        // the Table view
+        case 'mode': {
+            var md = t.getAttribute('data-mode') === 'table' ? 'table' : 'canvas';
+            if (v.mode === md) { return; }
+            v.mode = md;
+            saveView();
+            syncMode();
+            if (md === 'canvas') { pruneSelection(); drawPanel(); syncButtons(); }
+            return;
+        }
+        case 'ttab': S.table.tab = t.getAttribute('data-tab') === 'relations' ? 'relations' : 'objects'; drawTable(); return;
+        case 'tsort': {
+            var tt = S.table.tab === 'relations' ? 'relations' : 'objects';
+            var key = (tt === 'relations' ? REL_COLS : OBJ_COLS).map(function (c) { return c[0]; }).filter(function (c) { return c === t.getAttribute('data-key'); })[0];
+            if (key) {
+                var cs = S.table.sort[tt];
+                S.table.sort[tt] = [key, cs[0] === key && cs[1] === 'asc' ? 'desc' : 'asc'];
+                drawTable();
+            }
+            return;
+        }
+        case 'trow': { var rx = pageId(t.getAttribute('data-id')); if (rx) { pick(rx, ev.shiftKey || ev.ctrlKey || ev.metaKey); } return; }
+        // the time window
+        case 'timetoggle':
+            if (S.timeOpen || C.timeActive(v.time)) {
+                S.timeOpen = false;
+                // closing the bar ends the window
+                if (C.timeActive(v.time) || v.time.hideUndated) { v.time = {from: null, to: null, hideUndated: false}; saveView(); draw(false); } else { drawTimeBar(); }
+            } else {
+                S.timeOpen = true;
+                drawTimeBar();
+            }
+            return;
+        case 'timeclear': setTime({from: null, to: null, hideUndated: false}); return;
+        // Insights
+        case 'aisuggest': aiSuggest(); return;
+        case 'gapsreload': S.gaps = null; drawPanel(); loadGaps(); return;
+        case 'gapgo': if (nid && S.byId[nid]) { showObjects([nid]); } return;
+        case 'gappair': case 'gaprelate': {
+            var other = C.nodeId(t.getAttribute('data-other'));
+            if (!nid || !other || !S.byId[nid] || !S.byId[other]) { return; }
+            if (a === 'gappair') { showObjects([nid, other]); return; }
+            if (!S.payload.can_edit) { return; }
+            // a stored "Seen together" would leave the gap open: the pair needs a type; its shared events come ticked
+            var dp = derivedPair(nid, other), cap = (S.payload.limits && S.payload.limits.relation_events) || 100;
+            relationDialog({source: nid, target: other, events: dp ? (dp.event_ids || []).slice(0, cap) : []});
+            return;
+        }
+        case 'gaprel': {
+            var gr = relById(followId(String(t.getAttribute('data-rel') || '')));
+            if (!gr) { return; }
+            var ge = edgeOfRel(gr.id);
+            if (ge) { select(ge.id); centerOn(ge.id); } else {
+                select(gr.id);
+                toast('info', 'That relation is not drawn: an end is off the canvas' + (S.tf.active ? ' or outside the time window' : '') + '.');
+            }
+            return;
+        }
         case 'export': closeMenu(); exportAs(['png', 'json', 'csv', 'stix'].indexOf(t.getAttribute('data-fmt')) >= 0 ? t.getAttribute('data-fmt') : 'json'); return;
         case 'refresh': reload(true); return;
         case 'minimaptoggle': v.minimap = !v.minimap; saveView(); minimap(); minimapViewport(); syncButtons(); return;
@@ -2181,16 +3228,35 @@
         if (mm) { mm.setAttribute('aria-pressed', String(v.minimap)); }
         var pt = document.querySelector('[data-cg="pathstoggle"]');
         if (pt) { pt.setAttribute('aria-pressed', String(S.panel === 'paths')); }
+        var it = document.querySelector('[data-cg="insightstoggle"]');
+        if (it) { it.setAttribute('aria-pressed', String(S.panel === 'insights')); }
         var add = document.querySelector('[data-cg-menu="add"]');
         if (add) { add.hidden = false; }
+        document.querySelectorAll('[data-cg="mode"]').forEach(function (b) {
+            b.setAttribute('aria-pressed', String((b.getAttribute('data-mode') === 'table') === (v.mode === 'table')));
+        });
+        syncUndo();
     }
 
     /* ------------------------------------------------------------ loading */
     function layersParam() {
         return LAYERS.map(function (l) { return l[0]; }).filter(function (l) { return S.view.layers[l]; }).join(',');
     }
+    /* One load at a time; a load asked for while one runs (a write just answered) runs once it ends, so the graph
+     * never keeps the state read before the write. */
     function reload(relayout) {
-        if (S.loading) { return S.loading; }
+        if (S.loading) {
+            S.pendingRelayout = S.pendingRelayout || relayout === true;
+            if (!S.pending) {
+                S.pending = S.loading.then(function () {
+                    var r = S.pendingRelayout;
+                    S.pending = null;
+                    S.pendingRelayout = false;
+                    return reload(r);
+                });
+            }
+            return S.pending;
+        }
         var layers = layersParam();
         status('Loading…');
         S.loading = api(base() + (layers ? '?layers=' + encodeURIComponent(layers) : '')).then(function (res) {
@@ -2209,6 +3275,8 @@
             draw(relayout === true || S.fetchedLayers === null);
             S.fetchedLayers = layers;
             syncButtons();
+            refreshMenu();
+            if (S.panel === 'insights') { loadGaps(); }
         });
         return S.loading;
     }
@@ -2253,11 +3321,44 @@
             if (ev.key === 'Enter' && ev.target.id === 'iris-cg-evq') { ev.preventDefault(); pickerSearch(dlg); }
         });
         root.addEventListener('change', function (ev) {
-            if (ev.target.id === 'iris-cg-fold') {
-                var n = parseInt(ev.target.value, 10);
+            var tg = ev.target;
+            if (tg.id === 'iris-cg-fold') {
+                var n = parseInt(tg.value, 10);
                 S.view.foldAbove = n >= 0 && n <= 999 ? n : 8;
                 saveView();
                 draw(false);
+            } else if (tg.hasAttribute('data-tsel')) {
+                // a table row's box: in or out of the selection
+                var x = pageId(tg.getAttribute('data-tsel'));
+                if (!x) { return; }
+                var next = S.selection.filter(function (y) { return y !== x; });
+                if (tg.checked) { next.push(x); }
+                setSelection(next);
+            } else if (tg.id === 'iris-cg-tall') {
+                var ids = tableIds();
+                setSelection(tg.checked ? S.selection.concat(ids) : S.selection.filter(function (y) { return ids.indexOf(y) < 0; }));
+            } else if (tg.id === 'iris-cg-tfrom' || tg.id === 'iris-cg-tto') {
+                timeField(tg, tg.id === 'iris-cg-tfrom' ? 'from' : 'to');
+            } else if (tg.id === 'iris-cg-tslfrom' || tg.id === 'iris-cg-tslto') {
+                var p = {};
+                p[tg.id === 'iris-cg-tslfrom' ? 'from' : 'to'] = boundOf(tg.value, tg.id === 'iris-cg-tslto');
+                setTime(p);
+            } else if (tg.id === 'iris-cg-tundated') {
+                setTime({hideUndated: !!tg.checked});
+            }
+        });
+        // a slider dragged: its field follows; the window changes when it is let go (change)
+        root.addEventListener('input', function (ev) {
+            var tg = ev.target;
+            if (tg.id === 'iris-cg-tslfrom' || tg.id === 'iris-cg-tslto') {
+                var f = document.getElementById(tg.id === 'iris-cg-tslfrom' ? 'iris-cg-tfrom' : 'iris-cg-tto');
+                if (f) { f.value = utcField(boundOf(tg.value, tg.id === 'iris-cg-tslto')); }
+            }
+        });
+        root.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && (ev.target.id === 'iris-cg-tfrom' || ev.target.id === 'iris-cg-tto')) {
+                ev.preventDefault();
+                ev.target.blur();     // the change event applies it
             }
         });
         var search = document.getElementById('iris-cg-search');
@@ -2285,13 +3386,30 @@
         }
         document.addEventListener('keydown', function (ev) {
             if (ev.key === 'Escape') { if (S.drawFrom) { cancelDraw(); } closeMenu(); unfocus(); }
+            // Ctrl / Cmd + Z undoes, + Shift + Z or + Y redoes - not while typing or in a dialog
+            var k = String(ev.key || '').toLowerCase();
+            if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (k === 'z' || k === 'y')) {
+                if (typing(ev.target) || document.querySelector('.modal.show')) { return; }
+                ev.preventDefault();
+                runUndo(k === 'y' || ev.shiftKey ? 'redo' : 'undo');
+            }
         });
         window.addEventListener('resize', function () { if (S.cy) { S.cy.resize(); minimap(); } });
         document.addEventListener('fullscreenchange', function () { setTimeout(function () { if (S.cy) { S.cy.resize(); fitView(); minimap(); } }, 60); });
         setText('iris-cg-layout-label', layoutLabel());
+        S.timeOpen = C.timeActive(S.view.time);
+        syncMode();
+        syncButtons();
         fitHeight(root);
         window.addEventListener('resize', function () { fitHeight(root); });
-        reload(true).then(focusFromUrl);
+        reload(true).then(function () {
+            // a browser that remembers no view of this case opens the case's default view
+            var dv = S.fresh && S.payload && S.payload.default_view;
+            S.fresh = false;
+            if (dv && dv.view) {
+                return applyView(dv.view).then(function () { status('The case\'s default view "' + String(dv.name || '') + '" opened.'); });
+            }
+        }).then(focusFromUrl);
     };
 
     /* The workspace fills the window below where it starts (measured: the case shell above it varies). */

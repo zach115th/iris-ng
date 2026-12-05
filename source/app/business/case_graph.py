@@ -39,6 +39,14 @@ touches one.
 Supporting events (iris-ng 2026-12-04): a stored relation keeps the timeline events that support it
 (case_graph_relation_event; picked in the relation dialog, copied when materialising); an object's are the events shown
 on the graph that name it; a derived pair's are the events naming both. First / last seen come from them.
+
+Free nodes (iris-ng 2026-12-05): a node of the case's own that is not an asset or an IOC (business/case_graph_nodes.py)
+is an object of the graph like them - an end of a stored relation, listed, searched, exported with the case. The
+STIX export leaves them out with every relation that touches one, as it does assets.
+
+Undo (iris-ng 2026-12-05): every stored relation carries a `stamp` (when it last changed); a change or a delete sent
+with `expect` = the stamp the page knows is refused (409 `changed`) when someone changed the relation since. A delete
+asked with `restore` answers a signed snapshot the page's undo sends back (business/case_graph_undo.py).
 """
 
 import json
@@ -92,13 +100,16 @@ def _int(value):
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _end(p, field, assets, iocs):
+def _end(p, field, ends, kinds=gv.OBJECT_KINDS):
+    """(kind, id) of a relation end from {"kind": "asset" | "ioc" | "node", "id": <id>}, checked to be an object of the
+    case. `ends` = gdb.case_end_ids(case_id)."""
+    shape = '%s must be {"kind": %s, "id": <id>}.' % (field, ' | '.join('"%s"' % k for k in kinds))
     if not isinstance(p, dict):
-        raise GraphError('%s must be {"kind": "asset" | "ioc", "id": <id>}.' % field)
+        raise GraphError(shape)
     kind, ref = p.get('kind'), _int(p.get('id'))
-    if kind not in gv.OBJECT_KINDS or ref is None:
-        raise GraphError('%s must be {"kind": "asset" | "ioc", "id": <id>}.' % field)
-    if ref not in (assets if kind == 'asset' else iocs):
+    if kind not in kinds or ref is None:
+        raise GraphError(shape)
+    if ref not in ends.get(kind, ()):
         raise GraphError('%s: no %s #%d in this case.' % (field, gv.OBJECT_KIND_LABELS[kind], ref), status=404,
                          data={'code': 'not_in_case'})
     return kind, ref
@@ -163,6 +174,21 @@ def _check_unique(case_id, type_id, source, target, exclude_id=None):
         raise GraphError('This relation exists already.', status=409, data={'code': 'duplicate', 'relation_id': dup.id})
 
 
+def stamp(obj):
+    """When a stored relation (or a free node) last changed, as the page's undo compares it: opaque text."""
+    when = obj.updated_at or obj.created_at
+    return when.isoformat() if when is not None else None
+
+
+def check_expect(obj, expect):
+    """`expect` = the stamp the caller knows (None: no check). 409 `changed` when the row changed since."""
+    if expect is None:
+        return
+    if not isinstance(expect, str) or expect != stamp(obj):
+        raise GraphError('Someone changed it since: reload the graph.', status=409,
+                         data={'code': 'changed', 'stamp': stamp(obj)})
+
+
 def _flush_unique():
     """Flush inside a savepoint: a relation another request stored meanwhile answers 409, not 500."""
     try:
@@ -179,9 +205,9 @@ def create_relation(case_id, p, user_id):
     if not isinstance(p, dict):
         raise GraphError('Expected a JSON object.')
     t = _drawable_type(p.get('type', p.get('type_id')))
-    assets, iocs = gdb.case_object_ids(case_id)
-    source = _end(p.get('source'), 'Source', assets, iocs)
-    target = _end(p.get('target'), 'Target', assets, iocs)
+    ends = gdb.case_end_ids(case_id)
+    source = _end(p.get('source'), 'Source', ends)
+    target = _end(p.get('target'), 'Target', ends)
     if source == target:
         raise GraphError('A relation joins two different objects.', data={'code': 'same_object'})
     events = _events(case_id, p.get('events'))
@@ -213,6 +239,7 @@ def update_relation(rel, p, user_id):
     `events` replaces the supporting events (`[]` or null: none). A materialised "Seen together" keeps its type."""
     if not isinstance(p, dict):
         raise GraphError('Expected a JSON object.')
+    check_expect(rel, p.get('expect'))
     events = _events(rel.case_id, p.get('events')) if 'events' in p else None
     source, target = gdb.relation_ends(rel)
     t = rel.relation_type
@@ -245,6 +272,10 @@ def update_relation(rel, p, user_id):
             if status in ('accepted', 'rejected'):
                 rel.reviewed_at = datetime.utcnow()
                 rel.reviewed_by_id = user_id
+            else:
+                # back to review (an undo of an accept / reject): nobody has reviewed it
+                rel.reviewed_at = None
+                rel.reviewed_by_id = None
     rel.updated_at = datetime.utcnow()
     rel.updated_by_id = user_id
     _flush_unique()
@@ -259,9 +290,9 @@ def materialise_relation(case_id, p, user_id):
     whatever the timeline does afterwards. 404 `not_derived` when the timeline does not draw that pair."""
     if not isinstance(p, dict):
         raise GraphError('Expected a JSON object.')
-    assets, iocs = gdb.case_object_ids(case_id)
-    source = _end(p.get('source'), 'Source', assets, iocs)
-    target = _end(p.get('target'), 'Target', assets, iocs)
+    ends = gdb.case_end_ids(case_id)
+    source = _end(p.get('source'), 'Source', ends, ('asset', 'ioc'))
+    target = _end(p.get('target'), 'Target', ends, ('asset', 'ioc'))
     if source == target:
         raise GraphError('A relation joins two different objects.', data={'code': 'same_object'})
     rows = gdb.event_objects(case_id)
@@ -289,7 +320,8 @@ def materialise_relation(case_id, p, user_id):
     return rel
 
 
-def delete_relation(rel):
+def delete_relation(rel, expect=None):
+    check_expect(rel, expect)
     db.session.delete(rel)
     db.session.flush()
 
@@ -414,7 +446,8 @@ def relation_row(rel, users=None, events=None):
             'created_at': _iso(rel.created_at), 'created_by': users.get(rel.created_by_id),
             'updated_at': _iso(rel.updated_at), 'reviewed_at': _iso(rel.reviewed_at),
             'reviewed_by': users.get(rel.reviewed_by_id),
-            'events': len(events), 'event_ids': [e for e, _d in events], 'first_seen': first, 'last_seen': last}
+            'events': len(events), 'event_ids': [e for e, _d in events], 'first_seen': first, 'last_seen': last,
+            'stamp': stamp(rel)}
 
 
 def describe(rel, labels):
@@ -429,6 +462,7 @@ def describe(rel, labels):
 def object_labels(case_id):
     out = {node_id('asset', a.asset_id): a.asset_name for a in gdb.graph_assets(case_id)}
     out.update({node_id('ioc', i.ioc_id): i.ioc_value for i in gdb.graph_iocs(case_id)})
+    out.update({node_id('node', n.id): n.label for n in gdb.graph_nodes(case_id)})
     return out
 
 
@@ -462,11 +496,14 @@ def _derived(case_id, rows=None):
 
 
 def graph_payload(case_id, viewer_case_ids, layers=(), alerts_allowed=False, can_edit=False,
-                  customer_allowed=None):
+                  customer_allowed=None, viewer_id=None):
     """The Graph tab's data. `viewer_case_ids` = the cases the viewer may open (for "seen in other cases" and the
     Other cases layer), `layers` = the data layers asked for (unknown names are ignored), `alerts_allowed` = the
-    viewer may read alerts, `customer_allowed(customer_id)` = the viewer may see that customer's alerts."""
+    viewer may read alerts, `customer_allowed(customer_id)` = the viewer may see that customer's alerts, `viewer_id`
+    = who reads it (which saved views they may change)."""
     from app.business.asset_flags import flags_for_case
+    from app.business.case_graph_nodes import node_object
+    from app.business.case_graph_views import views_payload
     assets = gdb.graph_assets(case_id)
     iocs = gdb.graph_iocs(case_id)
     flags = flags_for_case(case_id)
@@ -521,9 +558,13 @@ def graph_payload(case_id, viewer_case_ids, layers=(), alerts_allowed=False, can
         }
         row.update(seen_fields(nid))
         objects.append(row)
+    nodes = gdb.graph_nodes(case_id)
 
     stored = gdb.stored_relations(case_id)
-    users = user_names([r.created_by_id for r in stored] + [r.reviewed_by_id for r in stored])
+    users = user_names([r.created_by_id for r in stored] + [r.reviewed_by_id for r in stored] +
+                       [n.created_by_id for n in nodes])
+    for n in nodes:
+        objects.append(node_object(n, users))
     rel_events = gdb.relation_events(case_id)
     relations = []
     materialised = set()
@@ -563,14 +604,21 @@ def graph_payload(case_id, viewer_case_ids, layers=(), alerts_allowed=False, can
             continue
         out_layers[layer] = _layer(layer, case_id, events, other_assets, other_iocs, customer_allowed)
 
+    views, default_view = views_payload(case_id, viewer_id, bool(can_edit))
     return {'case_id': case_id, 'generated_at': _iso(datetime.utcnow()), 'objects': objects,
             'relations': relations, 'events': event_map, 'layers': out_layers, 'types': list_types(),
             'can_edit': bool(can_edit),
+            'node_kinds': [{'value': v, 'label': label} for v, label in gv.NODE_KINDS],
+            'views': views, 'default_view': default_view,
             'limits': {'relations_per_case': gv.RELATIONS_PER_CASE_MAX, 'layer_nodes': gv.LAYER_NODES_MAX,
                        'events_per_pair': gv.EVENTS_PER_PAIR_MAX, 'note_max': gv.NOTE_MAX,
                        'relation_events': gv.RELATION_EVENTS_MAX, 'object_events': gv.OBJECT_EVENTS_MAX,
                        'bulk_objects': gv.BULK_OBJECTS_MAX, 'tag_max': gv.TAG_MAX,
-                       'paste_text': gv.PASTE_TEXT_MAX, 'paste_items': gv.PASTE_ITEMS_MAX}}
+                       'paste_text': gv.PASTE_TEXT_MAX, 'paste_items': gv.PASTE_ITEMS_MAX,
+                       'node_label': gv.NODE_LABEL_MAX, 'nodes_per_case': gv.NODES_PER_CASE_MAX,
+                       'view_name': gv.VIEW_NAME_MAX, 'views_per_case': gv.VIEWS_PER_CASE_MAX,
+                       'view_search': gv.VIEW_SEARCH_MAX, 'view_nodes': gv.VIEW_NODES_MAX,
+                       'suggestions_per_run': gv.SUGGESTIONS_PER_RUN_MAX}}
 
 
 def _layer(layer, case_id, events, other_assets, other_iocs, customer_allowed=None):
@@ -648,7 +696,8 @@ def _layer(layer, case_id, events, other_assets, other_iocs, customer_allowed=No
 # ---------------------------------------------------------------- STIX 2.1
 
 def stix_bundle(case_id, now_utc=None):
-    """(bundle dict, IOCs withheld by TLP, relations withheld) - see the module docstring for what is exported."""
+    """(bundle dict, IOCs withheld by TLP, relations withheld) - see the module docstring for what is exported. A
+    relation with an asset or a free node at an end is withheld (counted): neither is exported."""
     from app.iris_engine import stix_export as sx
     from app.models.cases import Cases
     now = now_utc or datetime.now(timezone.utc)

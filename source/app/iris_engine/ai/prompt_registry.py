@@ -53,6 +53,7 @@ FEATURES = (
     ('room_summary',            'War-room operational summary (Summary tab)'),
     ('ics_draft',               'War-room ICS forms AI pass'),
     ('task_suggester',          'Task suggester (Tasks tab)'),
+    ('graph_suggester',         'Relation suggester (Graph tab)'),
 )
 
 # (prompt key = file stem, feature key, label) - grouped by feature, in the order the page lists them.
@@ -92,6 +93,7 @@ PROMPTS = (
     ('room_summary',                    'room_summary',            'System prompt'),
     ('ics_draft',                       'ics_draft',               'System prompt'),
     ('task_suggester',                  'task_suggester',          'System prompt'),
+    ('graph_suggester',                 'graph_suggester',         'System prompt'),
 )
 
 # Shipped prompt files no code loads (not offered): the single-call executive summary's prompt, replaced by the
@@ -112,6 +114,7 @@ REPLY_TOKENS = {
     'sitrep_draft':                   ('situation',),
     'tag_suggester':                  ('tags', 'tag', 'confidence'),
     'task_suggester':                 ('suggestions', 'title'),
+    'graph_suggester':                ('suggestions', 'source', 'target', 'type'),
     'case_summary_notes':             ('summary',),
     'case_summary_timeline':          ('summary', 'key_events', 'event_id', 'date', 'description'),
     'case_summary_iocs':              ('summary',),

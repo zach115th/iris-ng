@@ -17,12 +17,15 @@
 
 """Queries behind the case Graph tab (iris-ng 2026-12-03): a case's assets and IOCs with what the canvas draws on
 them, the stored relations, the timeline's co-occurrences, and the data layers (events, evidence, notes, alerts,
-other cases, vulnerabilities). Plain rows, never ORM objects. The legacy GET /case/graph/getdata keeps its own
+other cases, vulnerabilities); since 2026-12-05 its free nodes, its saved views and what the Insights read. Plain
+rows, or the graph's own ORM rows (relations, free nodes, views). The legacy GET /case/graph/getdata keeps its own
 queries (case_graph_db.py), unchanged.
 
 Every function takes the case id and reads only that case's rows; what crosses cases (the other cases an object is
 seen in) takes the case ids the viewer may open, which the caller computes.
 """
+
+from datetime import datetime
 
 from sqlalchemy import and_
 from sqlalchemy import func
@@ -40,8 +43,10 @@ from app.models.models import CaseAssets
 from app.models.models import CaseEventsAssets
 from app.models.models import CaseEventCategory
 from app.models.models import CaseEventsIoc
+from app.models.models import CaseGraphNode
 from app.models.models import CaseGraphRelation
 from app.models.models import CaseGraphRelationEvent
+from app.models.models import CaseGraphView
 from app.models.models import CaseReceivedFile
 from app.models.models import Client
 from app.models.models import CustomerAsset
@@ -60,9 +65,14 @@ from app.models.models import alert_iocs_association
 
 # ---------------------------------------------------------------- relation ends
 
+# The kinds of end, in the order an undirected relation stores its ends (iris-ng 2026-12-05: free nodes last).
+END_KINDS = ('asset', 'ioc', 'node')
+
+
 def end_key(kind, ref_id):
-    """The order two ends are stored in when the type has no direction: assets before IOCs, then by id."""
-    return (0 if kind == 'asset' else 1, int(ref_id))
+    """The order two ends are stored in when the type has no direction: assets, then IOCs, then free nodes, then by
+    id."""
+    return (END_KINDS.index(kind), int(ref_id))
 
 
 def normalise_ends(directed, source, target):
@@ -73,25 +83,36 @@ def normalise_ends(directed, source, target):
     return target, source
 
 
+def _end_of(rel, prefix):
+    for kind in END_KINDS:
+        ref = getattr(rel, '%s_%s_id' % (prefix, kind))
+        if ref is not None:
+            return kind, ref
+    return None, None
+
+
 def relation_ends(rel):
-    source = ('asset', rel.source_asset_id) if rel.source_asset_id is not None else ('ioc', rel.source_ioc_id)
-    target = ('asset', rel.target_asset_id) if rel.target_asset_id is not None else ('ioc', rel.target_ioc_id)
-    return source, target
+    return _end_of(rel, 'source'), _end_of(rel, 'target')
 
 
 def set_relation_ends(rel, source, target):
-    rel.source_asset_id = source[1] if source[0] == 'asset' else None
-    rel.source_ioc_id = source[1] if source[0] == 'ioc' else None
-    rel.target_asset_id = target[1] if target[0] == 'asset' else None
-    rel.target_ioc_id = target[1] if target[0] == 'ioc' else None
+    for prefix, end in (('source', source), ('target', target)):
+        for kind in END_KINDS:
+            setattr(rel, '%s_%s_id' % (prefix, kind), end[1] if end[0] == kind else None)
 
 
 def _end_filter(prefix, kind, ref_id):
-    asset_col = getattr(CaseGraphRelation, prefix + '_asset_id')
-    ioc_col = getattr(CaseGraphRelation, prefix + '_ioc_id')
-    if kind == 'asset':
-        return and_(asset_col == ref_id, ioc_col.is_(None))
-    return and_(ioc_col == ref_id, asset_col.is_(None))
+    conds = []
+    for k in END_KINDS:
+        col = getattr(CaseGraphRelation, '%s_%s_id' % (prefix, k))
+        conds.append(col == ref_id if k == kind else col.is_(None))
+    return and_(*conds)
+
+
+def touches(kind, ref_id):
+    """The filter of the relations with this object at either end."""
+    return or_(getattr(CaseGraphRelation, 'source_%s_id' % kind) == ref_id,
+               getattr(CaseGraphRelation, 'target_%s_id' % kind) == ref_id)
 
 
 def find_relation(case_id, type_id, source, target, exclude_id=None):
@@ -109,6 +130,109 @@ def case_object_ids(case_id):
     assets = {r[0] for r in db.session.query(CaseAssets.asset_id).filter(CaseAssets.case_id == case_id)}
     iocs = {r[0] for r in db.session.query(Ioc.ioc_id).filter(Ioc.case_id == case_id)}
     return assets, iocs
+
+
+def case_node_ids(case_id):
+    """{free node ids} of the case."""
+    return {r[0] for r in db.session.query(CaseGraphNode.id).filter(CaseGraphNode.case_id == case_id)}
+
+
+def case_end_ids(case_id):
+    """{kind: {ids}} of every kind of relation end of the case."""
+    assets, iocs = case_object_ids(case_id)
+    return {'asset': assets, 'ioc': iocs, 'node': case_node_ids(case_id)}
+
+
+# ---------------------------------------------------------------- free nodes (iris-ng 2026-12-05)
+
+def graph_nodes(case_id):
+    """The free nodes of the case: ORM rows, by id."""
+    return CaseGraphNode.query.filter(CaseGraphNode.case_id == case_id).order_by(CaseGraphNode.id).all()
+
+
+def count_case_nodes(case_id):
+    return CaseGraphNode.query.filter(CaseGraphNode.case_id == case_id).count()
+
+
+def find_node(case_id, kind, label, exclude_id=None):
+    """The free node of the case with this kind and label (ignoring case), or None."""
+    q = CaseGraphNode.query.filter(CaseGraphNode.case_id == case_id, CaseGraphNode.kind == kind,
+                                   func.lower(CaseGraphNode.label) == label.lower())
+    if exclude_id is not None:
+        q = q.filter(CaseGraphNode.id != exclude_id)
+    return q.first()
+
+
+def node_relations(node_id):
+    """The stored relations with this free node at either end: ORM rows, by id."""
+    return CaseGraphRelation.query.filter(touches('node', node_id)).order_by(CaseGraphRelation.id).all()
+
+
+# ---------------------------------------------------------------- saved views (iris-ng 2026-12-05)
+
+def graph_views(case_id):
+    """The saved views of the case: ORM rows, the default first, then by name."""
+    return CaseGraphView.query.filter(CaseGraphView.case_id == case_id).order_by(
+        CaseGraphView.is_default.desc(), func.lower(CaseGraphView.name), CaseGraphView.id).all()
+
+
+def count_case_views(case_id):
+    return CaseGraphView.query.filter(CaseGraphView.case_id == case_id).count()
+
+
+def find_view(case_id, name, exclude_id=None):
+    q = CaseGraphView.query.filter(CaseGraphView.case_id == case_id,
+                                   func.lower(CaseGraphView.name) == name.lower())
+    if exclude_id is not None:
+        q = q.filter(CaseGraphView.id != exclude_id)
+    return q.first()
+
+
+def clear_default_view(case_id, exclude_id=None):
+    """No view of the case is its default any more (but `exclude_id`). Session only."""
+    q = CaseGraphView.query.filter(CaseGraphView.case_id == case_id, CaseGraphView.is_default.is_(True))
+    if exclude_id is not None:
+        q = q.filter(CaseGraphView.id != exclude_id)
+    for v in q.all():
+        v.is_default = False
+    db.session.flush()
+
+
+# ---------------------------------------------------------------- insights (iris-ng 2026-12-05)
+
+def ioc_ids_on_events(case_id):
+    """{ioc ids} of the case named by any timeline event of the case (shown on the graph or not)."""
+    return {r[0] for r in db.session.query(CaseEventsIoc.ioc_id).join(
+        CasesEvent, CasesEvent.event_id == CaseEventsIoc.event_id).join(
+        Ioc, Ioc.ioc_id == CaseEventsIoc.ioc_id).filter(CasesEvent.case_id == case_id, Ioc.case_id == case_id)}
+
+
+def suggester_events(case_id, limit):
+    """Rows of (event_id, event_title, event_date, category) - the newest `limit` timeline events of the case that name
+    an asset or an IOC of it, in time order (undated last) - and {event_id: [(kind, ref_id)]}."""
+    named = db.session.query(CaseEventsAssets.event_id.label('event_id')).join(
+        CaseAssets, CaseAssets.asset_id == CaseEventsAssets.asset_id).filter(CaseAssets.case_id == case_id).union(
+        db.session.query(CaseEventsIoc.event_id.label('event_id')).join(
+            Ioc, Ioc.ioc_id == CaseEventsIoc.ioc_id).filter(Ioc.case_id == case_id)).subquery()
+    rows = db.session.query(CasesEvent.event_id, CasesEvent.event_title, CasesEvent.event_date,
+                            EventCategory.name.label('category')).outerjoin(
+        CaseEventCategory, CaseEventCategory.event_id == CasesEvent.event_id
+    ).outerjoin(EventCategory, EventCategory.id == CaseEventCategory.category_id).filter(
+        CasesEvent.case_id == case_id, CasesEvent.event_id.in_(db.session.query(named.c.event_id))
+    ).order_by(CasesEvent.event_date.desc().nullslast(), CasesEvent.event_id.desc()).limit(limit).all()
+    ids = [r.event_id for r in rows]
+    names = {}
+    if ids:
+        for event_id, ref in db.session.query(CaseEventsAssets.event_id, CaseEventsAssets.asset_id).join(
+                CaseAssets, CaseAssets.asset_id == CaseEventsAssets.asset_id).filter(
+                CaseEventsAssets.event_id.in_(ids), CaseAssets.case_id == case_id):
+            names.setdefault(event_id, []).append(('asset', ref))
+        for event_id, ref in db.session.query(CaseEventsIoc.event_id, CaseEventsIoc.ioc_id).join(
+                Ioc, Ioc.ioc_id == CaseEventsIoc.ioc_id).filter(CaseEventsIoc.event_id.in_(ids),
+                                                                Ioc.case_id == case_id):
+            names.setdefault(event_id, []).append(('ioc', ref))
+    rows = sorted(rows, key=lambda r: event_order((r.event_id, r.event_date)))
+    return rows, {k: sorted(set(v)) for k, v in names.items()}
 
 
 def count_case_relations(case_id):
@@ -133,10 +257,12 @@ def transfer_ioc_relations(loser_id, survivor_id):
         if source == target or dup is not None:
             if dup is not None:
                 add_relation_events(dup.id, relation_event_ids(rel.id))
+                dup.updated_at = datetime.utcnow()     # it changed: a page's undo must see it (iris-ng 2026-12-05)
             db.session.delete(rel)
             dropped += 1
             continue
         set_relation_ends(rel, source, target)
+        rel.updated_at = datetime.utcnow()
         moved += 1
     db.session.flush()
     return moved, dropped
