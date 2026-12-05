@@ -11,7 +11,7 @@
     "test": "npm run start && npm run e2e && npm run stop"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "wait-on": "^9.5.1"
   },
