@@ -11,11 +11,13 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
-## [IRIS-NG-v2.42.0] — 2026-12-04
+## [IRIS-NG-v2.42.0] — 2026-12-05
 
 Markdown on mistletoe 1.6.0 for the pages and the .docx reports, and the report's Markdown fixed - one of the fixes a
-security fix. **No migration** - the database head stays at `e9c4b2a7d5f1`. Only the app image changes; the nginx and
-database images, the chart's templates and the guest-portal tunnel agent do not.
+security fix - with dependency updates (Dependabot #212 - #215): Node.js 26.14.0 for the UI build, marked 18.4.0,
+html2canvas-pro 2.6.6, azure-identity 1.27.1 and bcrypt 5.1.0. **No migration** - the database head stays at
+`e9c4b2a7d5f1`. Only the app image changes; the nginx and database images, the chart's templates and the
+guest-portal tunnel agent do not.
 
 ### Fixed
 - **A link's text in case content is always text in a .docx report** (it could carry Word markup into the document).
@@ -45,6 +47,13 @@ database images, the chart's templates and the guest-portal tunnel agent do not.
 - **A page and a report rendered at the same time:** a page's Markdown renderer added its HTML tokens to the token
   registry every renderer in the process shares, so a report rendered meanwhile could meet them and fail. The page
   renderer adds none now (nor does the report's).
+- **Markdown on the pages** (marked 18.3.0 -> 18.4.0, Dependabot #214): a numbered item quoted inside a list item,
+  followed by a continuation line, failed to render; it renders. A zero-padded numbered list right after a paragraph
+  (`01. Isolate`) is a list, bold whose text holds italic is bold after a word too, the text of an indented `~~~`
+  fence loses the fence's indentation, and text after a nested list stays in its list item.
+- **Export page as PNG** (html2canvas-pro 2.6.5 -> 2.6.6, Dependabot #214) draws a centred field's text in its
+  middle (it was drawn at the right edge) and a right-aligned field's text inside the field (it was drawn outside
+  it).
 
 ### Changed
 - **mistletoe 0.7.2 -> 1.6.0** (`requirements.txt`), the Markdown library of the pages and the .docx reports, which
@@ -63,6 +72,17 @@ database images, the chart's templates and the guest-portal tunnel agent do not.
   browser a datastore image fits the width of what shows it, and a .docx report, which printed the Markdown as text,
   adds a datastore image of its own case at its natural size, capped at the page width. Inside code the suffix stays
   text. Pasting and the copy link no longer write the suffix.
+- **Node.js 26.13.1 -> 26.14.0** (Dependabot #212 + #213), an LTS minor release, builds the user interface in the app
+  image's first stage (`node:26.14.0-alpine3.24`); on its own it builds the same interface, file for file, for amd64
+  and arm64. The development compose's `new-ui` service follows.
+- **bcrypt 5.0.0 -> 5.1.0** (Dependabot #215), which hashes and checks every password: a packaging release (no
+  wheels for Python 3.8 or Intel macOS, a free-threaded build added). Hashes and checks are the same.
+- **azure-identity 1.27.0 -> 1.27.1** (Dependabot #215), used only to read settings from Azure Key Vault when
+  `AZURE_KEY_VAULT_NAME` is set: tokens of app-only credentials are cached as intended, the Azure Developer CLI
+  token's expiry is no longer read as local time, and the async Azure Pipelines credential no longer blocks its
+  event loop.
+- globals 17.14.0 -> 17.15.0 (the UI's linter) and @playwright/test 1.65.1 -> 1.65.2 (the end-to-end tests) are
+  development dependencies (Dependabot #214).
 
 ### Compatibility
 - No route, reply shape or setting changes. An API client that writes the size suffix still can: it is read and
@@ -73,7 +93,8 @@ database images, the chart's templates and the guest-portal tunnel agent do not.
 ### Upgrading
 - `scripts/update.sh --ref IRIS-NG-v2.42.0`, the 2.42.0 images, or chart 1.42.0. No migration and no setting. An
   install on 2.41.0 or earlier also takes 2.41.1's migration, `e9c4b2a7d5f1`, at the first start (`update.sh` dumps
-  the database first).
+  the database first). A build from source - `scripts/update.sh` builds on the host - pulls
+  `node:26.14.0-alpine3.24`.
 - A report template of your own: generate a report from it after the update and compare it with one from before (the
   changes above: formatting, links, autolinks, quotes, lists, entities, images).
 
