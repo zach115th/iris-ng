@@ -11,6 +11,86 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.43.0] — 2026-12-05
+
+More of the case graph - free nodes, saved views, a Table view, a time window, undo / redo and Insights (the gaps,
+and relations suggested by AI for review). **One migration**, `c3f8a1d6e9b2` (on `e9c4b2a7d5f1`). Only the app image
+changes; the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Added
+- **Free nodes.** The Graph tab can hold objects of the case's own that are not assets or IOCs - a threat actor,
+  attacker infrastructure, an account, a person, an organisation, a location, malware / a tool, or other - each with
+  a label and an optional note. Relations to and from one are drawn, stored and reviewed like any other. A case keeps
+  one label per kind (whatever its case), at most 1,000 free nodes; a label is at most 128 characters. A free node is
+  listed off the canvas, found by `kind:node` and shown in the Table view; deleting one deletes its relations.
+- **Saved views.** A view keeps the layers, the layout, the grouping, the overlays and display switches, the search,
+  the time window, Canvas or Table, the objects added or hidden by hand and the pinned positions. Views are shared
+  with the case: everyone who can read it lists, opens and saves them; a view's author, or anyone with full access to
+  the case, renames, updates or deletes it. One view can be the case's default - choosing it needs full access - and
+  a browser that remembers no view of the case opens it. At most 100 views a case, each name once.
+- **The Table view.** A Canvas | Table switch shows the graph's objects and relations as two tables, filtered by the
+  search and the time window and sorted by any column. A click on a row selects as on the canvas; the row boxes
+  select several for the actions on a selection.
+- **The time window.** A bar with a slider and From / To fields in UTC over the case's timeline: objects and relations
+  whose dates all fall outside the window are hidden, undated ones stay unless *Hide undated* is ticked. Closing the
+  bar ends the window.
+- **Undo / redo:** Ctrl / Cmd + Z undoes, Ctrl / Cmd + Shift + Z or Ctrl / Cmd + Y redoes (not while typing or in a
+  dialog), and two toolbar buttons. The history lives in the page - 50 steps, gone on reload - and covers the canvas
+  (moving, pinning, hiding, expanding, the layout, the grouping, a reset, opening a view) and the graph's writes: a
+  relation added, edited, reversed, accepted / rejected / reopened, deleted or materialised, a free node added,
+  edited or deleted. A step whose relation or node someone else has changed since is dropped, never overwritten. A
+  deleted relation or free node comes back, for 12 hours, as new rows with its type, ends, note, status, origin,
+  confidence, review and events; an end, a type or an event deleted since is left out and named. New assets and
+  IOCs, tasks, tags, flags and pasted indicators are not undone.
+- **Insights**, a panel of the Graph tab:
+  - **Gaps**, computed by IRIS: compromised assets with no relation; IOCs on no event and linked to no asset; *Seen
+    together* pairs on 3 or more events with no typed relation (Show, or Relate... with the pair's shared events
+    ticked); stored relations with no supporting event; the suggestions still to review, the most confident first.
+  - **Suggest relations** (full access): the case's assets and IOCs (at most 400, those the newest events name first)
+    and its newest timeline events (at most 300) go to the configured AI backend, which proposes relations of this
+    server's types between them, each with a confidence, a reason (kept as the relation's note) and its supporting
+    events. At most 25 a run are stored as *Pending review*, origin AI, for an analyst to accept or reject. A
+    suggestion that repeats a stored relation (a rejected one included) or another of the same reply, or names an
+    unknown object or type, is dropped and counted; a reply that is not the expected format is an error and stores
+    nothing. Its system prompt, *Relation suggester (Graph tab)*, is editable in Settings -> AI Prompts, and the
+    feature can be pinned to an AI backend like the others.
+- Help: the glossary terms *Free nodes*, *Saved views*, *The Table view*, *Time window*, *Undo and redo* and
+  *Insights*.
+
+### Changed
+- **STIX** stays IOCs only (TLP:GREEN / TLP:CLEAR) with the accepted relations between them: a relation with a free
+  node at an end is withheld and counted (`X-IRIS-Relations-Withheld`), as one with an asset is.
+- **A case export** carries the free nodes and a relation's free-node end (by its kind and label); the import gives
+  them back. A node of an unknown kind, with no label or with one too long, is left out with a warning; a repeat is
+  linked to the first.
+
+### Compatibility
+- **Migration `c3f8a1d6e9b2`** (additive): the tables `case_graph_node` and `case_graph_view`; `case_graph_relation`
+  gains `source_node_id` and `target_node_id` (the relation is deleted with its node), and its end checks and the
+  unique index over its ends now count three kinds of end. Existing relations are unchanged.
+- **API:** every existing call answers as before. A relation end may be `{"kind": "node", "id": <id>}` besides an
+  asset or an IOC. A stored relation and a free node carry a `stamp`; a `PUT` with `expect` in its body, or a
+  `DELETE` with `?expect=`, answers 409 `changed` (with the current `stamp`) when it changed since, and a `DELETE`
+  with `?restore=true` answers `{restore: <a signed snapshot>}`. In `GET /api/v2/cases/<cid>/graph` the objects
+  include the free nodes (`kind: "node"`, `node_kind`) and the reply gains `node_kinds`, `views`, `default_view` and
+  more `limits`; `GET /api/v2/manage/graph-relations/vocab` gains `node_kinds` and `node_label_max`. New:
+  - `POST /api/v2/cases/<cid>/graph/nodes`, `GET` / `PUT` / `DELETE .../graph/nodes/<nid>` (read access to read,
+    full access to change; 409 `duplicate_node`);
+  - `GET` / `POST .../graph/views`, `GET` / `PUT` / `DELETE .../graph/views/<vid>` (read access; 403 `not_yours`,
+    403 `default_needs_full_access`, 409 `duplicate_view`);
+  - `POST .../graph/restore` `{restore}` (full access; 400 `bad_restore`, 409 `restore_expired`);
+  - `GET .../graph/gaps` (read access);
+  - `POST .../graph/ai/suggestions` (full access; 202 and a `task_id` to poll at `GET /api/v2/ai/jobs/<task_id>`,
+    `?sync=true` inline).
+
+  A case export gains `graph_nodes`; an older import ignores it.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.43.0`, the 2.43.0 images, or chart 1.43.0. The migration runs at the first start
+  (`update.sh` dumps the database first); an install on an older release takes every migration since at that start.
+
+---
+
 ## [IRIS-NG-v2.42.0] — 2026-12-05
 
 Markdown on mistletoe 1.6.0 for the pages and the .docx reports, and the report's Markdown fixed - one of the fixes a
