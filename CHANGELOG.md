@@ -11,6 +11,51 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.44.0] — 2026-12-07
+
+Deleting a case or an alert deletes what it holds, in one transaction, and a read-only scan finds what deletes before
+this release left behind. **No migration** - the database head stays at `c3f8a1d6e9b2`. The app image changes; the
+nginx and database images, the chart's templates and the guest-portal tunnel agent do not. The scan is in no image: it
+runs from the clone.
+
+### Fixed
+- **Deleting a case kept its assets.** Once any alert held an asset - anywhere in the database - deleting a case
+  deleted none of the case's assets: each stayed, cleared of its case, reached by no page. An asset an alert holds
+  now goes back to that alert, as the case's IOCs already did, and every other asset of the case is deleted with its
+  IOC and event links, its comments and the alert-similarity rows naming it.
+- **A case with a comment could not be deleted** (*Cannot delete the case*): no comment was deleted, and the database
+  refuses to delete what a comment names. Every comment written in the case is deleted with it now - on its events,
+  tasks, notes, evidence, IOCs and assets, and the case's own - and its IOCs take their event links (another case's
+  too) and the alert-similarity rows naming them.
+- **A case delete that failed left the case half deleted.** It committed twice on its way, so a failure after those
+  points left the case without its IOCs, its datastore files (removed from the disk too) and its assets. It is one
+  transaction now: a delete that fails leaves the case whole, and the case's datastore files leave the disk only once
+  the delete has committed.
+- **Deleting an alert left its IOCs and assets behind.** Deleting one alert (`POST /alerts/delete/<id>`) left its IOCs
+  and assets in no case and no alert, and deleting several (`POST /alerts/batch/delete`) left their IOCs - and deleted
+  an asset in no case that another alert still held. Both now delete, in one transaction, the alert's IOCs and assets
+  that no case and no other alert holds, with their links, comments and MISP attribute links (the attributes in MISP
+  are not touched); an IOC or an asset another alert or a case holds stays there. A delete that fails changes nothing
+  (the single delete had already removed the alert's similar-alerts cache and similarity rows).
+
+### Added
+- **`scripts/scan_orphaned_rows.py`** lists the asset and IOC rows that no case and no alert holds - what the deletes
+  above left before this release - with the tables that still name them. Nothing reaches such a row, but it keeps the
+  deleted case's or alert's asset names, addresses, descriptions and IOC values, and an asset or IOC type cannot be
+  deleted while one uses it. It prints counts, ids, types and dates, names and values only with `--show-values`; it
+  only reads (its database transaction is read-only) and reads the same on any release. `--delete` (2.44.0 on) deletes
+  the rows it found, with every row naming them, in one transaction - except a row a comment still names, reported as
+  KEPT with the case the comment was written in. Take a database dump first (`scripts/update.sh` keeps one in
+  `backups/`); `--only asset:ID,ioc:ID` narrows a run. Run it from the clone, inside the app container:
+  `docker exec -i -w /iriswebapp -e PYTHONPATH=/iriswebapp iriswebapp_app python - < scripts/scan_orphaned_rows.py`
+
+### Compatibility
+- Deleting an alert deletes its IOCs and assets that no case and no other alert holds (before: kept, reached by
+  nothing). An integration that read such a row by id after deleting its alert finds nothing now.
+- A case with comments is deleted where the delete answered `400`. `POST /alerts/delete/<id>` answers `400` as before
+  when the delete fails, and now changes nothing.
+- No other route or reply changes; the database is unchanged.
+
 ## [IRIS-NG-v2.43.3] — 2026-12-06
 
 Small fixes: a case id that names no case answers `404` instead of reaching the default case, the legacy timeline
