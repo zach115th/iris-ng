@@ -11,6 +11,60 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.43.3] — 2026-12-06
+
+Small fixes: a case id that names no case answers `404` instead of reaching the default case, the legacy timeline
+lists and a module's removal, a datastore file whose store fails, error messages, what a refused OIDC sign-in logs,
+marked checkboxes, and the chart's optional values. **No migration** - the database head stays at `c3f8a1d6e9b2`. The
+app image and the chart's templates change; the nginx and database images and the guest-portal tunnel agent do not.
+
+### Fixed
+- **A case id that names no case reached the default case.** A route that takes a case - `?cid=`, or a JSON body's
+  `cid` - given the id of a deleted case or of one never created answered as if it named the caller's default case:
+  for an administrator's session it read that case and wrote into it, so a task added to a deleted case landed in the
+  default case. It answers `404` with *Invalid case ID* now. A user without access to the id still gets `403`, and so
+  does an administrator's API key; a request that names no case still uses the current case, then the default case;
+  a page still redirects.
+- **The legacy timeline lists answered `500`.** `GET /case/timeline/events/list` failed for the whole case when one
+  event had no `event_date_wtz` or no `event_date`, and `GET /case/timeline/advanced-filter` (the timeline page's
+  list) when one had no `event_date` or no `event_added`. Those dates read `null` now.
+- **Removing a module that does not exist answered `200` *Deleted*.** `POST /manage/modules/remove/<id>` answers
+  `400` *Invalid module ID* for an id that names no module, as enabling one does.
+- **A datastore file whose store failed left its row.** Adding a file saved its row before storing the file, so a
+  failed store - no file, a file without a name, an error writing it - left an entry in the case's datastore with no
+  file behind it. The row is saved once the file is stored, and a failure leaves nothing (`400` for no file or no
+  name). Updating a file saved its new details before storing new content; a failed store now leaves the file as it
+  was.
+- **Error messages showed an object's field names.** Where the interface reports an error it was given as an object
+  (a failed request, an API reply), the message read as the object's field names run together. It shows the
+  reply's message, else *Request failed (status N)*, or *Request failed (no answer from the server)*. The pipelines
+  upload box showed an empty error for its own messages, such as a file too large; it shows them.
+- **A refused OIDC sign-in logged too little to tell why.** A failed discovery logged only the error's class
+  (*discovery failed: SSLError*), and a failed token exchange its first 160 characters, which cut off the reason a
+  requests error gives last. Both log the class and the text on one line, at most 240 characters of it, keeping its
+  start and its end - the reason a certificate was refused, for example.
+- **Checkboxes, switches, radios and file fields marked by a form error.** Since 2.26.0 a marked checkbox's box
+  stayed grey, and since 2.34.0 the box stood above the error message and darkened while pressed. They are drawn as
+  before: the box beside its label under the message, light red or green with a red or green focus ring, a switch's
+  border red or green, an inline radio's message not indented, a file field's button the browser's own; a checked
+  switch stays blue while pressed.
+- **The chart's optional values (chart 1.43.3).** `irisapp.IRIS_ANALYTICS_SCRIPT_URL` and
+  `irisapp.IRIS_ANALYTICS_SITE_ID` never reached the app; they do when set. `irisworker.NUMBER_OF_CHILD` (the
+  worker's process count; empty = one per CPU) is listed in `values.yaml` and rendered only when set, and
+  `DOCKERIZED`, which nothing reads, is no longer rendered.
+
+### Compatibility
+- A request naming a case that does not exist answers `404` *Invalid case ID*; for an administrator's session it was
+  answered from, and written into, the default case. A client that sends a stale case id gets an error now.
+- `GET /case/timeline/events/list` and `GET /case/timeline/advanced-filter` carry `null` for a missing date where
+  they answered `500`.
+- `POST /manage/modules/remove/<id>`: `400` for an id that names no module (before: `200`).
+- `POST /datastore/file/add/<node>` with a file without a name: `400` (before: `500`); with no file `400` as before.
+  Neither leaves a row now.
+- Chart 1.43.3: the analytics values reach the app when set (before: never - set them through `irisapp.extraEnv`); an
+  empty `NUMBER_OF_CHILD` and `DOCKERIZED` are no longer rendered (the worker read an empty `NUMBER_OF_CHILD` as
+  unset). No other route or reply changes; the database is unchanged.
+
 ## [IRIS-NG-v2.43.2] — 2026-12-06
 
 Small fixes: requests that answered `500` give the reply of a missing object, the alert lists' `like` conditions work
