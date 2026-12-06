@@ -39,6 +39,10 @@ from app.datamgmt.manage.manage_case_state_db import get_case_state_by_name
 from app.datamgmt.manage.manage_case_templates_db import get_case_template_by_id
 from app.datamgmt.manage.manage_case_templates_db import case_template_post_modifier
 from app.datamgmt.states import update_timeline_state
+from app.datamgmt.object_cleanup import delete_asset_rows
+from app.datamgmt.object_cleanup import delete_ioc_rows
+from app.datamgmt.object_cleanup import unheld_asset_ids
+from app.datamgmt.object_cleanup import unheld_ioc_ids
 from app.iris_engine.access_control.utils import ac_current_user_has_permission
 from app.iris_engine.utils.common import parse_bf_date_format
 from app.iris_engine.utils.vis_text import vis_plain
@@ -1175,9 +1179,10 @@ def delete_similar_alerts_cache(alert_ids: List[int]):
 
     returns:
         None
+
+    Does not commit: delete_alerts() deletes the alerts in the same transaction.
     """
     SimilarAlertsCache.query.filter(SimilarAlertsCache.alert_id.in_(alert_ids)).delete()
-    db.session.commit()
 
 
 def delete_related_alerts_cache(alert_ids: List[int]):
@@ -1189,6 +1194,8 @@ def delete_related_alerts_cache(alert_ids: List[int]):
 
     returns:
         None
+
+    Does not commit: delete_alerts() deletes the alerts in the same transaction.
     """
     AlertSimilarity.query.filter(
         or_(
@@ -1196,7 +1203,6 @@ def delete_related_alerts_cache(alert_ids: List[int]):
             AlertSimilarity.similar_alert_id.in_(alert_ids)
         )
     ).delete()
-    db.session.commit()
 
 
 def get_related_alerts(customer_id, assets, iocs, details=False):
@@ -1545,26 +1551,13 @@ def remove_alerts_from_assets_by_ids(alert_ids: List[int]) -> None:
     returns:
         None
     """
-    # Query the affected CaseAssets based on the alert_ids
-    affected_case_assets = (
-        db.session.query(CaseAssets)
-        .join(alert_assets_association)
-        .join(Alert, alert_assets_association.c.alert_id == Alert.alert_id)
-        .filter(Alert.alert_id.in_(alert_ids))
-        .all()
-    )
-
-    # Remove the alerts and delete the CaseAssets if not related to a case
-    for case_asset in affected_case_assets:
-        # Remove the alerts based on alert_ids
-        case_asset.alerts = [alert for alert in case_asset.alerts if alert.alert_id not in alert_ids]
-
-        # Delete the CaseAsset if it's not related to a case
-        if case_asset.case_id is None:
-            db.session.delete(case_asset)
-
-    # Commit the changes
-    db.session.commit()
+    # The alerts' assets, then each of them that no case and no other alert holds once these alerts let go
+    # (IRIS-NG-v2.44.0: before, a case-less asset was deleted even while another alert held it). No commit: the
+    # caller deletes the alerts in the same transaction.
+    asset_ids = [row[0] for row in db.session.query(alert_assets_association.c.asset_id).filter(
+        alert_assets_association.c.alert_id.in_(alert_ids))]
+    db.session.execute(alert_assets_association.delete().where(alert_assets_association.c.alert_id.in_(alert_ids)))
+    delete_asset_rows(unheld_asset_ids(asset_ids))
 
 
 def remove_alerts_from_iocs_by_ids(alert_ids: List[int]) -> None:
@@ -1577,22 +1570,13 @@ def remove_alerts_from_iocs_by_ids(alert_ids: List[int]) -> None:
     returns:
         None
     """
-    # Query the affected CaseAssets based on the alert_ids
-    affected_case_iocs = (
-        db.session.query(Ioc)
-        .join(alert_iocs_association)
-        .join(Alert, alert_iocs_association.c.alert_id == Alert.alert_id)
-        .filter(Alert.alert_id.in_(alert_ids))
-        .all()
-    )
-
-    # Remove the alerts and delete the Ioc if not related to a case
-    for ioc in affected_case_iocs:
-        # Remove the alerts based on alert_ids
-        ioc.alerts = [alert for alert in ioc.alerts if alert.alert_id not in alert_ids]
-
-    # Commit the changes
-    db.session.commit()
+    # The alerts' IOCs, then each of them that no case and no other alert holds once these alerts let go
+    # (IRIS-NG-v2.44.0: before, every such IOC stayed, reached by nothing). No commit: the caller deletes the alerts
+    # in the same transaction.
+    ioc_ids = [row[0] for row in db.session.query(alert_iocs_association.c.ioc_id).filter(
+        alert_iocs_association.c.alert_id.in_(alert_ids))]
+    db.session.execute(alert_iocs_association.delete().where(alert_iocs_association.c.alert_id.in_(alert_ids)))
+    delete_ioc_rows(unheld_ioc_ids(ioc_ids))
 
 
 def remove_case_alerts_by_ids(alert_ids: List[int]) -> None:
@@ -1604,6 +1588,8 @@ def remove_case_alerts_by_ids(alert_ids: List[int]) -> None:
 
     returns:
         None
+
+    Does not commit: delete_alerts() deletes the alerts in the same transaction.
     """
     affected_cases = (
         db.session.query(Cases)
@@ -1621,8 +1607,6 @@ def remove_case_alerts_by_ids(alert_ids: List[int]) -> None:
         AlertCaseAssociation.alert_id.in_(alert_ids)
     ).delete(synchronize_session='fetch')
 
-    db.session.commit()
-
 
 def delete_alerts(alert_ids: List[int]) -> tuple[bool, str]:
     """
@@ -1633,6 +1617,9 @@ def delete_alerts(alert_ids: List[int]) -> tuple[bool, str]:
 
     returns:
         True if deleted successfully
+
+    One transaction (IRIS-NG-v2.44.0): the alerts' IOCs and assets that no case and no other alert holds are deleted
+    with them, and nothing is committed until the alerts are gone. Both alert delete routes come here.
     """
     try:
 
@@ -1646,6 +1633,7 @@ def delete_alerts(alert_ids: List[int]) -> tuple[bool, str]:
 
         Comments.query.filter(Comments.comment_alert_id.in_(alert_ids)).delete()
         Alert.query.filter(Alert.alert_id.in_(alert_ids)).delete()
+        db.session.commit()
 
     except Exception as e:
         db.session.rollback()

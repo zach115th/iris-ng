@@ -37,7 +37,6 @@ from app.business.errors import BusinessProcessingError
 from app.datamgmt.alerts.alerts_db import get_filtered_alerts
 from app.datamgmt.alerts.alerts_db import get_alert_by_id
 from app.datamgmt.alerts.alerts_db import create_case_from_alert
-from app.datamgmt.alerts.alerts_db import delete_related_alerts_cache
 from app.datamgmt.alerts.alerts_db import merge_alert_in_case
 from app.datamgmt.alerts.alerts_db import unmerge_alert_from_case
 from app.datamgmt.alerts.alerts_db import cache_similar_alert
@@ -46,7 +45,6 @@ from app.datamgmt.alerts.alerts_db import get_related_alerts_details
 from app.datamgmt.alerts.alerts_db import get_alert_comments
 from app.datamgmt.alerts.alerts_db import delete_alert_comment
 from app.datamgmt.alerts.alerts_db import get_alert_comment
-from app.datamgmt.alerts.alerts_db import delete_similar_alert_cache
 from app.datamgmt.alerts.alerts_db import delete_alerts
 from app.datamgmt.alerts.alerts_db import create_case_from_alerts
 from app.datamgmt.case.case_db import get_case
@@ -620,15 +618,11 @@ def alerts_delete_route(alert_id) -> Response:
         if not user_has_client_access(current_user.id, alert.alert_customer_id):
             return response_error('User not entitled to delete alerts for the client', status=403)
 
-        # Delete the case association
-        delete_similar_alert_cache(alert_id=alert_id)
-
-        # Delete the similarity entries
-        delete_related_alerts_cache([alert_id])
-
-        # Delete the alert from the database
-        db.session.delete(alert)
-        db.session.commit()
+        # The batch delete's function, since IRIS-NG-v2.44.0: one transaction, and the alert's IOCs and assets that
+        # no case and no other alert holds go with it (deleting the alert row alone left them, reached by nothing).
+        success, logs = delete_alerts([alert_id])
+        if not success:
+            return response_error(logs)
 
         alert = call_modules_hook('on_postload_alert_delete', data=alert_id)
 

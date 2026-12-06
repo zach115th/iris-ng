@@ -33,6 +33,10 @@ from app.datamgmt.manage.manage_case_state_db import get_case_state_by_name
 from app.datamgmt.conversions import convert_sort_direction
 from app.datamgmt.authorization import has_deny_all_access_level
 from app.datamgmt.states import delete_case_states
+from app.datamgmt.object_cleanup import comment_ids_of_case
+from app.datamgmt.object_cleanup import delete_asset_rows
+from app.datamgmt.object_cleanup import delete_comments
+from app.datamgmt.object_cleanup import delete_ioc_rows
 from app.models.models import CaseAssets
 from app.models.models import NoteRevisions
 from app.models.models import CaseClassification
@@ -321,9 +325,40 @@ def get_case_details_rt(case_id):
 
 
 def delete_case(case_id):
+    """Delete a case and everything it holds, in one transaction (IRIS-NG-v2.44.0, backlog #47).
+
+    IOCs and assets an alert still holds go back to their alert (their `case_id` is cleared); the others are deleted
+    with every row naming them. Every comment written in the case goes, with its links: the database refuses to
+    delete the case while one is left. Nothing is committed until the case row itself is gone, and its datastore
+    files are removed from disk only after that commit, so a delete that fails leaves the case whole. Before 2.44.0
+    the function committed twice on the way, and an uncorrelated EXISTS kept every asset of the case (cleared of its
+    case) once any alert in the database held an asset; `scripts/scan_orphaned_rows.py` finds the rows that left.
+
+    Returns False when the case does not exist, True once it is deleted; raises (after a rollback) when it cannot be.
+    """
     if not Cases.query.filter(Cases.case_id == case_id).first():
         return False
 
+    try:
+        stored_files = _delete_case_rows(case_id)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    for local_name in stored_files:
+        try:
+            path = Path(local_name)
+            if path.is_file():
+                path.unlink(missing_ok=True)
+        except OSError as e:
+            app.logger.warning(f'Case {case_id} deleted, but its datastore file {local_name} stays on disk: {e}')
+
+    return True
+
+
+def _delete_case_rows(case_id):
+    """Every delete of `delete_case()`, without a commit. Returns the local paths of the case's datastore files."""
     # Vanilla DFIR-IRIS imports keep the legacy `ioc_link` M2M table around:
     # upstream migration 3715d4fac4de migrated its rows into `ioc.case_id`
     # but left `op.drop_table('ioc_link')` commented out, so the table and
@@ -335,6 +370,9 @@ def delete_case(case_id):
             text('DELETE FROM ioc_link WHERE case_id = :cid '
                  'OR ioc_id IN (SELECT ioc_id FROM ioc WHERE case_id = :cid)'),
             {'cid': case_id})
+
+    # Every comment written in the case, with its links, read while the case still holds its IOCs and assets.
+    delete_comments(comment_ids_of_case(case_id))
 
     # Delete all IOC-dependent tables BEFORE deleting IOCs (foreign key constraints)
     # iris-ng MISP sync module creates misp_attribute_link and misp_event_link:
@@ -382,55 +420,36 @@ def delete_case(case_id):
         Ioc.case_id == case_id,
         Ioc.ioc_id.in_(db.session.query(alert_iocs_association.c.ioc_id))
     ).update({Ioc.case_id: None}, synchronize_session=False)
-    Ioc.query.filter(Ioc.case_id == case_id).delete()
+    delete_ioc_rows([row[0] for row in db.session.query(Ioc.ioc_id).filter(Ioc.case_id == case_id)])
 
     CaseTags.query.filter(CaseTags.case_id == case_id).delete()
     CaseProtagonist.query.filter(CaseProtagonist.case_id == case_id).delete()
     AlertCaseAssociation.query.filter(AlertCaseAssociation.case_id == case_id).delete()
 
-    dsf_list = DataStoreFile.query.filter(DataStoreFile.file_case_id == case_id).all()
-
-    for dsf_list_item in dsf_list:
-
-        fln = Path(dsf_list_item.file_local_name)
-        if fln.is_file():
-            fln.unlink(missing_ok=True)
-
-        db.session.delete(dsf_list_item)
-    db.session.commit()
-
+    # The files leave the disk only once the deletion is committed (delete_case).
+    stored_files = [row[0] for row in db.session.query(DataStoreFile.file_local_name).filter(
+        DataStoreFile.file_case_id == case_id) if row[0]]
+    DataStoreFile.query.filter(DataStoreFile.file_case_id == case_id).delete(synchronize_session=False)
     DataStorePath.query.filter(DataStorePath.path_case_id == case_id).delete()
 
     # Links of this case's assets, including links to IOCs of other cases (the IOC-side links went above).
     # This filter once compared the asset's id with itself, which is always true: deleting any case that
     # had an asset deleted every IOC-asset link of every case.
-    da = CaseAssets.query.with_entities(CaseAssets.asset_id).filter(CaseAssets.case_id == case_id).all()
-    for asset in da:
-        IocAssetLink.query.filter(IocAssetLink.asset_id == asset.asset_id).delete()
+    IocAssetLink.query.filter(IocAssetLink.asset_id.in_(
+        db.session.query(CaseAssets.asset_id).filter(CaseAssets.case_id == case_id)
+    )).delete(synchronize_session=False)
 
     CaseEventsAssets.query.filter(CaseEventsAssets.case_id == case_id).delete()
 
-    CaseAssetsAlias = aliased(CaseAssets)
-
-    # Query for CaseAssets that are not referenced in alerts and match the case_id
-    assets_to_delete = db.session.query(CaseAssets).filter(
-        and_(
-            CaseAssets.case_id == case_id,
-            ~db.session.query(alert_assets_association).filter(
-                alert_assets_association.c.asset_id == CaseAssetsAlias.asset_id
-            ).exists()
-        )
-    )
-
-    # Delete the assets
-    assets_to_delete.delete(synchronize_session='fetch')
-
-    # Get all alerts associated with assets in the case
-    alerts_to_update = db.session.query(CaseAssets).filter(CaseAssets.case_id == case_id)
-
-    # Update case_id for the alerts
-    alerts_to_update.update({CaseAssets.case_id: None}, synchronize_session='fetch')
-    db.session.commit()
+    # Assets an alert holds go back to their alert, as its IOCs do above; the others are deleted. Until 2.44.0 the
+    # alert check here was an EXISTS that named the asset table a second time, so it never looked at the asset
+    # being deleted: once any alert held an asset, no asset was deleted and every asset of the case lost its case.
+    CaseAssets.query.filter(
+        CaseAssets.case_id == case_id,
+        CaseAssets.asset_id.in_(db.session.query(alert_assets_association.c.asset_id))
+    ).update({CaseAssets.case_id: None}, synchronize_session=False)
+    delete_asset_rows([row[0] for row in db.session.query(CaseAssets.asset_id).filter(
+        CaseAssets.case_id == case_id)])
 
     # Legacy code
     NotesGroupLink.query.filter(NotesGroupLink.case_id == case_id).delete()
@@ -446,15 +465,14 @@ def delete_case(case_id):
     Notes.query.filter(Notes.note_case_id == case_id).delete()
     NoteDirectory.query.filter(NoteDirectory.case_id == case_id).delete()
 
-    tasks = CaseTasks.query.filter(CaseTasks.task_case_id == case_id).all()
-    for task in tasks:
-        TaskAssignee.query.filter(TaskAssignee.task_id == task.id).delete()
-        CaseTasks.query.filter(CaseTasks.id == task.id).delete()
+    TaskAssignee.query.filter(TaskAssignee.task_id.in_(
+        db.session.query(CaseTasks.id).filter(CaseTasks.task_case_id == case_id)
+    )).delete(synchronize_session=False)
+    CaseTasks.query.filter(CaseTasks.task_case_id == case_id).delete(synchronize_session=False)
 
-    da = CasesEvent.query.with_entities(CasesEvent.event_id).filter(CasesEvent.case_id == case_id).all()
-    for event in da:
-        CaseEventCategory.query.filter(CaseEventCategory.event_id == event.event_id).delete()
-
+    CaseEventCategory.query.filter(CaseEventCategory.event_id.in_(
+        db.session.query(CasesEvent.event_id).filter(CasesEvent.case_id == case_id)
+    )).delete(synchronize_session=False)
     CasesEvent.query.filter(CasesEvent.case_id == case_id).delete()
 
     UserCaseAccess.query.filter(UserCaseAccess.case_id == case_id).delete()
@@ -463,9 +481,8 @@ def delete_case(case_id):
     OrganisationCaseAccess.query.filter(OrganisationCaseAccess.case_id == case_id).delete()
 
     Cases.query.filter(Cases.case_id == case_id).delete()
-    db.session.commit()
 
-    return True
+    return stored_files
 
 
 # TODO is it really necessary to have both case_name and search_value
