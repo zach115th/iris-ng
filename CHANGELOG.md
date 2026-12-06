@@ -11,6 +11,53 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.43.2] — 2026-12-06
+
+Small fixes: requests that answered `500` give the reply of a missing object, the alert lists' `like` conditions work
+on every column, dates such as `05 March 2026` are read, and four lists keep one order. **No migration** - the
+database head stays at `c3f8a1d6e9b2`. Only the app image changes; the nginx and database images, the chart's
+templates and the guest-portal tunnel agent do not.
+
+### Fixed
+- **A number too large for its column answered `500`.** PostgreSQL refuses a value past 2,147,483,647 on an integer
+  column or past 9,223,372,036,854,775,807 on a bigint one - an id in the URL, in `?cid=` or in a request body - and
+  the request failed with a server error. It answers `404` now, as an id that names nothing does: the `/api/v2/`
+  routes an empty `404`, the other JSON routes `404` with the message *Resource not found*, pages the 404 page. A few
+  routes caught the error and answered `400` with the database's own error message, the SQL statement included: a
+  note's creation, update and revisions (list, read, delete), a saved filter's read, update and delete, a customer's
+  update and a module's removal. They answer the same `404`.
+- **Eight routes answered `500` for an id that names nothing.** Each gives the reply of the routes beside it, `400`
+  with a message: `GET /case/details/<id>` and `/manage/cases/details/<id>` (*Unknown case*),
+  `/global/tasks/update/<id>/modal` (*Invalid global task ID*),
+  `/manage/access-control/recompute-effective-user-ac/<id>` and `/manage/access-control/reset-mfa/<id>` (*User with
+  id N is not found*), `/manage/customers/<id>` (*Invalid Customer ID N*), `/manage/modules/export-config/<id>` and
+  `/manage/modules/update/<id>/modal` (*Module ID N not found*). So do `POST /manage/modules/import-config/<id>`
+  (*Module ID N not found*), and `GET /manage/modules/get-parameter/<name>` and `POST
+  /manage/modules/set-parameter/<name>` for a module or a parameter that does not exist (*Invalid parameter*). A
+  global task whose last editor is not recorded opens instead of failing, the editor shown as *unknown*.
+- **The alert lists' `like` conditions failed on a column that does not hold text.** A custom condition `like` on an
+  id, a date, a JSON field or a related id (`owner.id`) answered `400` - *Filtering error* on the Alerts page, *The
+  custom conditions cannot be applied to these values.* in the alert queue. It compares the column's text now:
+  `alert_id like 12` finds alerts 12, 112 and 120. The other operators still refuse a value the column cannot hold
+  (`alert_id eq abc`).
+- **Dates such as `05 March 2026`.** A 10- or 13-character date without `-`, `.` or `/` was read as a Unix timestamp
+  and failed before any date format was tried: the alert filters answered `400` (*invalid literal for int()*), the
+  timeline's advanced filter dropped the date and the event form's date conversion answered `500`. Only digits are
+  read as a timestamp now; a text no format matches, such as `1 Jan 2026`, reads as no date instead of an error.
+- **Four lists in one order.** Manage > Cases, and the case lists of the group and user access dialogs, are ordered
+  by open date, then case id; a group's and a user's case access by case id; the users lists (`/manage/users/list`,
+  `/manage/users/restricted/list`) by user id. They came back in the table's order, which changes as rows are updated.
+
+### Compatibility
+- A number past its column's range answers `404` where it answered `500`, and on the routes named above where it
+  answered `400` with the database's message - a body's field that is not an id too. A route that answers such a
+  value with a message of its own keeps it (the alert queue's custom conditions: `400`). Any other database error
+  answers as before.
+- The routes of *Eight routes answered `500`* answer `400` with the message named; the global task dialog opens.
+- `custom_conditions` (`/alerts/filter`, `/api/v2/alerts`, the alert queue): `like` on a column that is not text
+  matches its text (before: `400`).
+- The orders above. No other route or reply changes; the database is unchanged. Chart 1.43.2.
+
 ## [IRIS-NG-v2.43.1] — 2026-12-06
 
 Two read-only scans for an administrator, run from the clone. **No migration** - the database head stays at
