@@ -11,6 +11,36 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.43.1] — 2026-12-06
+
+Two read-only scans for an administrator, run from the clone. **No migration** - the database head stays at
+`c3f8a1d6e9b2`. The app image changes only in the version it reports; the nginx and database images, the chart's
+templates and the guest-portal tunnel agent do not. The scripts are in no image: they run from the clone.
+
+### Added
+- **`scripts/scan_report_links.py`** lists stored case content whose link text a .docx report printed wrongly before
+  2.42.0, which fixed the report (a link's text could carry Word markup into the document, and an `&` in it could cost
+  characters elsewhere in the report), so you can see whether anything relied on it and which cases' reports to look
+  at again. It reads every text field the .docx reports draw on - a case's own fields, its protagonists, customer and
+  tags, timeline events, IOCs, assets, tasks, notes, comments, evidence, the activity log, the executive summary and
+  user names (login, name and email; never a secret-named field) - and every string inside a JSON field. FLAG lines
+  (exit status 1) name the field, the row, its case and each link text holding a `<` (IRIS's own link icon aside);
+  INFO lines and a count name link texts holding an `&` that is not a character reference. A link a report before
+  2.42.0 could not print at all (formatting, code or an image in its text) is counted, never flagged. It reads the
+  same on a release before 2.42.0 and after, and only reads (its database transaction is read-only). Run it from the
+  clone, inside the app container:
+  `docker exec -i -w /iriswebapp -e PYTHONPATH=/iriswebapp iriswebapp_app python - < scripts/scan_report_links.py`
+
+### Fixed
+- **`scripts/scan_markdown_images.py`** (2.37.1) now reads an image in a table's header row, which it skipped although
+  the server's renderer drew such an image like any other; an image inside a JSON value is counted once (it printed
+  two FLAG lines for it), each address once a row. The command 2.37.1's entry gives named `/iriswebapp/scripts/`, a
+  mount only the development compose file has: the script now runs from standard input, which needs no mount:
+  `docker exec -i -w /iriswebapp -e PYTHONPATH=/iriswebapp iriswebapp_app python - < scripts/scan_markdown_images.py`
+
+### Compatibility
+- The API and the database are unchanged.
+
 ## [IRIS-NG-v2.43.0] — 2026-12-05
 
 More of the case graph - free nodes, saved views, a Table view, a time window, undo / redo and Insights (the gaps,
