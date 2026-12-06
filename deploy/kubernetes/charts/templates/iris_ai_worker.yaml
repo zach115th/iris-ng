@@ -73,9 +73,6 @@ spec:
 
           env:
 
-          - name: DOCKERIZED
-            value: {{ .Values.irisworker.DOCKERIZED | quote }}
-
           - name: POSTGRES_USER
             value: {{ .Values.irisaiworker.POSTGRES_USER | quote }}
 

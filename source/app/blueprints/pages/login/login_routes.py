@@ -45,6 +45,7 @@ from app.forms import LoginForm, MFASetupForm
 from app.iris_engine.access_control.oidc_handler import ID_TOKEN_LEEWAY_S
 from app.iris_engine.access_control.oidc_handler import ID_TOKEN_SESSION_KEY
 from app.iris_engine.access_control.oidc_handler import OidcProviderUnavailable
+from app.iris_engine.access_control.oidc_handler import exception_summary
 from app.iris_engine.access_control.oidc_handler import oidc_id_token_checks
 from app.iris_engine.access_control.oidc_handler import oidc_metadata
 from app.iris_engine.access_control.oidc_handler import show_sign_in_once
@@ -192,7 +193,8 @@ if is_authentication_oidc():
         except OidcProviderUnavailable as exc:
             return _oidc_refused(str(exc), 'The identity provider is not available. Try again later.')
         except Exception as exc:
-            return _oidc_refused(f'{type(exc).__name__}: {str(exc)[:160]}')
+            # the token exchange and the JWKS read: a long requests error keeps its end, where the reason is (#69)
+            return _oidc_refused(exception_summary(exc))
 
         claims = token.get('userinfo')
         if not claims:

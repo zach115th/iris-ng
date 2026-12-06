@@ -24,6 +24,7 @@
 # IRIS (oidc_id_token_checks: Authlib's default checks the audience only through `azp`); the authorization request
 # carries PKCE (S256); state, nonce and the PKCE verifier live in the session, and so does the ID token, for the
 # provider's end-session request at logout (`id_token_hint`), so no state is kept in the process.
+import re
 from urllib.parse import urlencode
 
 from authlib.integrations.flask_client import OAuth
@@ -44,6 +45,22 @@ SHOW_SIGN_IN_ONCE_KEY = 'oidc_show_sign_in'
 
 class OidcProviderUnavailable(Exception):
     """The provider's discovery document cannot be read, or names another issuer: nobody signs in until it can."""
+
+
+# a refusal's reason in the log: at most this many characters of the exception's text
+REASON_MAX_CHARS = 240
+
+
+def exception_summary(exc):
+    """An exception's class and text on one bounded line, for the log of a refused sign-in (backlog #69, since
+    IRIS-NG-v2.43.3; before, discovery logged the class alone - `SSLError`). A requests error names its reason at the
+    END of a long text (`... certificate verify failed: Missing Authority Key Identifier ...`): a longer text keeps
+    its start and its end. Control characters become spaces (one log line)."""
+    text = ' '.join(re.sub(r'[\x00-\x1f\x7f]', ' ', str(exc)).split())
+    if len(text) > REASON_MAX_CHARS:
+        head = REASON_MAX_CHARS // 3
+        text = f"{text[:head]} ... {text[-(REASON_MAX_CHARS - head - 5):]}"
+    return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
 
 
 def get_oidc_client(app):
@@ -71,7 +88,7 @@ def oidc_metadata(client, app):
     try:
         metadata = client.load_server_metadata()
     except Exception as exc:
-        raise OidcProviderUnavailable(f"discovery failed: {type(exc).__name__}") from exc
+        raise OidcProviderUnavailable(f"discovery failed: {exception_summary(exc)}") from exc
     expected = (app.config.get("OIDC_ISSUER_URL") or "").rstrip('/')
     if (metadata.get('issuer') or '').rstrip('/') != expected:
         client.server_metadata.clear()

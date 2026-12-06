@@ -156,6 +156,23 @@ function ajax_notify_error(jqXHR, url) {
     notify_error(message);
 }
 
+// The text of an error given as an object (backlog #65, since 2.43.3; before, its key names were shown run together):
+// an API reply's `message`, an XHR's reply's `message`, else the XHR's status.
+function error_text_of(value) {
+    const own = value.message;
+    if (typeof own === 'string' && own.trim() !== '') {
+        return own;
+    }
+    const reply = value.responseJSON;
+    if (reply !== null && typeof reply === 'object' && typeof reply.message === 'string' && reply.message.trim() !== '') {
+        return reply.message;
+    }
+    if (typeof value.status === 'number' && typeof value.readyState === 'number') {
+        return value.status ? `Request failed (status ${value.status})` : 'Request failed (no answer from the server)';
+    }
+    return 'Request failed';
+}
+
 // The toasts (js/iris/toast.js). An error stays 16 s and a success 7.5 s - as long as they stayed with
 // bootstrap-notify, which counted its 5 s delay down in the 8 s / 2.5 s steps these wrappers gave it.
 function notify_error(message) {
@@ -163,10 +180,8 @@ function notify_error(message) {
 
     if (Array.isArray(message)) {
         data = message.join(' ');
-    } else if (typeof (message) === typeof ([])) {
-        for (let element in message) {
-            data += element
-        }
+    } else if (message !== null && typeof message === 'object') {
+        data = error_text_of(message);
     } else {
         data = message;
     }

@@ -345,8 +345,10 @@ def case_gettimeline_api(asset_id, caseid):
     tim = []
     for row in timeline:
         ras = row._asdict()
-        ras['event_date'] = ras['event_date'].strftime('%Y-%m-%dT%H:%M:%S.%f')
-        ras['event_date_wtz'] = ras['event_date_wtz'].strftime('%Y-%m-%dT%H:%M:%S.%f')
+        # iris-ng (2.43.3): both columns are nullable - an event without one answered 500 for the whole list
+        ras['event_date'] = ras['event_date'].strftime('%Y-%m-%dT%H:%M:%S.%f') if ras['event_date'] else None
+        ras['event_date_wtz'] = ras['event_date_wtz'].strftime('%Y-%m-%dT%H:%M:%S.%f') if ras[
+            'event_date_wtz'] else None
 
         alki = []
         cache = {}
@@ -605,10 +607,11 @@ def case_filter_timeline(caseid):
 
         ras = row._asdict()
 
-        ras['event_date'] = ras['event_date'].strftime('%Y-%m-%dT%H:%M:%S.%f')
+        ras['event_date'] = ras['event_date'].strftime('%Y-%m-%dT%H:%M:%S.%f') if ras['event_date'] else None
         ras['event_date_wtz'] = ras['event_date_wtz'].strftime('%Y-%m-%dT%H:%M:%S.%f') if ras[
             'event_date_wtz'] else None
-        ras['event_added'] = ras['event_added'].strftime('%Y-%m-%dT%H:%M:%S')
+        # iris-ng (2.43.3): the three columns are nullable - an event without one answered 500 for the whole page
+        ras['event_added'] = ras['event_added'].strftime('%Y-%m-%dT%H:%M:%S') if ras['event_added'] else None
 
         if row.event_id not in events_list:
             events_list.append(row.event_id)

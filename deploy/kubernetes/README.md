@@ -60,6 +60,10 @@ irisworker:
 `SSL_CERT_FILE` replaces only OpenSSL's default certificate file; its default directory still answers, so public
 servers stay trusted.
 
+`irisapp.IRIS_ANALYTICS_SCRIPT_URL` / `irisapp.IRIS_ANALYTICS_SITE_ID` (optional web analytics) and
+`irisworker.NUMBER_OF_CHILD` (the worker's process count; empty = one per CPU) reach their containers only when set.
+Before chart 1.43.3 the analytics values were never passed (set them through `irisapp.extraEnv` there).
+
 ### Settings that depend on your controller
 
 The chart sets nothing controller-specific; put such settings in `ingress.annotations` (values are quoted for

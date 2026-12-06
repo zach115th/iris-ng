@@ -107,6 +107,17 @@ spec:
 
           - name:  IRIS_ADM_PASSWORD
             value: {{ .Values.irisapp.IRIS_ADM_PASSWORD | quote }}
+          {{- with .Values.irisapp.IRIS_ANALYTICS_SCRIPT_URL }}
+
+          # Optional web analytics, passed only when set (since chart 1.43.3; before, never passed)
+          - name:  IRIS_ANALYTICS_SCRIPT_URL
+            value: {{ . | quote }}
+          {{- end }}
+          {{- with .Values.irisapp.IRIS_ANALYTICS_SITE_ID }}
+
+          - name:  IRIS_ANALYTICS_SITE_ID
+            value: {{ . | quote }}
+          {{- end }}
           {{- with .Values.irisapp.extraEnv }}
           {{- toYaml . | nindent 10 }}
           {{- end }}

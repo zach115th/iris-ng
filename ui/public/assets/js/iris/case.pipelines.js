@@ -31,12 +31,16 @@ var dropUpdate = new Dropzone("div#files_drop_1", {
             send_update_case_data();
         }
     },
-    error: function(jqXHR, error) {
-        if(error !== null || error !== undefined) {
-            notify_error(error.message);
+    // Dropzone 6 calls error(file, message, xhr): the message is the server's JSON reply (an object) or Dropzone's
+    // own text (a file too large, a timeout, "Server responded with N code."). Since 2.43.3 (backlog #65) a text
+    // is shown as it is; before, its `.message` (undefined) was.
+    error: function(file, message, xhr) {
+        if (message !== null && message !== undefined && message !== '') {
+            notify_error(message);
+        } else if (xhr) {
+            ajax_notify_error(xhr, this.options.url);
         } else {
-            notify_error(jqXHR);
-            ajax_notify_error(jqXHR, this.url);
+            notify_error('The upload failed');
         }
     }
 });

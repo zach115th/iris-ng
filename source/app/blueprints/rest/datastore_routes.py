@@ -122,7 +122,9 @@ def datastore_update_file(cur_id: int, caseid: int):
         dsf.file_is_ioc = request.form.get('file_is_ioc') is not None or request.form.get('file_is_ioc') is True
         dsf.file_is_evidence = request.form.get('file_is_evidence') is not None or request.form.get('file_is_evidence') is True
 
-        db.session.commit()
+        # iris-ng (backlog #62, 2.43.3): one commit after the new content is stored - a store that fails rolls the
+        # whole update back; before, the details were committed first and stayed
+        db.session.flush()
 
         if request.files.get('file_content'):
             ds_location = datastore_get_standard_path(dsf_sc, caseid)
@@ -135,7 +137,7 @@ def datastore_update_file(cur_id: int, caseid: int):
             if dsf_sc.file_is_ioc and not dsf_sc.file_password:
                 dsf_sc.file_password = 'infected'
 
-            db.session.commit()
+        db.session.commit()
 
         msg_added_as = ''
         if dsf.file_is_ioc:
@@ -150,6 +152,7 @@ def datastore_update_file(cur_id: int, caseid: int):
         return response_success('File updated in datastore', data=dsf_schema.dump(dsf_sc))
 
     except marshmallow.exceptions.ValidationError as e:
+        db.session.rollback()
         return response_error(msg="Data error", data=e.messages)
 
 
@@ -250,15 +253,21 @@ def datastore_add_file(cur_id: int, caseid: int):
         if dsf_sc.file_is_ioc and not dsf_sc.file_password:
             dsf_sc.file_password = 'infected'
 
+        # iris-ng (backlog #62, 2.43.3): the row is flushed (its uuid names the file), stored, then committed - a store
+        # that fails rolls the row back; before, it stayed, naming no file
         db.session.add(dsf_sc)
-        db.session.commit()
+        db.session.flush()
 
         ds_location = datastore_get_standard_path(dsf_sc, caseid)
-        dsf_sc.file_local_name, dsf_sc.file_size, dsf_sc.file_sha256 = dsf_schema.ds_store_file(
+        stored = dsf_schema.ds_store_file(
             request.files.get('file_content'),
             ds_location,
             dsf_sc.file_is_ioc,
             dsf_sc.file_password)
+        if stored is None:
+            db.session.rollback()
+            return response_error(msg="Data error", data={'file_content': ['No file provided']})
+        dsf_sc.file_local_name, dsf_sc.file_size, dsf_sc.file_sha256 = stored
 
         db.session.commit()
 
@@ -275,6 +284,7 @@ def datastore_add_file(cur_id: int, caseid: int):
         return response_success(f'File saved in datastore {msg_added_as}', data=dsf_schema.dump(dsf_sc))
 
     except marshmallow.exceptions.ValidationError as e:
+        db.session.rollback()
         return response_error(msg="Data error", data=e.messages)
 
 

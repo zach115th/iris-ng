@@ -69,9 +69,6 @@ spec:
 
           env:
 
-          - name: DOCKERIZED
-            value: {{ .Values.irisworker.DOCKERIZED | quote }}
-
           - name: POSTGRES_USER
             value: {{ .Values.irisworker.POSTGRES_USER | quote }}
 
@@ -96,8 +93,12 @@ spec:
           - name:  IRIS_SECURITY_PASSWORD_SALT
             value: {{ .Values.irisworker.IRIS_SECURITY_PASSWORD_SALT | quote }}
 
+          {{- with .Values.irisworker.NUMBER_OF_CHILD }}
+
+          # The worker's process count, passed only when set (celery's default: one per CPU)
           - name: NUMBER_OF_CHILD
-            value: {{ .Values.irisworker.NUMBER_OF_CHILD | quote }}
+            value: {{ . | quote }}
+          {{- end }}
           {{- if not .Values.irisaiworker.enabled }}
 
           # No AI worker deployed: this worker takes the AI jobs (ai_queue) too.

@@ -285,10 +285,28 @@ def get_case_access_from_api(request_data, access_level):
         return redir, caseid, False
 
     if caseid is not None and not get_case(caseid):
+        if _case_named_by_request(request_data):
+            # iris-ng (2.43.3): a case the request names (`?cid=` or the body's `cid`) that does not exist answers the
+            # decorator's 404 'Invalid case ID'. Before, an administrator's call naming a deleted or never-created case
+            # read and wrote the default case instead. A user's stored context case (no cid in the request) keeps the
+            # default-case fallback: it can name a case deleted since.
+            log.warning('The case named by the request does not exist')
+            return False, None, True
         log.warning('No case found. Using default case')
         return True, (ac_get_default_case_for_user(current_user.id) or 1), True
 
     return redir, caseid, True
+
+
+def _case_named_by_request(request_data) -> bool:
+    """True when the request itself names its case: a `?cid=` or a JSON body's `cid`, read the way
+    _get_caseid_from_request_data() reads them - not the user's context case."""
+    if request_data.args.get('cid', default=None, type=int):
+        return True
+    if request_data.content_type != 'application/json':
+        return False
+    body = request_data.get_json(silent=True)
+    return isinstance(body, dict) and 'cid' in body
 
 
 def not_authenticated_redirection_url(request_url: str):

@@ -152,6 +152,9 @@ def disable_module(module_id):
 @ac_api_requires(Permissions.server_administrator)
 def view_delete_module(module_id):
     try:
+        if iris_module_name_from_id(module_id) is None:
+            # iris-ng (2.43.3): an id naming no module answered 200 "Deleted" - the 400 of enable / export / import
+            return response_error('Invalid module ID')
 
         delete_module_from_id(module_id=module_id)
         track_activity(f"IRIS module #{module_id} deleted", ctx_less=True)

@@ -169,6 +169,7 @@ irisapp:
   DB_RETRY_DELAY: 5
   INTERFACE_HTTPS_PORT: 443
   ## Optional web analytics, off unless set. Plausible/Umami compatible.
+  ## Passed to the app only when set (since chart 1.43.3; before, never passed).
   ## There is no ANALYTICS_ORIGIN here on purpose: this chart ships no nginx
   ## (Kubernetes routes through an Ingress controller), so the CSP is the
   ## Ingress controller's concern, not this chart's.
@@ -237,6 +238,9 @@ irisworker:
   POSTGRES_SERVER: postgres
   IRIS_SECRET_KEY: AVerySuperSecretKey-SoNotThisOne
   IRIS_SECURITY_PASSWORD_SALT: ARandomSalt-NotThisOneEither
+  ## @param irisworker.NUMBER_OF_CHILD The worker's process count (celery's
+  ## concurrency); empty = celery's default, one per CPU. Passed only when set.
+  NUMBER_OF_CHILD: ""
   ## @param irisworker.extraEnv Extra environment variables for the worker container
   ##
   ## Appended to the container's env as written: Kubernetes EnvVar entries
