@@ -11,14 +11,16 @@ summary, the IOC correlation drawer's note excerpts) insert it as HTML.
 Since 2.37.1 the address is escaped as one attribute value. This script lists
 what was stored before the fix, so you can see whether anything relied on it.
 
-Run inside the app container (the scripts directory is mounted there):
+Run it from the clone, inside the app container (the script is read from
+standard input, so it needs no mount and leaves no file behind):
 
-  docker exec -w /iriswebapp -e PYTHONPATH=/iriswebapp iriswebapp_app \\
-      python /iriswebapp/scripts/scan_markdown_images.py [--examples N]
+  docker exec -i -w /iriswebapp -e PYTHONPATH=/iriswebapp iriswebapp_app \\
+      python - [--examples N] < scripts/scan_markdown_images.py
 
 It only reads: its database transaction is set READ ONLY before the first
 query, and it ends with a rollback. It prints, per stored field, how many rows
-hold an image and how many image addresses hold a double quote (FLAG lines
+hold an image, their image addresses (each address once per row, a table's
+header row included) and how many of them hold a double quote (FLAG lines
 name the table, the row and the start of the address), and how many addresses
 2.37.1 now writes percent-encoded (non-ASCII letters, a space inside <...>,
 `|`, `^`, a backtick: the browser encodes these itself when it fetches, so the
@@ -92,6 +94,9 @@ def image_addresses(text):
     def walk(token):
         if isinstance(token, Image):
             found.append(token.src)
+        header = getattr(token, "header", None)  # a table's header row is not among its children
+        if header is not None:
+            walk(header)
         for child in getattr(token, "children", None) or []:
             walk(child)
 
@@ -121,35 +126,37 @@ def main():
                 n_rows = n_images = n_flag = n_re = 0
                 for row_id, value in q.yield_per(500):
                     rows_read += 1
-                    seen_here = False
+                    # A JSON value is read whole and string by string, so one image can be found twice: each address
+                    # is counted once per row.
+                    addresses = []
                     for s in strings_in(value):
-                        if "![" not in s:
-                            continue
-                        for src in image_addresses(s):
-                            seen_here = True
-                            n_images += 1
-                            if '"' in src:
-                                n_flag += 1
-                                flagged_rows.add((label, row_id))
-                                print("FLAG %s %s=%s: an image address holds a quote: %r" % (
-                                    label, pk.name, row_id, src[:100]))
-                            decoded = html.unescape(src)
-                            if quote(decoded, safe=URI_SAFE_CHARACTERS) != decoded:
-                                n_re += 1
-                                if shown < args.examples and '"' not in src:
-                                    shown += 1
-                                    print("INFO %s %s=%s: written percent-encoded since 2.37.1: %r -> %r" % (
-                                        label, pk.name, row_id, decoded[:80],
-                                        quote(decoded, safe=URI_SAFE_CHARACTERS)[:100]))
-                    n_rows += 1 if seen_here else 0
-                print("  %-34s rows with an image %6d   images %6d   address with a quote %4d   percent-encoded %4d"
+                        if "![" in s:
+                            addresses.extend(image_addresses(s))
+                    addresses = list(dict.fromkeys(addresses))
+                    n_rows += 1 if addresses else 0
+                    for src in addresses:
+                        n_images += 1
+                        if '"' in src:
+                            n_flag += 1
+                            flagged_rows.add((label, row_id))
+                            print("FLAG %s %s=%s: an image address holds a quote: %r" % (
+                                label, pk.name, row_id, src[:100]))
+                        decoded = html.unescape(src)
+                        if quote(decoded, safe=URI_SAFE_CHARACTERS) != decoded:
+                            n_re += 1
+                            if shown < args.examples and '"' not in src:
+                                shown += 1
+                                print("INFO %s %s=%s: written percent-encoded since 2.37.1: %r -> %r" % (
+                                    label, pk.name, row_id, decoded[:80],
+                                    quote(decoded, safe=URI_SAFE_CHARACTERS)[:100]))
+                print("  %-34s rows with an image %6d   addresses %6d   with a quote %4d   percent-encoded %4d"
                       % (label, n_rows, n_images, n_flag, n_re))
                 images += n_images
                 flagged += n_flag
                 reencoded += n_re
         finally:
             db.session.rollback()
-    print("SUMMARY: %d image address(es) with a quote in %d row(s); %d image(s) in all; %d written "
+    print("SUMMARY: %d image address(es) with a quote in %d row(s); %d image address(es) in all; %d written "
           "percent-encoded since 2.37.1; %d row(s) read" % (flagged, len(flagged_rows), images, reencoded, rows_read))
     return 1 if flagged else 0
 
