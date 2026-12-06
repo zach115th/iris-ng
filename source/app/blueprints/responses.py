@@ -22,10 +22,13 @@ import uuid
 
 from flask import render_template
 from flask import request
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import DeclarativeMeta
 
 from app import TEMPLATE_PATH
 from app import app
+from app import db
+from app.iris_engine.utils.db_errors import is_number_out_of_range
 
 
 # Set basic 404
@@ -36,6 +39,24 @@ def page_not_found(e):
         return response_error("Resource not found", status=404)
 
     return render_template('pages/error-404.html', template_folder=TEMPLATE_PATH), 404
+
+
+# iris-ng (backlog #66, 2.43.2): a number past what its column holds - over 2**31 - 1 on an integer column, over
+# 2**63 - 1 on a bigint one, in a path, a query (?cid=) or a body - names nothing that can exist. PostgreSQL refuses it
+# (SQLSTATE 22003, numeric_value_out_of_range) and the request answered 500; it answers 404 now, as an id that names
+# nothing does. Any other DataError is raised again: a 500, as before.
+@app.errorhandler(DataError)
+def number_out_of_range(e):
+    if not is_number_out_of_range(e):
+        raise e
+    db.session.rollback()
+    app.logger.warning('A number past its column\'s range: %s %s answered 404', request.method, request.path)
+    if request.path.startswith('/api/v2/'):
+        return response(404)  # the v2 API's own not-found reply (response_api_not_found)
+    view = app.view_functions.get(request.endpoint)
+    if view is not None and view.__module__.startswith('app.blueprints.rest.'):
+        return response_error("Resource not found", status=404)
+    return page_not_found(e)
 
 
 def response(status, data=None):

@@ -20,7 +20,7 @@ from copy import deepcopy
 import json
 from datetime import datetime, timedelta
 from flask_login import current_user
-from sqlalchemy import desc, asc, func, tuple_, or_, not_, and_
+from sqlalchemy import desc, asc, func, tuple_, or_, not_, and_, cast, Text
 from sqlalchemy.orm import aliased, make_transient, selectinload
 from sqlalchemy.sql import sqltypes
 from typing import List, Tuple
@@ -125,8 +125,14 @@ def build_condition(column, operator, value):
                 "Non-in operators on relationships require specifying a related model column, e.g., owner.id or assets.asset_name.")
 
     # If we get here, 'column' should be an actual column, not a relationship.
-    # A custom condition's JSON may carry an id or a flag as text ("37", "false"): compared as what the column holds.
     column_type = getattr(column, 'type', None)
+    if operator == 'like':
+        # iris-ng (backlog #64, 2.43.2): 'like' matches text. A column that does not hold text (an id, a date, a flag,
+        # JSON) is compared as its text - alert_id like 12 finds 12, 112 and 120 - where PostgreSQL refused the
+        # comparison and the request failed.
+        target = column if column_type is None or isinstance(column_type, sqltypes.String) else cast(column, Text)
+        return target.ilike(f"%{value}%")
+    # A custom condition's JSON may carry an id or a flag as text ("37", "false"): compared as what the column holds.
     if isinstance(column_type, (sqltypes.Integer, sqltypes.Boolean)):
         as_value = id_value if isinstance(column_type, sqltypes.Integer) else bool_value
         value = [as_value(v) for v in value] if isinstance(value, list) else as_value(value)
@@ -138,8 +144,6 @@ def build_condition(column, operator, value):
         return ~column.in_(value)
     elif operator == 'eq':
         return column == value
-    elif operator == 'like':
-        return column.ilike(f"%{value}%")
     else:
         raise ValueError(f"Unsupported operator: {operator}")
 

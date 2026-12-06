@@ -36,6 +36,7 @@ from app.iris_engine.module_handler.module_handler import check_module_health
 from app.iris_engine.module_handler.module_handler import instantiate_module_from_name
 from app.iris_engine.module_handler.module_handler import iris_update_hooks
 from app.iris_engine.module_handler.module_handler import register_module
+from app.iris_engine.utils.db_errors import is_number_out_of_range
 from app.iris_engine.utils.tracker import track_activity
 from app.models.authorization import Permissions
 from app.blueprints.access_controls import ac_api_requires
@@ -157,6 +158,10 @@ def view_delete_module(module_id):
         return response_success("Deleted")
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         log.error(e.__str__())
         return response_error(f"Cannot delete module. Error {e.__str__()}")
 
@@ -178,7 +183,10 @@ def export_mod_config(module_id):
 @manage_modules_rest_blueprint.route('/manage/modules/import-config/<int:module_id>', methods=['POST'])
 @ac_api_requires(Permissions.server_administrator)
 def import_mod_config(module_id):
-    mod_config, _, _ = get_module_config_from_id(module_id)
+    mod_config, mod_name, _ = get_module_config_from_id(module_id)
+    if mod_config is None and mod_name is None:
+        # iris-ng (2.43.2): an id that names no module answered 500; export's reply
+        return response_error(f"Module ID {module_id} not found")
     logs = []
     parameters_data = request.get_json().get('module_configuration')
 

@@ -158,7 +158,7 @@ def list_cases_dict(user_id):
     ).filter(
         UserCaseEffectiveAccess.user_id == user_id
     ).order_by(
-        Cases.open_date
+        Cases.open_date, Cases.case_id  # iris-ng (backlog #63, 2.43.2): the case id settles a day's order
     ).all()
 
     data = []

@@ -49,6 +49,7 @@ from app.datamgmt.manage.manage_users_db import get_user
 from app.iris_engine.access_control.utils import ac_fast_check_user_has_case_access
 from app.iris_engine.access_control.utils import ac_get_default_case_for_user
 from app.iris_engine.access_control.utils import ac_get_effective_permissions_of_user
+from app.iris_engine.utils.db_errors import is_number_out_of_range
 from app.iris_engine.utils.tracker import track_activity
 from app.models.cases import Cases
 from app.models.authorization import Permissions
@@ -250,6 +251,10 @@ def ac_requires_case_identifier(*access_level):
             try:
                 redir, caseid, has_access = get_case_access_from_api(request, access_level)
             except Exception as e:
+                if is_number_out_of_range(e):
+                    # iris-ng (backlog #66, 2.43.2): a cid past what its column holds names no case - the 404 of
+                    # blueprints/responses.py's handler, not this 500
+                    raise
                 log.exception(e)
                 return response_error('Invalid data. Check server logs', status=500)
 

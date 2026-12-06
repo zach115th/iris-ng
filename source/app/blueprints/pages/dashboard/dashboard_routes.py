@@ -28,6 +28,7 @@ from app.forms import CaseGlobalTaskForm
 from app.models.authorization import User
 from app.models.models import GlobalTasks
 from app.blueprints.access_controls import ac_requires
+from app.blueprints.responses import response_error
 
 
 dashboard_blueprint = Blueprint(
@@ -77,6 +78,9 @@ def edit_gtask_modal(cur_id, caseid, url_redir):
 
     form = CaseGlobalTaskForm()
     task = GlobalTasks.query.filter(GlobalTasks.id == cur_id).first()
+    if task is None:
+        # iris-ng (2.43.2): an id that names no global task answered 500; the reply of the task's other routes
+        return response_error("Invalid global task ID")
     form.task_assignee_id.choices = [(user.id, user.name) for user in
                                      User.query.filter(User.active == True).order_by(User.name).all()]
     form.task_status_id.choices = [(a.id, a.status_name) for a in get_tasks_status()]
@@ -84,7 +88,8 @@ def edit_gtask_modal(cur_id, caseid, url_redir):
     # Render the task
     form.task_title.render_kw = {'value': task.task_title}
     form.task_description.data = task.task_description
-    user_name, = User.query.with_entities(User.name).filter(User.id == task.task_userid_update).first()
+    updater = User.query.with_entities(User.name).filter(User.id == task.task_userid_update).first()
+    user_name = updater[0] if updater else 'unknown'  # no updater recorded (or the user is gone): was a 500
 
     return render_template("modal_add_global_task.html", form=form, task=task,
                            uid=task.task_assignee_id, user_name=user_name)

@@ -18,13 +18,15 @@
 
 from flask import Blueprint
 
+from app.business.errors import BusinessProcessingError
+from app.business.users import users_recompute_effective_access
 from app.business.users import users_reset_mfa
 from app.iris_engine.access_control.utils import ac_recompute_all_users_effective_ac
-from app.iris_engine.access_control.utils import ac_recompute_effective_ac
 from app.iris_engine.access_control.utils import ac_trace_effective_user_permissions
 from app.iris_engine.access_control.utils import ac_trace_user_effective_cases_access_2
 from app.models.authorization import Permissions
 from app.blueprints.access_controls import ac_api_requires
+from app.blueprints.responses import response_error
 from app.blueprints.responses import response_success
 
 manage_ac_rest_blueprint = Blueprint('access_control_rest', __name__)
@@ -43,7 +45,10 @@ def manage_ac_compute_effective_all_ac():
 @ac_api_requires(Permissions.server_administrator)
 def manage_ac_compute_effective_ac(cur_id):
 
-    ac_recompute_effective_ac(cur_id)
+    try:
+        users_recompute_effective_access(cur_id)
+    except BusinessProcessingError as e:
+        return response_error(e.get_message())
 
     return response_success('Updated')
 
@@ -52,7 +57,11 @@ def manage_ac_compute_effective_ac(cur_id):
 @ac_api_requires(Permissions.server_administrator)
 def manage_ac_reset_mfa(cur_id):
 
-    users_reset_mfa(cur_id)
+    try:
+        users_reset_mfa(cur_id)
+    except BusinessProcessingError as e:
+        # iris-ng (2.43.2): an id that names no active user - the error went unanswered (a 500)
+        return response_error(e.get_message())
 
     return response_success('Updated')
 

@@ -39,6 +39,7 @@ from app.datamgmt.client.client_db import update_contact
 from app.datamgmt.exceptions.ElementExceptions import ElementInUseException
 from app.datamgmt.exceptions.ElementExceptions import ElementNotFoundException
 from app.datamgmt.manage.manage_users_db import add_user_to_customer
+from app.iris_engine.utils.db_errors import is_number_out_of_range
 from app.iris_engine.utils.tracker import track_activity
 from app.models.authorization import Permissions
 from app.schema.marshables import ContactSchema
@@ -66,6 +67,9 @@ def list_customers():
 def view_customer(client_id):
 
     customer = get_client_api(client_id)
+    if customer is None:
+        # iris-ng (2.43.2): an id that names no customer answered 500; the reply of the customer's other routes
+        return response_error(f"Invalid Customer ID {client_id}")
 
     customer['contacts'] = ContactSchema().dump(get_client_contacts(client_id), many=True)
 
@@ -231,6 +235,10 @@ def view_customers(client_id):
         return response_error("", data=e.messages)
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         print(traceback.format_exc())
         return response_error(f'An error occurred during Customer update. {e}')
 

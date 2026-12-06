@@ -89,6 +89,9 @@ def view_module(mod_id, caseid, url_redir):
 
     if mod_id:
         module = get_module_from_id(mod_id)
+        if module is None:
+            # iris-ng (2.43.2): an id that names no module answered 500; the module routes' reply
+            return response_error(f"Module ID {mod_id} not found")
         config = module.module_config
 
         is_configured, missing_params = is_mod_configured(config)

@@ -365,6 +365,8 @@ def get_user_cases_access(user_id):
         UserCaseAccess.case
     ).filter(
         UserCaseAccess.user_id == user_id
+    ).order_by(
+        UserCaseAccess.case_id  # iris-ng (backlog #63, 2.43.2): was the table's order, which moves as rows change
     ).all()
 
     user_cases_access = []
@@ -558,7 +560,7 @@ def get_user_by_username(username):
 
 
 def get_users_list():
-    users = User.query.all()
+    users = User.query.order_by(User.id).all()  # iris-ng (backlog #63, 2.43.2): was the table's order
 
     output = []
     for user in users:
@@ -576,7 +578,7 @@ def get_users_list():
 
 
 def get_users_list_restricted():
-    users = User.query.all()
+    users = User.query.order_by(User.id).all()  # iris-ng (backlog #63, 2.43.2): was the table's order
 
     output = []
     for user in users:

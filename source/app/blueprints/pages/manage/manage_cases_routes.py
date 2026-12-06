@@ -76,6 +76,9 @@ def _details_case(cur_id: int, caseid: int, url_redir: bool) -> Union[str, Respo
         return ac_api_return_access_denied(caseid=cur_id)
 
     res = get_case(cur_id)
+    if res is None:
+        # iris-ng (2.43.2): a case id that names nothing - the dump below raised on None (a 500)
+        return response_error("Unknown case")
     res = CaseDetailsSchema().dump(res)
     if not res:
         return response_error("Unknown case")

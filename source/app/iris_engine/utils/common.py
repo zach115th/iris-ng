@@ -62,15 +62,22 @@ def build_upload_path(case_customer, case_name, module, create=False):
 _NO_YEAR_FORMATS = ('%b %d %H:%M:%S',)
 
 
+def _is_timestamp_text(value):
+    """Digits only (ASCII: int() refuses a '²' that isdigit() accepts). iris-ng (backlog #68, 2.43.2): the epoch
+    branches below took any 10- or 13-character text without '-', '.' or '/' for a number, so '1 Jan 2026' and
+    '05 March 2026' raised ValueError from int() before a date format was tried."""
+    return value.isascii() and value.isdigit()
+
+
 def parse_bf_date_format(input_str):
     date_value = input_str.strip()
 
-    if len(date_value) == 10 and '-' not in date_value and '.' not in date_value and '/' not in date_value:
+    if len(date_value) == 10 and _is_timestamp_text(date_value):
         # Assume linux timestamp, from 1966 to 2286
         date = datetime.fromtimestamp(int(date_value))
         return date
 
-    elif len(date_value) == 13 and '-' not in date_value and '.' not in date_value and '/' not in date_value:
+    elif len(date_value) == 13 and _is_timestamp_text(date_value):
         # Assume microsecond timestamp
         date = datetime.fromtimestamp(int(date_value) / 1000)
 

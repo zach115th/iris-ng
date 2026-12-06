@@ -154,6 +154,10 @@ def get_module_config_from_id(module_id):
         IrisModule.id == module_id
     ).first()
 
+    if data is None:
+        # iris-ng (2.43.2): an id that names no module - the callers check for None (they raised on it before)
+        return None, None, None
+
     return data.module_config, data.module_human_name, data.module_name
 
 
@@ -244,9 +248,13 @@ def parse_module_parameter(module_parameter):
 
     except Exception as e:
         log.exception(e)
-        return None, None, None, None
+        return None, None, None, None, None
 
+    # iris-ng (2.43.2): a refusal is five values, as an answer is - both callers unpack five and check mod_config for
+    # None; the four they got raised instead (a 500 for a parameter, or a module, that names nothing)
     mod_config, mod_name, mod_iname = get_module_config_from_id(mod_id)
+    if mod_config is None:
+        return None, None, None, None, None
 
     parameter = None
     for param in mod_config:
@@ -255,6 +263,6 @@ def parse_module_parameter(module_parameter):
             break
 
     if not parameter:
-        return None, None, None, None
+        return None, None, None, None, None
 
     return mod_config, mod_id, mod_name, mod_iname, parameter

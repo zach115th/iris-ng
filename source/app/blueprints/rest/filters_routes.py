@@ -23,6 +23,7 @@ from werkzeug import Response
 from app import db
 from app.datamgmt.filters.filters_db import get_filter_by_id
 from app.datamgmt.filters.filters_db import list_filters_by_type
+from app.iris_engine.utils.db_errors import is_number_out_of_range
 from app.iris_engine.utils.tracker import track_activity
 from app.schema.marshables import SavedFilterSchema
 from app.blueprints.access_controls import ac_api_requires
@@ -94,6 +95,10 @@ def filters_update_route(filter_id) -> Response:
         return response_success(data=saved_filter_schema.dump(saved_filter))
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         # Handle any errors during deserialization or DB operations
         return response_error(str(e))
 
@@ -123,6 +128,10 @@ def filters_delete_route(filter_id) -> Response:
         return response_success()
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         # Handle any errors during DB operations
         return response_error(str(e))
 
@@ -149,6 +158,10 @@ def filters_get_route(filter_id) -> Response:
         return response_success(data=saved_filter_schema.dump(saved_filter))
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         # Handle any errors during DB operations
         return response_error(str(e))
 

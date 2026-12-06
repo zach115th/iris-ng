@@ -24,6 +24,7 @@ from app import app
 from app.business.errors import BusinessProcessingError, UnhandledBusinessError
 from app.datamgmt.case.case_notes_db import get_note
 from app.iris_engine.module_handler.module_handler import call_modules_hook
+from app.iris_engine.utils.db_errors import is_number_out_of_range
 from app.iris_engine.utils.tracker import track_activity
 from app.models.models import NoteRevisions
 from app.models.authorization import User
@@ -83,6 +84,10 @@ def notes_create(request_json, case_identifier):
         raise BusinessProcessingError('Data error', e.messages)
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         raise BusinessProcessingError('Unexpected error server-side', e)
 
 
@@ -146,6 +151,10 @@ def notes_update(identifier: int = None, request_json: dict = None, case_identif
         raise BusinessProcessingError('Data error', e.messages)
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         raise UnhandledBusinessError('Unexpected error server-side', str(e))
 
 
@@ -181,6 +190,10 @@ def notes_list_revisions(identifier: int = None, case_identifier: int = None):
         raise BusinessProcessingError('Data error', e.messages)
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         raise UnhandledBusinessError('Unexpected error server-side', str(e))
 
 
@@ -210,6 +223,10 @@ def notes_get_revision(identifier: int = None, revision_number: int = None, case
         raise BusinessProcessingError('Data error', e.messages)
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         raise UnhandledBusinessError('Unexpected error server-side', str(e))
 
 
@@ -243,4 +260,8 @@ def notes_delete_revision(identifier: int = None, revision_number: int = None, c
         raise BusinessProcessingError('Data error', e.messages)
 
     except Exception as e:
+        if is_number_out_of_range(e):
+            # iris-ng (backlog #66, 2.43.2): a number past what its column holds names nothing - the 404 of
+            # blueprints/responses.py's handler, not this reply carrying the database's error text
+            raise
         raise UnhandledBusinessError('Unexpected error server-side', str(e))

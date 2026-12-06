@@ -135,6 +135,8 @@ def get_group_details(group_id):
         GroupCaseAccess.case
     ).filter(
         GroupCaseAccess.group_id == group_id
+    ).order_by(
+        GroupCaseAccess.case_id  # iris-ng (backlog #63, 2.43.2): was the table's order, which moves as rows change
     ).all()
 
     group_cases_access = []
