@@ -212,11 +212,19 @@ def delete_group(group):
     if not group:
         return None
 
+    # iris-ng (2.44.2): the members' effective case access is recomputed once the group is gone - it kept what the
+    # group had given until an administrator's Refresh access
+    member_ids = [row[0] for row in UserGroup.query.with_entities(UserGroup.user_id).filter(
+        UserGroup.group_id == group.group_id).all()]
+
     UserGroup.query.filter(UserGroup.group_id == group.group_id).delete()
     GroupCaseAccess.query.filter(GroupCaseAccess.group_id == group.group_id).delete()
 
     db.session.delete(group)
     db.session.commit()
+
+    for uid in member_ids:
+        ac_auto_update_user_effective_access(uid)
 
 
 def add_case_access_to_group(group, cases_list, access_level):

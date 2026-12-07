@@ -190,15 +190,20 @@ function iris_mail_rule_test() {
 
 /* ---------------------------------------------------- poll & connection */
 
+/* iris-ng (2.44.2): Poll now answers beside its own button on the Mail rules page - it wrote into the Server
+ * settings page's IMAP test slot, which the Mail rules page does not have, so a click showed nothing */
 function iris_mail_poll_now() {
-    $('#iris-mail-imap-test-result').text('polling…');
+    var $slot = $('#iris-mail-poll-result');
+    $slot.text('polling…');
     iris_mail_fetch('/api/v2/mail/poll', 'POST', {}).then(function (j) {
         if (j.__status === 200) {
-            $('#iris-mail-imap-test-result').html('<span class="text-success">poll queued (task ' + iris_mail_esc(j.task_id) + ') — refresh the activity log below in a moment</span>');
+            $slot.html('<span class="text-success">poll queued (task ' + iris_mail_esc(j.task_id) + ') — Recent Ingest Activity reloads in a moment</span>');
             setTimeout(iris_mail_log_load, 5000);
         } else {
-            $('#iris-mail-imap-test-result').html('<span class="text-danger">failed (HTTP ' + j.__status + ')</span>');
+            $slot.html('<span class="text-danger">' + iris_mail_esc(j.message || ('failed (HTTP ' + j.__status + ')')) + '</span>');
         }
+    }).catch(function () {
+        $slot.html('<span class="text-danger">failed (no answer from the server)</span>');
     });
 }
 

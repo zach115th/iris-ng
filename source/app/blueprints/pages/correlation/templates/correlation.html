@@ -570,12 +570,17 @@
                     // Pairs whose case_ids are a subset of this cluster (= shared within cluster).
                     // Stored on CORR._clusterPairs to avoid JSON-in-HTML-attribute encoding issues.
                     var memberSet = new Set(cl.case_ids);
-                    var clusterPairs = pairs.filter(function (p) {
+                    var withinPairs = pairs.filter(function (p) {
                         return p.case_ids.every(function (cid) { return memberSet.has(cid); });
-                    }).map(function (p) {
+                    });
+                    var clusterPairs = withinPairs.map(function (p) {
                         return { ioc_value: p.ioc_value, ioc_type_id: p.ioc_type_id };
                     });
                     CORR._clusterPairs[cl.cluster_id] = clusterPairs;
+                    /* iris-ng (2.44.2): the card's count is the engine's (an IOC 2+ member cases carry, wherever else
+                       it is seen); the STIX export and the MISP push carry only the IOCs seen in no other case and
+                       whose TLP permits sharing - that number is shown beside it when the two differ */
+                    var exportable = withinPairs.filter(function (p) { return p.tlp_shareable === true; }).length;
 
                     var caseChips = cl.case_ids.map(function (cid) {
                         var meta = caseMeta[cid] || {};
@@ -601,6 +606,11 @@
                         + '<strong>Cluster ' + iris_corr_esc(cl.cluster_id) + '</strong>'
                         + ' <span class="badge text-bg-secondary ms-1">' + cl.case_ids.length + ' cases</span>'
                         + ' <span class="badge text-bg-info ms-1" title="Distinct IOC values shared across cases in this cluster">' + cl.shared_ioc_count + ' shared IOC(s)</span>'
+                        + (exportable !== cl.shared_ioc_count
+                            ? ' <span class="badge text-bg-light border ms-1 iris-corr-exportable"'
+                              + ' title="IOCs the STIX export and the MISP push carry: seen in no case outside this cluster, with a TLP that permits sharing (GREEN or CLEAR). The MISP push also skips a type with no MISP mapping.">'
+                              + exportable + ' exportable</span>'
+                            : '')
                         + iris_corr_decay_pill(cl)
                         + iris_corr_confidence_pill(cl)
                         + '<div class="mt-1">' + caseChips + '</div>'
@@ -749,14 +759,73 @@
                     + '?min_shared=' + minShared;
             if (startDate) url += '&start_date=' + encodeURIComponent(startDate);
             if (endDate)   url += '&end_date='   + encodeURIComponent(endDate);
-            // Trigger browser download without navigation
+            /* iris-ng (2.44.2): the bundle is fetched, then saved - with an anchor download the server's refusal
+               (nothing in the cluster may be shared) was a failed download that gave no reason, and the headers
+               that say what was withheld or may not be redacted reached nobody */
+            var $btn = $(this);
+            $btn.prop('disabled', true);
+            fetch(url, { credentials: 'same-origin' }).then(function (r) {
+                if (!r.ok) {
+                    return r.json().catch(function () { return {}; }).then(function (j) {
+                        notify_error((j && j.message) || ('STIX export failed (status ' + r.status + ')'));
+                    });
+                }
+                return r.blob().then(function (blob) {
+                    iris_corr_save_blob(blob, 'iris-ng-cluster-' + clusterId.replace(/[^a-zA-Z0-9_-]/g, '') + '-stix21.json');
+                    iris_corr_export_warnings(
+                        parseInt(r.headers.get('X-IRIS-TLP-Withheld') || '0', 10) || 0,
+                        iris_corr_header_names(r.headers.get('X-IRIS-Possible-Unredacted')),
+                        'the STIX bundle');
+                });
+            }).catch(function () {
+                notify_error('STIX export failed (no answer from the server)');
+            }).then(function () {
+                $btn.prop('disabled', false);
+            });
+        });
+
+        function iris_corr_save_blob(blob, filename) {
             var a = document.createElement('a');
-            a.href = url;
-            a.download = 'iris-ng-cluster-' + clusterId + '-stix21.json';
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
             document.body.appendChild(a);
             a.click();
-            document.body.removeChild(a);
-        });
+            setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        }
+
+        // X-IRIS-Possible-Unredacted: a JSON list, percent-encoded; anything else reads as no names
+        function iris_corr_header_names(value) {
+            if (!value) { return []; }
+            try {
+                var names = JSON.parse(decodeURIComponent(value));
+                return Array.isArray(names) ? names.filter(function (n) { return typeof n === 'string' && n; }) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        /* What an outbound copy left out or may still name (iris-ng 2.44.2): the TLP-withheld count and the names
+           the redaction did not catch, as one warning toast (shown as text); nothing when there is neither */
+        function iris_corr_export_warnings(withheld, names, what) {
+            var parts = [];
+            if (withheld > 0) {
+                parts.push(withheld + ' indicator(s) were left out of ' + what + ': their TLP does not permit sharing'
+                    + ' (only TLP:GREEN and TLP:CLEAR are shared; an indicator with no TLP is held back too).');
+            }
+            if (names && names.length) {
+                parts.push('Check ' + what + ' before sharing it: these names may not be redacted - '
+                    + names.slice(0, 20).join(', ') + (names.length > 20 ? ' and ' + (names.length - 20) + ' more' : '')
+                    + '.');
+            }
+            if (!parts.length) { return; }
+            IrisToast.show({
+                type: 'warning',
+                icon: 'fas fa-triangle-exclamation',
+                title: 'Before you share',
+                message: parts.join(' '),
+                duration: 16000
+            });
+        }
 
         // Publish a cluster to MISP as a campaign event (one-directional).
         // `force` re-publishes a cluster that was already pushed, creating a
@@ -788,6 +857,11 @@
                     msg += ' ' + resp.failures.length + ' item(s) failed — see server log.';
                 }
                 notify_success(msg);
+                // iris-ng (2.44.2): what the push held back on TLP and the names it may have left unredacted
+                // (the reply carried both; the message showed neither)
+                iris_corr_export_warnings(parseInt(resp.tlp_withheld_count, 10) || 0,
+                    (resp.possible_unredacted_names || []).filter(function (n) { return typeof n === 'string' && n; }),
+                    'the MISP event');
                 if (resp.misp_event_url) {
                     btn.attr('title', resp.misp_event_url);
                 }

@@ -40,7 +40,7 @@
     },
     "corr.clusters": {
       "title": "Case clusters",
-      "text": "A cluster is a group of cases joined by links, where a link means two cases share at least Min shared distinct indicators. Links chain: if A links to B and B to C, all three form one cluster even when A and C share nothing (cluster confidence accounts for this).\n\nThe cluster id is computed from its member case numbers, so it changes whenever a case joins or leaves. The shared IOC count on a card is every indicator held by 2 or more of its cases. Click a card, or Filter IOCs, to narrow the Shared IOCs list and the graph to that cluster; click again to clear.",
+      "text": "A cluster is a group of cases joined by links, where a link means two cases share at least Min shared distinct indicators. Links chain: if A links to B and B to C, all three form one cluster even when A and C share nothing (cluster confidence accounts for this).\n\nThe cluster id is computed from its member case numbers, so it changes whenever a case joins or leaves. The shared IOC count on a card is every indicator held by 2 or more of its cases; when fewer may leave, an exportable badge counts what the STIX export and the MISP push carry (in no other case, TLP:GREEN or CLEAR). Click a card, or Filter IOCs, to narrow the Shared IOCs list and the graph to that cluster; click again to clear.",
       "aka": [
         "cluster",
         "cluster id",
@@ -105,7 +105,7 @@
     },
     "corr.narrative": {
       "title": "Analyze cluster (AI narrative)",
-      "text": "Asks the AI backend for a short campaign name and a three-part assessment: what the shared indicators suggest, how the cases relate, and what to do next. The model is sent the cluster's shared IOC values (up to 20), its counts, and each case's name, customer and dates, and is told to describe victims by sector and never name an organization or case.\n\nThe low / medium / high dot is the model's own grade, mostly from how many IOCs are shared; it is not the confidence percentage. The saved result, or your corrected version, becomes the campaign name and description in the STIX export and the MISP push.",
+      "text": "Asks the AI backend for a short campaign name and a three-part assessment: what the shared indicators suggest, how the cases relate, and what to do next. The model is sent the cluster's shared IOC values (up to 20), its counts, and each case's name, customer, dates, classification, severity and tags, and is told to describe victims by sector and never name an organization or case.\n\nThe low / medium / high dot is the model's own grade, mostly from how many IOCs are shared; it is not the confidence percentage. The saved result, or your corrected version, becomes the campaign name and description in the STIX export and the MISP push.",
       "aka": [
         "narrative",
         "cluster analysis",
@@ -116,7 +116,7 @@
     },
     "corr.stix": {
       "title": "Export STIX",
-      "text": "Downloads the cluster as a STIX 2.1 bundle: one campaign, one indicator per shared IOC found only within the cluster's cases, and an indicates relationship for each. It is rebuilt from the current date range and Min shared, so if the cluster no longer exists under them nothing is exported.\n\nOnly indicators labelled TLP:GREEN or TLP:CLEAR in every cluster case that holds them go in; the rest are withheld and counted in the X-IRIS-TLP-Withheld response header. The whole bundle is marked TLP:GREEN. Case and customer names are not written, but the saved AI narrative goes in as it stands, without redaction.",
+      "text": "Downloads the cluster as a STIX 2.1 bundle: one campaign, one indicator per shared IOC found only within the cluster's cases, and an indicates relationship for each. It is rebuilt from the current date range and Min shared, so if the cluster no longer exists under them nothing is exported.\n\nOnly indicators labelled TLP:GREEN or TLP:CLEAR in every cluster case that holds them go in; the rest are withheld. The whole bundle is marked TLP:GREEN. Case and customer names are not written, and the campaign name and the saved AI narrative are redacted as the MISP push redacts them. After the download the page says how many were withheld and which names may not be redacted.",
       "aka": [
         "stix",
         "bundle",

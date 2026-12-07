@@ -37,6 +37,7 @@ Routes:
 
 import hashlib
 import json
+import urllib.parse
 from datetime import datetime
 
 from flask import Blueprint, Response, request
@@ -236,8 +237,9 @@ def cluster_narrative():
       }
 
     The caller should pass the cluster + case_meta exactly as received from
-    /api/v2/correlation/report (optionally enriched with per-case classification
-    and severity already populated by the report endpoint's case_meta dict).
+    /api/v2/correlation/report. Since 2.44.2 the prompt's per-case details
+    (classification, severity and tags included) are read on the server for
+    the cluster's cases (`_narrative_case_meta`); `case_meta` is still required.
 
     Returns: { suggested_name, narrative, confidence, prompt_id, cluster_id }
     """
@@ -257,6 +259,7 @@ def cluster_narrative():
         return refusal
     cluster_id, case_ids = checked
     cluster = dict(cluster, cluster_id=cluster_id, case_ids=case_ids)
+    case_meta = _narrative_case_meta(case_ids)
 
     force = str(data.get('force', '')).lower() in ('1', 'true', 'yes')
     discard_edit = str(data.get('discard_edit', '')).lower() in ('1', 'true', 'yes')
@@ -385,6 +388,97 @@ def _misp_cluster_module_config() -> dict:
         for p in (mod.module_config or [])
         if isinstance(p, dict) and p.get('param_name')
     }
+
+
+def _outbound_redactor(case_ids, protected):
+    """The MISP push's entity-name redaction, for a STIX export: (scrub, stats).
+
+    iris-ng (2.44.2): a STIX bundle carried the campaign name and description (a cluster's narrative, a war room's
+    name and summary) unredacted, while the MISP push of the same text redacts them. The rule is the push's: the
+    IrisMISPCluster module's *Redact entity names* switch (`misp_cluster_redact_enabled`, on unless switched off - and
+    on when the module is not configured) and its *Additional terms to redact*, over every client name and the names
+    of `case_ids`' cases, each expanded by the module into its significant words; the IOC values in `protected` are
+    never redacted. `scrub(text)` returns the text redacted; `stats` = {'enabled', 'redactions' (texts changed),
+    'possible_unredacted' (names that look like an entity's and survived, sorted)}.
+    """
+    from app.models.cases import Cases
+    from app.models.models import Client
+    from iris_misp_cluster_module.IrisMISPClusterInterface import IrisMISPClusterHandler
+
+    cfg = _misp_cluster_module_config()
+    handler = IrisMISPClusterHandler(mod_config=cfg, logger=_app.logger)
+    enabled = bool(cfg.get('misp_cluster_redact_enabled', True))
+    terms = []
+    if enabled:
+        names = [c.name for c in Client.query.all() if c.name]
+        if case_ids:
+            names += [c.name for c in Cases.query.filter(Cases.case_id.in_(list(case_ids))).all() if c.name]
+        terms = handler._redaction_terms(names, cfg.get('misp_cluster_redact_terms'))
+    protected = [v for v in (protected or []) if v]
+    stats = {'enabled': enabled, 'redactions': 0, 'possible_unredacted': set()}
+
+    def scrub(text):
+        if not terms or not text:
+            return text
+        out = handler._redact(text, terms, protected)
+        if out != text:
+            stats['redactions'] += 1
+        stats['possible_unredacted'].update(handler._candidate_entity_names(out))
+        return out
+
+    return scrub, stats
+
+
+def _redacted_narrative(narrative, scrub):
+    """A narrative dict with its `suggested_name` and `narrative` passed through `scrub` (None stays None)."""
+    if not narrative or not isinstance(narrative, dict):
+        return narrative
+    out = dict(narrative)
+    for key in ('suggested_name', 'narrative'):
+        if isinstance(out.get(key), str):
+            out[key] = scrub(out[key])
+    return out
+
+
+def _redaction_headers(stats):
+    """The response headers a STIX download carries about its redaction (a file has no body for a warning).
+
+    `X-IRIS-Redaction`: on / off; `X-IRIS-Redactions`: how many texts were changed; `X-IRIS-Possible-Unredacted`:
+    the names that look like an entity's and survived, a JSON list percent-encoded (header values are ASCII), at most
+    20 - the push's `possible_unredacted_names`.
+    """
+    headers = {'X-IRIS-Redaction': 'on' if stats['enabled'] else 'off',
+               'X-IRIS-Redactions': str(stats['redactions'])}
+    names = sorted(stats['possible_unredacted'])[:20]
+    if names:
+        headers['X-IRIS-Possible-Unredacted'] = urllib.parse.quote(json.dumps(names, ensure_ascii=False))
+    return headers
+
+
+def _narrative_case_meta(case_ids):
+    """Each listed case's details for the narrative prompt, read here:
+    {case_id: {name, client, open_date, close_date, classification, severity, case_tags}}.
+
+    iris-ng (2.44.2): the payload took them from the request's `case_meta` (the report's), which carries no
+    classification or severity and names the tags `tags` where the payload reads `case_tags` - the three were always
+    empty. The cases are the ones `_narrative_cluster` admitted (each one the user can open); a request's own
+    `case_meta` is still required and no longer read.
+    """
+    from app.models.cases import Cases
+    meta = {}
+    for case in Cases.query.filter(Cases.case_id.in_(list(case_ids))).all():
+        classification = case.classification
+        meta[case.case_id] = {
+            'name': case.name,
+            'client': case.client.name if case.client else None,
+            'open_date': case.open_date.isoformat() if case.open_date else None,
+            'close_date': case.close_date.isoformat() if case.close_date else None,
+            'classification': ((classification.name_expanded or classification.name or '')
+                               if classification else ''),
+            'severity': case.severity.severity_name if case.severity else '',
+            'case_tags': sorted(t.tag_title for t in case.tags if t.tag_title),
+        }
+    return meta
 
 
 def _build_ioc_records(pairs_for_cluster: list[dict]) -> tuple[list[dict], int]:
@@ -765,6 +859,10 @@ def cluster_stix_export(cluster_id: str):
             except (ValueError, TypeError):
                 pass
 
+    # The campaign name and description leave as the MISP push sends them: entity names redacted
+    scrub, redaction = _outbound_redactor(cluster['case_ids'], [p.get('ioc_value') for p in pairs_for_cluster])
+    narrative = _redacted_narrative(narrative, scrub)
+
     from app.iris_engine.stix_export import build_cluster_stix_bundle
     bundle = build_cluster_stix_bundle(
         cluster=cluster,
@@ -778,6 +876,7 @@ def cluster_stix_export(cluster_id: str):
     filename = f"iris-ng-cluster-{safe_id}-stix21.json"
 
     headers = {'Content-Disposition': f'attachment; filename="{filename}"'}
+    headers.update(_redaction_headers(redaction))
     if tlp_withheld:
         # The download is a file, so there is no response body to carry a
         # warning — a header is the only channel that survives. Without it a

@@ -34,6 +34,7 @@ from app.business.assets import assets_update
 from app.business.errors import BusinessProcessingError
 from app.datamgmt.case.case_assets_db import get_raw_assets
 from app.datamgmt.case.case_assets_db import add_comment_to_asset
+from app.datamgmt.case.case_assets_db import case_assets_db_exists
 from app.datamgmt.case.case_assets_db import create_asset
 from app.datamgmt.case.case_assets_db import delete_asset_comment
 from app.datamgmt.case.case_assets_db import get_asset
@@ -226,6 +227,7 @@ def case_upload_ioc(caseid):
                     continue
 
             if missing_field:
+                index += 1
                 continue
 
             # Asset name must not be empty
@@ -252,13 +254,22 @@ def case_upload_ioc(caseid):
                 continue
 
             row['asset_type_id'] = type_id.asset_id
-            row.pop('asset_type_name', None)
+            type_name = row.pop('asset_type_name', None)
 
             row['analysis_status_id'] = analysis_status_id
 
             request_data = call_modules_hook('on_preload_asset_create', data=row, caseid=caseid)
 
             asset_sc = add_asset_schema.load(request_data)
+
+            # iris-ng (2.44.2): a row naming an asset the case already holds (the same name, upper or lower case alike,
+            # and type - an earlier row of the same file included) is skipped and reported, as the single Add refuses
+            asset_sc.case_id = caseid
+            if case_assets_db_exists(asset_sc):
+                errors.append(f"{asset_sc.asset_name} ({type_name}) already exists in this case for row {index}")
+                index += 1
+                continue
+
             asset_sc.custom_attributes = get_default_custom_attributes('asset')
             asset = create_asset(asset=asset_sc,
                                  caseid=caseid,

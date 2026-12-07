@@ -191,7 +191,7 @@
     },
     "room.export_description": {
       "title": "Export description",
-      "text": "A short description of the room, separate from the operational summary. It becomes the campaign description in the room's STIX export and the event description of its MISP push (client and case names are removed on the push), and it is written into ICS 201 and 202 when those forms are created. A lead edits it with the room's Edit button; a room promoted from a correlation group starts with that group's reviewed narrative.",
+      "text": "A short description of the room, separate from the operational summary. It becomes the campaign description in the room's STIX export and the event description of its MISP push (client and case names are removed from both), and it is written into ICS 201 and 202 when those forms are created. A lead edits it with the room's Edit button; a room promoted from a correlation group starts with that group's reviewed narrative.",
       "aka": ["room summary", "campaign description", "stix", "misp"],
       "wiki": "War-Rooms#the-summary-tab",
       "guest": true
@@ -266,7 +266,7 @@
     },
     "room.outbound_sharing": {
       "title": "Sharing the room's indicators",
-      "text": "Export STIX downloads a STIX 2.1 bundle of the room's shared indicators. Push to MISP (lead only) publishes them as one MISP campaign event; pushing again creates a new event after you confirm. Both send only TLP:GREEN and TLP:CLEAR indicators (the most restrictive TLP across the cases wins, an unset TLP is withheld): the push says how many were held back, and the export refuses when nothing may be shared. The room name and export description become the campaign text; the push removes client and case names from it, never indicator values.",
+      "text": "Export STIX downloads a STIX 2.1 bundle of the room's shared indicators. Push to MISP (lead only) publishes them as one MISP campaign event; pushing again creates a new event after you confirm. Both send only TLP:GREEN and TLP:CLEAR indicators (the most restrictive TLP across the cases wins, an unset TLP is withheld): both say how many were held back, and the export refuses when nothing may be shared. The room name and export description become the campaign text; both remove client and case names from it, never indicator values.",
       "aka": ["stix", "misp", "export", "push", "tlp", "withheld"],
       "wiki": "MISP-Cluster-Publishing"
     },

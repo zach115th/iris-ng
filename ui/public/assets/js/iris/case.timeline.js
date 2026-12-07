@@ -761,14 +761,14 @@ function build_timeline(data) {
                 {value: 'endDate:', score: 10, meta: 'Match end date of events'},
                 {value: 'tag:', score: 10, meta: 'Match tag of events'},
                 {value: 'description:', score: 10, meta: 'Match description of events'},
-                {value: 'flag', score: 10, meta: 'Match flagged events'},
+                {value: 'flag:', score: 10, meta: 'Match flagged events'},
                 {value: 'category:', score: 10, meta: 'Match category of events'},
                 {value: 'title:', score: 10, meta: 'Match title of events'},
                 {value: 'source:', score: 10, meta: 'Match source of events'},
                 {value: 'raw:', score: 10, meta: 'Match raw data of events'},
-                {value: 'ioc', score: 10, meta: "Match ioc value in events"},
-                {value: 'ioc_id', score: 10, meta: "Match ioc ID in events"},
-                {value: 'event_id', score: 10, meta: "Match event ID in events"},
+                {value: 'ioc:', score: 10, meta: "Match ioc value in events"},
+                {value: 'ioc_id:', score: 10, meta: "Match ioc ID in events"},
+                {value: 'event_id:', score: 10, meta: "Match event ID in events"},
                 {value: 'AND ', score: 10, meta: 'AND operator'}
               ]
 

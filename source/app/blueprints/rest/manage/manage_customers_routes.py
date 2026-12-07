@@ -158,6 +158,8 @@ def get_customer_case_stats(client_id):
         'cases_total': len(cases)
     }
 
+    closed_with_dates = 0
+
     last_month_start = datetime.date.today() - datetime.timedelta(days=30)
     last_month_end = datetime.date(now.year, now.month, 1)
 
@@ -206,9 +208,12 @@ def get_customer_case_stats(client_id):
 
         if (case.close_date is not None) and (case.open_date is not None):
             cases_stats['average_case_duration'] += (case.close_date - case.open_date).days
+            closed_with_dates += 1
 
-    if cases_stats['cases_total'] > 0 and cases_stats['open_cases'] > 0 and cases_stats['average_case_duration'] > 0:
-        cases_stats['average_case_duration'] = cases_stats['average_case_duration'] / (cases_stats['cases_total'] - cases_stats['open_cases'])
+    # iris-ng (2.44.2): the average over the closed cases that carry both dates - with no open case the sum of their
+    # durations was answered as the average
+    if closed_with_dates:
+        cases_stats['average_case_duration'] = round(cases_stats['average_case_duration'] / closed_with_dates, 1)
 
     cases = {
         'cases': cases_list,

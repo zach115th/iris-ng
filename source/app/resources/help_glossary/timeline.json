@@ -42,8 +42,8 @@
           "text": "A date in almost any format, compared with the stored UTC time; both ends are included."
         },
         {
-          "name": "event_id, asset_id",
-          "text": "Numeric ids of events or of linked assets."
+          "name": "event_id, asset_id, ioc_id",
+          "text": "Numeric ids: of the event, of assets all linked to it (as asset:), of IOCs any one of which is linked (as ioc:)."
         }
       ],
       "aka": [

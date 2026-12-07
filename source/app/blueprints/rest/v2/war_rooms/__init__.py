@@ -1338,12 +1338,21 @@ def war_room_stix(room_id):
     }
     narrative = ({'suggested_name': room.name, 'narrative': room.summary}
                  if room.summary else None)
+    # iris-ng (2.44.2): the room's name and summary leave redacted, as the
+    # room's MISP push sends them (the MISP module's switch and terms)
+    from app.blueprints.rest.v2.correlation import _outbound_redactor
+    from app.blueprints.rest.v2.correlation import _redacted_narrative
+    from app.blueprints.rest.v2.correlation import _redaction_headers
+    scrub, redaction = _outbound_redactor(
+        linked, [p.get('ioc_value') for p in pairs])
+    narrative = _redacted_narrative(narrative, scrub)
     bundle = build_cluster_stix_bundle(
         cluster=cluster, pairs_for_cluster=pairs,
         case_meta=report.get('case_meta', {}), narrative=narrative)
 
     headers = {'Content-Disposition':
                f'attachment; filename="iris-ng-war-room-{room.id}-stix21.json"'}
+    headers.update(_redaction_headers(redaction))
     if tlp_withheld:
         headers['X-IRIS-TLP-Withheld'] = str(tlp_withheld)
     return Response(json.dumps(bundle, indent=2, ensure_ascii=False),

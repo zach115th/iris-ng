@@ -20,6 +20,7 @@ import secrets
 import marshmallow
 import traceback
 from flask import Blueprint
+from sqlalchemy.exc import IntegrityError
 from flask import request
 from flask_login import current_user
 
@@ -41,6 +42,7 @@ from app.datamgmt.manage.manage_users_db import set_user_skills
 from app.datamgmt.manage.manage_users_db import update_user
 from app.datamgmt.manage.manage_users_db import update_user_groups
 from app.datamgmt.manage.manage_users_db import update_user_hourly_rate
+from app.iris_engine.utils.db_errors import is_number_out_of_range
 from app.iris_engine.utils.tracker import track_activity
 from app.models.authorization import Permissions
 from app.schema.marshables import UserSchema
@@ -441,11 +443,23 @@ def view_delete_user(cur_id):
         track_activity(message="deleted user ID {}".format(cur_id), ctx_less=True)
         return response_success("Deleted user ID {}".format(cur_id))
 
-    except Exception as e:
-        print(e)
+    # iris-ng (2.44.2): a failed delete says why - every failure answered "Cannot delete active user", the usual one
+    # being a deactivated account that cases, events or other records still name
+    except IntegrityError:
         db.session.rollback()
-        track_activity(message="tried to delete active user ID {}".format(cur_id), ctx_less=True)
-        return response_error("Cannot delete active user")
+        log.warning('Deleting user ID %s refused by the database: records still refer to it', cur_id)
+        track_activity(message="tried to delete user ID {} (records still refer to it)".format(cur_id),
+                       ctx_less=True)
+        return response_error("Cannot delete user ID {}: cases, events or other records still refer to it. "
+                              "Keep the account deactivated instead.".format(cur_id))
+
+    except Exception as e:
+        db.session.rollback()
+        if is_number_out_of_range(e):
+            raise
+        log.exception('Deleting user ID %s failed', cur_id)
+        track_activity(message="tried to delete user ID {} (failed)".format(cur_id), ctx_less=True)
+        return response_error("Cannot delete user ID {}: the deletion failed (see the server log)".format(cur_id))
 
 
 # Unrestricted section - non admin available

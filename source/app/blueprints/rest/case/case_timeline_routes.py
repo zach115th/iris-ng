@@ -414,8 +414,12 @@ def case_filter_timeline(caseid):
     if assets:
         assets = [asset.lower() for asset in assets]
 
+    # iris-ng (2.44.2): an id that is not a number answers 400 (it raised a 500)
     if assets_id:
-        assets_id = [int(asset) for asset in assets_id]
+        try:
+            assets_id = [int(asset) for asset in assets_id]
+        except (TypeError, ValueError):
+            return response_error('Invalid asset id')
 
     if flag:
         flags = (flag[0].lower() == 'true')
@@ -425,7 +429,10 @@ def case_filter_timeline(caseid):
         iocs = [ioc.lower() for ioc in iocs]
 
     if iocs_id:
-        iocs_id = [int(ioc) for ioc in iocs_id]
+        try:
+            iocs_id = [int(ioc) for ioc in iocs_id]
+        except (TypeError, ValueError):
+            return response_error('Invalid IOC id')
 
     if tags:
         for tag in tags:
@@ -521,15 +528,12 @@ def case_filter_timeline(caseid):
         CasesEvent.user
     ).all()
 
+    # iris-ng (2.44.2): the caches hold every link of the case's events - `asset_id:` / `ioc_id:` once narrowed them,
+    # so a filtered event's card listed only the named asset / IOC and an `asset:` name beside an `asset_id:` could
+    # never match; the filters below choose the events
     assets_cache_condition = and_(
         CaseEventsAssets.case_id == caseid
     )
-
-    if assets_id:
-        assets_cache_condition = and_(
-            assets_cache_condition,
-            CaseEventsAssets.asset_id.in_(assets_id)
-        )
 
     assets_cache = (CaseAssets.query.with_entities(
         CaseEventsAssets.event_id,
@@ -547,12 +551,6 @@ def case_filter_timeline(caseid):
     iocs_cache_condition = and_(
         CaseEventsIoc.case_id == caseid
     )
-
-    if iocs_id:
-        iocs_cache_condition = and_(
-            iocs_cache_condition,
-            CaseEventsIoc.ioc_id.in_(iocs_id)
-        )
 
     iocs_cache = CaseEventsIoc.query.with_entities(
         CaseEventsIoc.event_id,
@@ -590,10 +588,14 @@ def case_filter_timeline(caseid):
         if assets_map[event_id] == len_assets:
             assets_filter.append(event_id)
 
+    # iris-ng (2.44.2): `ioc_id:` keeps the events linked to any of its IOCs, as `ioc:` does by value (it filtered
+    # nothing)
     iocs_filter = []
-    if iocs:
+    if iocs or iocs_id:
         for ioc in iocs_cache:
-            if ioc.event_id not in iocs_filter and ioc.ioc_value.lower() in iocs:
+            if ioc.event_id in iocs_filter:
+                continue
+            if (iocs and ioc.ioc_value.lower() in iocs) or (iocs_id and ioc.ioc_id in iocs_id):
                 iocs_filter.append(ioc.event_id)
 
     tim = []
@@ -602,7 +604,7 @@ def case_filter_timeline(caseid):
         if (assets is not None or assets_id is not None) and row.event_id not in assets_filter:
                 continue
 
-        if iocs is not None and row.event_id not in iocs_filter:
+        if (iocs is not None or iocs_id is not None) and row.event_id not in iocs_filter:
                 continue
 
         ras = row._asdict()

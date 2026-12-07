@@ -372,8 +372,11 @@ def datastore_file_ioc_payload(dsf):
 
 
 def datastore_add_file_as_evidence(dsf, caseid):
+    # iris-ng (2.44.2): the evidence already registered is looked up in THIS case - the same file in another case
+    # skipped the add silently (and told the caller about the other case's evidence)
     crf = CaseReceivedFile.query.filter(
-        CaseReceivedFile.file_hash == dsf.file_sha256
+        CaseReceivedFile.file_hash == dsf.file_sha256,
+        CaseReceivedFile.case_id == caseid
     ).first()
 
     if crf is None:

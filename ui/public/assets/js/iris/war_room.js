@@ -2867,14 +2867,76 @@ function iris_wroom_apply_campaign_tag() {
     });
 }
 
+/* What an outbound copy held back on TLP and the names its redaction may have
+ * missed, as a suffix of the pane's status line (iris-ng 2.44.2: the push's
+ * reply carried the names and the STIX download's headers carry both; the
+ * pane showed the withheld count of a push only). */
+function iris_wroom_outbound_note(withheld, names) {
+    var s = '';
+    if (withheld > 0) {
+        s += ' (' + withheld + ' withheld on TLP)';
+    }
+    names = (names || []).filter(function (n) { return typeof n === 'string' && n; });
+    if (names.length) {
+        s += ' — check before sharing, these names may not be redacted: ' +
+            names.slice(0, 20).join(', ') +
+            (names.length > 20 ? ' and ' + (names.length - 20) + ' more' : '');
+    }
+    return s;
+}
+
+/* X-IRIS-Possible-Unredacted: a JSON list, percent-encoded; anything else
+ * reads as no names. */
+function iris_wroom_header_names(value) {
+    if (!value) return [];
+    try {
+        var names = JSON.parse(decodeURIComponent(value));
+        return Array.isArray(names) ? names : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+/* iris-ng (2.44.2): Export STIX fetches the bundle, then saves it - the link
+ * opened the server's refusal (no case attached, nothing shareable) as a JSON
+ * page, and the headers saying what was withheld or may not be redacted
+ * reached nobody. */
+function iris_wroom_stix_export(e) {
+    if (e) e.preventDefault();
+    iris_wroom_corr_status('Exporting STIX…');
+    fetch('/api/v2/war-rooms/' + IRIS_WROOM._rid + '/stix',
+          {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+        .then(function (r) {
+            if (!r.ok) {
+                return r.json().catch(function () { return {}; }).then(function (j) {
+                    iris_wroom_corr_status('STIX export failed: ' +
+                        ((j && j.message) || ('status ' + r.status)));
+                });
+            }
+            return r.blob().then(function (blob) {
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'iris-ng-war-room-' + IRIS_WROOM._rid + '-stix21.json';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+                iris_wroom_corr_status('STIX bundle saved' + iris_wroom_outbound_note(
+                    parseInt(r.headers.get('X-IRIS-TLP-Withheld') || '0', 10) || 0,
+                    iris_wroom_header_names(r.headers.get('X-IRIS-Possible-Unredacted'))));
+            });
+        }).catch(function () {
+            iris_wroom_corr_status('STIX export failed (no answer from the server)');
+        });
+}
+
 function iris_wroom_misp_push(force) {
     iris_wroom_corr_status('Publishing to MISP…');
     iris_wroom_api('POST', '/misp-push', force ? {force: true} : {})
         .then(function (res) {
             if (res.ok) {
-                var note = res.j.tlp_withheld_note
-                    ? ' (' + res.j.tlp_withheld_count + ' withheld on TLP)'
-                    : '';
+                var note = iris_wroom_outbound_note(
+                    parseInt(res.j.tlp_withheld_count, 10) || 0,
+                    res.j.possible_unredacted_names);
                 iris_wroom_corr_status('Published as MISP event #' +
                     res.j.misp_event_id + note);
             } else if (res.status === 409) {
@@ -4472,6 +4534,8 @@ document.addEventListener('DOMContentLoaded', function () {
         .addEventListener('click', iris_wroom_apply_campaign_tag);
     document.getElementById('iris-wr-corr-misp')
         .addEventListener('click', function () { iris_wroom_misp_push(false); });
+    document.getElementById('iris-wr-corr-stix')
+        .addEventListener('click', iris_wroom_stix_export);
 
     /* Pickers: users (any authenticated user may call analyst-skills) and
      * cases (legacy endpoint — {status,data} envelope, unlike v2). */

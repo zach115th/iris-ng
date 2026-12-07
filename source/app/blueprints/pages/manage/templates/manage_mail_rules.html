@@ -20,7 +20,7 @@
                     <div class="card-title">Mail rules {{ help_tip('mail.rule') }}</div>
                     <div class="text-muted"><small>Ordered rules that turn incoming email into alerts. Configure the IMAP mailbox on the <a href="/manage/settings?cid={{ session['current_case'].case_id }}">Server settings</a> page.</small></div>
                 </div>
-                {% if can_write %}<div><button type="button" class="btn btn-sm btn-dark ms-2" onclick="iris_mail_poll_now();">Poll now</button>{{ help_tip('mail.polling') }}</div>{% endif %}
+                {% if can_write %}<div><span id="iris-mail-poll-result" class="small me-2" role="status"></span><button type="button" class="btn btn-sm btn-dark ms-2" onclick="iris_mail_poll_now();">Poll now</button>{{ help_tip('mail.polling') }}</div>{% endif %}
             </div>
         </div>
         <div class="card-body">
