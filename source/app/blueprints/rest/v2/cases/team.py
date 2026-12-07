@@ -110,7 +110,11 @@ def suggest_case_team(case_id):
     if err:
         return err
 
-    max_size = min(int(request.args.get('max', 5)), 20)
+    try:
+        max_size = int(request.args.get('max', 5))
+    except (TypeError, ValueError):
+        max_size = 5  # a max that is not a number answered 500 until IRIS-NG-v2.44.3
+    max_size = min(max(max_size, 1), 20)
     suggestions = suggest_analysts_for_case(case_id, max_team_size=max_size)
     required_ids = get_case_required_skill_ids(case_id)
     catalog = get_skills_catalog()

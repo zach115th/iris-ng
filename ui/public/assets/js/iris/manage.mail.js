@@ -229,7 +229,9 @@ function iris_mail_log_load() {
         if (j.__status !== 200) { return; }
         var rows = (j.rows || []).map(function (r) {
             var alert = r.alert_id
-                ? '<a href="/alerts?cid=1#alert=' + r.alert_id + '">#' + r.alert_id + '</a>'
+                /* the alert queue's filter, as Home and the cluster page link an alert (a #alert= fragment
+                 * opened the queue unfiltered) */
+                ? '<a href="/alerts?cid=1&alert_ids=' + Number(r.alert_id) + '">#' + Number(r.alert_id) + '</a>'
                 : '';
             return '<tr>' +
                 '<td>' + iris_mail_esc((r.processed_at || '').replace('T', ' ').slice(0, 19)) + '</td>' +

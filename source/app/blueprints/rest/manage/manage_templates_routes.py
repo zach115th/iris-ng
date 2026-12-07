@@ -40,7 +40,8 @@ from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.responses import response_error
 from app.blueprints.responses import response_success
 
-_ALLOWED_EXTENSIONS = {'md', 'html', 'doc', 'docx'}
+# .doc (Word 97) is not accepted since IRIS-NG-v2.44.3: it uploaded, then could not generate a report.
+_ALLOWED_EXTENSIONS = {'md', 'html', 'docx'}
 
 manage_templates_rest_blueprint = Blueprint('manage_templates_rest', __name__)
 
@@ -134,7 +135,7 @@ def add_template():
 
         return response_success("Added successfully", data=ret)
 
-    return response_error("File is invalid")
+    return response_error("File is invalid: a report template must be a .docx, .md or .html file")
 
 
 @manage_templates_rest_blueprint.route('/manage/templates/download/<report_id>', methods=['GET'])

@@ -13,6 +13,19 @@ function save_event() {
     $('#submit_new_event').click();
 }
 
+/* The timeline changed on the server: ask the AI timeline panel (case_timeline.html, window.irisTimelineAi) for
+ * its debounced, cache-aware re-analysis. Called only from a success callback (since IRIS-NG-v2.44.3: the panel
+ * used to wrap the handlers and ask as they were CALLED - a cancelled delete too - and an add never asked). */
+function tl_data_changed() {
+    try {
+        if (window.irisTimelineAi && typeof window.irisTimelineAi.refresh === 'function') {
+            window.irisTimelineAi.refresh();
+        }
+    } catch (e) { /* the panel is advisory: never let it break the timeline */ }
+}
+/* An event added through the shared modal (event_modal.js calls this after its own success). */
+window.iris_event_saved = window.iris_event_saved || function () { tl_data_changed(); };
+
 
 function duplicate_event(id) {
     window.location.hash = id;
@@ -26,6 +39,7 @@ function duplicate_event(id) {
                 window.location.hash = data.data.event_id;
             }
             apply_filtering();
+            tl_data_changed();
         }
     });
 
@@ -65,6 +79,7 @@ function update_event_ext(event_id, do_close) {
     .done(function(data) {
         if(notify_auto_api(data)) {
             apply_filtering();
+            tl_data_changed();
             if (do_close !== undefined && do_close === true) {
                 $('#modal_add_event').modal('hide');
             }
@@ -88,6 +103,7 @@ function delete_event(id) {
             .done(function(data) {
                 if(notify_auto_api(data)) {
                     apply_filtering();
+                    tl_data_changed();
                     $('#modal_add_event').modal('hide');
                 }
             });
@@ -352,6 +368,7 @@ function events_set_attribute(attribute, color) {
             .done(function(data) {
                 notify_auto_api(data);
                 if (index === selected_rows.length - 1) {
+                    tl_data_changed();
                     get_or_filter_tm(function() {
                         selected_rows.each(function() {
                             var event_id = this.getAttribute('id')
@@ -391,6 +408,7 @@ function events_bulk_delete() {
                     notify_auto_api(data);
                     if (index === selected_rows.length - 1) {
                         get_or_filter_tm();
+                        tl_data_changed();
                     }
                 });
             });
@@ -1086,6 +1104,7 @@ function flag_event(event_id){
     .done(function(data) {
         if (notify_auto_api(data)) {
             uiFlagEvent(event_id, data.data.event_is_flagged)
+            tl_data_changed();
         }
     });
 }
@@ -1404,6 +1423,7 @@ function upload_csv_events() {
         .done((data) => {
             if (notify_auto_api(data)) {
                 apply_filtering();
+                tl_data_changed();
                 $(modal_dlg).modal('hide');
                 swal("Got news for you", data.message, "success");
             } else {

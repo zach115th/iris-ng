@@ -710,8 +710,10 @@ def escalate_alert_cluster(cluster_id):
     escalating its evidence; explicit uuid lists still narrow it). Either
     way the cluster records provenance (escalated_case_id) and closes.
     """
+    from app.business.cases import apply_creation_tags
     from app.datamgmt.alerts.alerts_db import create_case_from_alerts
     from app.datamgmt.alerts.alerts_db import merge_alert_in_case
+    from app.datamgmt.manage.manage_case_templates_db import get_case_template_by_id
     from app.datamgmt.case.case_db import get_case
     from app.datamgmt.manage.manage_access_control_db import check_ua_case_client
     from app.iris_engine.access_control.utils import ac_set_new_case_access
@@ -778,18 +780,31 @@ def escalate_alert_cluster(cluster_id):
             case.description += f'\n\n### Escalation note\n\n{note}\n\n'
         action = 'merged into'
     else:
-        merged_status = AlertStatus.query.filter_by(status_name='Merged').first()
-        for alert in members:
-            alert.alert_status_id = merged_status.status_id
-            call_modules_hook('on_postload_alert_escalate', data=alert)
+        template_id = data.get('case_template_id')
+        if template_id not in (None, 0, ''):
+            try:
+                known = get_case_template_by_id(int(template_id)) is not None
+            except (TypeError, ValueError):
+                known = False
+            if not known:
+                return response_api_error('Invalid case template ID')
         case = create_case_from_alerts(
             members, iocs_list=iocs_list, assets_list=assets_list,
             note=note, import_as_event=import_as_event, case_tags=case_tags,
             case_title=data.get('case_title') or cluster.title,
-            template_id=data.get('case_template_id'))
+            template_id=template_id)
         if not case:
             return response_api_error('Failed to create case from cluster')
         ac_set_new_case_access(None, case.case_id, case.client_id)
+        # The members are Merged once their case exists (IRIS-NG-v2.44.3, as /alerts/batch/escalate).
+        merged_status = AlertStatus.query.filter_by(status_name='Merged').first()
+        for alert in members:
+            alert.alert_status_id = merged_status.status_id
+        db.session.commit()
+        for alert in members:
+            call_modules_hook('on_postload_alert_escalate', data=alert)
+        # Case creation's tag steps (the customer's sectors, the CERT-XLM tag, the missing-sector warning).
+        apply_creation_tags(case)
         case = call_modules_hook('on_postload_case_create', data=case)
         add_obj_history_entry(case, 'created')
         for alert in members:

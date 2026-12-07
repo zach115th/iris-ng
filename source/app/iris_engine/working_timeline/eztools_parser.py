@@ -36,9 +36,10 @@ from typing import Any, BinaryIO, Callable, Iterable
 csv.field_size_limit(sys.maxsize)
 
 
-# Cap per-CSV row count so a 5M-row $J doesn't OOM the worker. The analyst
-# can re-run EZ Tools with a date-range filter if they need more — but 25k
-# events per import covers the typical triage CSVs.
+# Cap per import so a 5M-row $J doesn't OOM the worker: the events KEPT (inside
+# the date window, since IRIS-NG-v2.44.3; the first rows read before). The
+# analyst narrows the window if they need more - 25k events per import covers
+# the typical triage CSVs.
 MAX_ROWS_PER_IMPORT = 25_000
 
 
@@ -786,37 +787,53 @@ def _detect(fieldnames: list[str]) -> tuple[str, Callable[[Iterable[dict[str, st
     return None
 
 
-def parse_eztools_csv(csv_bytes: bytes | str | BinaryIO, case_id: int) -> tuple[uuid.UUID, str, list[dict[str, Any]]]:
-    """Parse an EZ Tools CSV → CaseWorkingEvent-shaped dicts.
+def _open_text(csv_source: bytes | str | BinaryIO):
+    """The CSV as a text stream, decoded lazily (an 800+ MB EvtxECmd file is never one Python string; the upload
+    endpoint passes a stream, gunzipped on the fly by ``upload_stream.open_upload``)."""
+    if isinstance(csv_source, bytes):
+        return io.TextIOWrapper(io.BytesIO(csv_source), encoding='utf-8-sig', errors='replace')
+    if isinstance(csv_source, str):
+        return io.StringIO(csv_source)
+    return io.TextIOWrapper(csv_source, encoding='utf-8-sig', errors='replace')
 
-    ``csv_bytes`` is the CSV as bytes, a str, or a binary stream (the
-    upload, possibly gunzipped on the fly by ``upload_stream.open_upload``),
-    which is read lazily up to the row cap.
+
+# Rows handed to a sub-parser at a time: the sub-parsers keep no state between rows, so a file is parsed in chunks
+# and memory stays bounded however many rows the date window skips.
+_CHUNK_ROWS = 500
+
+
+def parse_eztools_csv_ex(
+    csv_source: bytes | str | BinaryIO,
+    case_id: int,
+    *,
+    begin_dt: datetime | None = None,
+    end_dt: datetime | None = None,
+    max_events: int | None = -1,
+) -> tuple[uuid.UUID, str, list[dict[str, Any]], dict[str, Any]]:
+    """Parse an EZ Tools CSV into CaseWorkingEvent-shaped dicts, the date window applied before the cap.
+
+    Args:
+        csv_source: the CSV as bytes, a str, or a binary stream, read lazily.
+        case_id: the target case.
+        begin_dt / end_dt: inclusive window on each event's timestamp (naive UTC). An event outside it never
+            consumes the cap, so a window reaches past the file's first rows (IRIS-NG-v2.44.3: the first 25,000
+            ROWS were read, then the window applied - a window past them imported nothing).
+        max_events: stop once this many events are kept (``None`` = no cap; the default ``-1`` =
+            ``MAX_ROWS_PER_IMPORT`` as it is at call time). The rest of the file is not read, so ``truncated``
+            says the cap was reached, not how much was left; EZ Tools files are in file order, not time order.
 
     Returns:
-        ``(import_batch_id, detected_kind, [event_dict, …])``. The kind
-        is also stored in ``event_raw.eztools_kind`` for each row.
+        ``(import_batch_id, detected_kind, [event_dict, ...], stats)``, the events sorted by time, with stats keys
+        ``rows`` (data rows read), ``events`` (kept), ``skipped_out_of_range`` (events), ``truncated`` (bool),
+        ``cap``.
 
     Raises:
-        EztoolsParseError: empty / malformed CSV, unrecognized header,
-            or zero usable rows.
+        EztoolsParseError: empty / malformed CSV, unrecognized header, no data rows, or no row with a parseable
+            timestamp.
     """
-    # Stream-decode so a huge CSV (e.g. 800+ MB EvtxECmd) doesn't materialise
-    # as a single Python string. The upload endpoint passes a stream, so not
-    # even the bytes are held; lazy text decoding + the 25k row cap keep
-    # peak memory bounded.
-    if isinstance(csv_bytes, bytes):
-        text_stream = io.TextIOWrapper(
-            io.BytesIO(csv_bytes), encoding='utf-8-sig', errors='replace'
-        )
-    elif isinstance(csv_bytes, str):
-        text_stream = io.StringIO(csv_bytes)
-    else:
-        text_stream = io.TextIOWrapper(
-            csv_bytes, encoding='utf-8-sig', errors='replace'
-        )
-
-    reader = csv.DictReader(text_stream)
+    if max_events == -1:
+        max_events = MAX_ROWS_PER_IMPORT
+    reader = csv.DictReader(_open_text(csv_source))
     fieldnames = list(reader.fieldnames or [])
     if not fieldnames:
         raise EztoolsParseError("CSV appears empty or has no header row.")
@@ -829,33 +846,71 @@ def parse_eztools_csv(csv_bytes: bytes | str | BinaryIO, case_id: int) -> tuple[
             "Supported: EvtxECmd, MFTECmd ($J/$MFT), PECmd, AppCompatCache, "
             "Amcache, RBCmd, LECmd, JLECmd."
         )
-
     kind, parser = detected
 
-    # Stream rows up to the cap.
-    rows: list[dict[str, str]] = []
-    for i, row in enumerate(reader):
-        if i >= MAX_ROWS_PER_IMPORT:
-            break
+    out: list[dict[str, Any]] = []
+    stats: dict[str, Any] = {'rows': 0, 'events': 0, 'skipped_out_of_range': 0, 'truncated': False,
+                             'cap': max_events}
+    parsed_any = False
+    chunk: list[dict[str, str]] = []
+
+    def _flush() -> bool:
+        """Parse the pending rows and keep what the window and the cap allow. False once the cap is hit."""
+        nonlocal parsed_any
+        events = parser(chunk, case_id)
+        chunk.clear()
+        for ev in events:
+            parsed_any = True
+            ts = ev.get('event_date')
+            if ts is not None and ((begin_dt and ts < begin_dt) or (end_dt and ts > end_dt)):
+                stats['skipped_out_of_range'] += 1
+                continue
+            if max_events is not None and len(out) >= max_events:
+                stats['truncated'] = True
+                return False
+            out.append(ev)
+        return True
+
+    stopped = False
+    for row in reader:
         if not any(v and str(v).strip() for v in row.values()):
             continue
-        rows.append(row)
-    if not rows:
+        stats['rows'] += 1
+        chunk.append(row)
+        if len(chunk) >= _CHUNK_ROWS and not _flush():
+            stopped = True
+            break
+    if not stopped and chunk:
+        _flush()
+
+    if stats['rows'] == 0:
         raise EztoolsParseError(
             f"CSV recognized as {kind} but contains no data rows."
         )
-
-    parsed = parser(rows, case_id)
-    if not parsed:
+    if not parsed_any:
         raise EztoolsParseError(
             f"CSV recognized as {kind} but no rows had a parseable timestamp. "
             "Check that the CSV is the latest EZ Tools format."
         )
 
     batch_id = uuid.uuid4()
-    for ev in parsed:
+    for ev in out:
         ev['import_batch_id'] = batch_id
         ev['status'] = 'pending'
+    out.sort(key=lambda e: e['event_date'])
+    stats['events'] = len(out)
+    return batch_id, kind, out, stats
 
-    parsed.sort(key=lambda e: e['event_date'])
+
+def parse_eztools_csv(csv_bytes: bytes | str | BinaryIO, case_id: int) -> tuple[uuid.UUID, str, list[dict[str, Any]]]:
+    """Parse an EZ Tools CSV → CaseWorkingEvent-shaped dicts, with no date window and the default cap.
+
+    Compatibility wrapper around ``parse_eztools_csv_ex``. Returns ``(import_batch_id, detected_kind,
+    [event_dict, …])``; the kind is also stored in ``event_raw.eztools_kind`` for each row.
+
+    Raises:
+        EztoolsParseError: empty / malformed CSV, unrecognized header,
+            or zero usable rows.
+    """
+    batch_id, kind, parsed, _stats = parse_eztools_csv_ex(csv_bytes, case_id)
     return batch_id, kind, parsed

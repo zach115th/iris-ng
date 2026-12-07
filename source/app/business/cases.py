@@ -178,55 +178,11 @@ def cases_exists(identifier):
     return case_db_exists(identifier)
 
 
-def cases_create(request_data):
-    # TODO remove caseid doesn't seems to be useful for call_modules_hook => remove argument
-    request_data = call_modules_hook('on_preload_case_create', request_data, None)
-
-    case = _load(request_data)
-
-    case.owner_id = current_user.id
-    case.severity_id = 4
-
-    case_template_id = request_data.pop('case_template_id', None)
-    if case_template_id and len(case_template_id) > 0:
-        case = case_template_pre_modifier(case, case_template_id)
-        if case is None:
-            raise BusinessProcessingError(f'Invalid Case template ID {case_template_id}')
-
-    case.state_id = get_case_state_by_name('Open').state_id
-
-    case.save()
-
-    if case_template_id and len(case_template_id) > 0:
-        try:
-            case, logs = case_template_post_modifier(case, case_template_id)
-            if len(logs) > 0:
-                raise BusinessProcessingError(f'Could not update new case with {case_template_id}', logs)
-
-        except Exception as e:
-            log.error(e.__str__())
-            raise BusinessProcessingError(f'Unexpected error when loading template {case_template_id} to new case.')
-
-    ac_set_new_case_access(None, case.case_id, case.client_id)
-
-    # iris-next: apply tags supplied at create-time. Upstream's cases_create
-    # never persisted tags from the request payload; only cases_update did.
-    # The create modal now ships sector + free-text tag fields, so wire them
-    # through the same save_case_tags helper.
-    #
-    # MERGE, don't replace — `case_template_post_modifier` above appends the
-    # template's tags (e.g. `tlp:amber`, custom CERT-XLM tags) to `case.tags`
-    # directly, and `save_case_tags` wipes-and-rewrites. Calling it with only
-    # the modal-supplied case_tags would clobber every template tag. Merge
-    # the template-applied tags into the incoming string first.
-    incoming_tags = request_data.get('case_tags')
-    template_titles = [t.tag_title for t in (case.tags or []) if t and t.tag_title]
-    if incoming_tags or template_titles:
-        incoming_list = [t.strip() for t in (incoming_tags or '').split(',') if t.strip()]
-        merged = template_titles + [t for t in incoming_list if t not in template_titles]
-        if merged:
-            save_case_tags(','.join(merged), case)
-
+def apply_creation_tags(case):
+    """Case creation's tag steps, for every path that makes a case: the customer's sector tags when the case
+    has none, the CERT-XLM tag of its classification, the missing-sector warning. Each change goes through
+    save_case_tags and is recorded in the case's activity. The escalations of an alert, of several and of a
+    cluster call it too since IRIS-NG-v2.44.3 (their cases skipped all three before)."""
     # iris-next: inherit DHS CIIP sector tags from the customer when the
     # case create payload didn't supply any. Customer sectors are stored as
     # a comma-separated slug list on `Client.dhs_sectors`; we expand them
@@ -291,6 +247,58 @@ def cases_create(request_data):
             f'case "{case.name}" missing required dhs-ciip-sectors tag',
             caseid=case.case_id, ctx_less=False,
         )
+
+
+def cases_create(request_data):
+    # TODO remove caseid doesn't seems to be useful for call_modules_hook => remove argument
+    request_data = call_modules_hook('on_preload_case_create', request_data, None)
+
+    case = _load(request_data)
+
+    case.owner_id = current_user.id
+    case.severity_id = 4
+
+    case_template_id = request_data.pop('case_template_id', None)
+    if case_template_id and len(case_template_id) > 0:
+        case = case_template_pre_modifier(case, case_template_id)
+        if case is None:
+            raise BusinessProcessingError(f'Invalid Case template ID {case_template_id}')
+
+    case.state_id = get_case_state_by_name('Open').state_id
+
+    case.save()
+
+    if case_template_id and len(case_template_id) > 0:
+        try:
+            case, logs = case_template_post_modifier(case, case_template_id)
+            if len(logs) > 0:
+                raise BusinessProcessingError(f'Could not update new case with {case_template_id}', logs)
+
+        except Exception as e:
+            log.error(e.__str__())
+            raise BusinessProcessingError(f'Unexpected error when loading template {case_template_id} to new case.')
+
+    ac_set_new_case_access(None, case.case_id, case.client_id)
+
+    # iris-next: apply tags supplied at create-time. The original cases_create
+    # never persisted tags from the request payload; only cases_update did.
+    # The create modal now ships sector + free-text tag fields, so wire them
+    # through the same save_case_tags helper.
+    #
+    # MERGE, don't replace — `case_template_post_modifier` above appends the
+    # template's tags (e.g. `tlp:amber`, custom CERT-XLM tags) to `case.tags`
+    # directly, and `save_case_tags` wipes-and-rewrites. Calling it with only
+    # the modal-supplied case_tags would clobber every template tag. Merge
+    # the template-applied tags into the incoming string first.
+    incoming_tags = request_data.get('case_tags')
+    template_titles = [t.tag_title for t in (case.tags or []) if t and t.tag_title]
+    if incoming_tags or template_titles:
+        incoming_list = [t.strip() for t in (incoming_tags or '').split(',') if t.strip()]
+        merged = template_titles + [t for t in incoming_list if t not in template_titles]
+        if merged:
+            save_case_tags(','.join(merged), case)
+
+    apply_creation_tags(case)
 
     # TODO remove caseid doesn't seems to be useful for call_modules_hook => remove argument
     case = call_modules_hook('on_postload_case_create', case, None)

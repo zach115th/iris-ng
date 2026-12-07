@@ -43,6 +43,16 @@ reports_rest_blueprint = Blueprint('reports_rest', __name__)
 file_remover = FileRemover()
 
 
+# A .doc (Word 97) template cannot be filled; uploads refuse one since IRIS-NG-v2.44.3, and one uploaded before
+# answered only 'Report error'.
+DOC_TEMPLATE_MESSAGE = ('This report template is a .doc file, which IRIS-NG cannot fill: re-save it as .docx '
+                        'in Word and upload it again (Manage > Templates).')
+
+
+def _is_doc_template(report) -> bool:
+    return os.path.splitext(report.internal_reference or '')[1].lower() == '.doc'
+
+
 @reports_rest_blueprint.route('/case/report/generate-activities/<int:report_id>', methods=['GET'])
 @ac_api_requires()
 @ac_requires_case_identifier(CaseAccessLevel.read_only, CaseAccessLevel.full_access)
@@ -52,6 +62,8 @@ def download_case_activity(report_id, caseid):
     if report_id:
         report = CaseTemplateReport.query.filter(CaseTemplateReport.id == report_id).first()
         if report:
+            if _is_doc_template(report):
+                return response_error(DOC_TEMPLATE_MESSAGE)
             tmp_dir = tempfile.mkdtemp()
 
             safe_mode = False
@@ -105,6 +117,8 @@ def generate_report(report_id, caseid):
     if report_id:
         report = CaseTemplateReport.query.filter(CaseTemplateReport.id == report_id).first()
         if report:
+            if _is_doc_template(report):
+                return response_error(DOC_TEMPLATE_MESSAGE)
             tmp_dir = tempfile.mkdtemp()
 
             if request.args.get('safe-mode') == 'true':

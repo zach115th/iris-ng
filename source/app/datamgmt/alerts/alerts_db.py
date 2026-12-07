@@ -35,6 +35,7 @@ from app.datamgmt.case.case_events_db import update_event_iocs
 from app.datamgmt.case.case_iocs_db import add_ioc
 from app.datamgmt.case.case_iocs_db import find_existing_ioc
 from app.datamgmt.manage.manage_access_control_db import get_user_clients_id
+from app.datamgmt.manage.manage_case_classifications_db import get_case_classification_by_name
 from app.datamgmt.manage.manage_case_state_db import get_case_state_by_name
 from app.datamgmt.manage.manage_case_templates_db import get_case_template_by_id
 from app.datamgmt.manage.manage_case_templates_db import case_template_post_modifier
@@ -510,6 +511,21 @@ def get_unspecified_event_category():
     return event_cat
 
 
+def tag_titles(case_tags) -> List[str]:
+    """An escalation's comma-separated case_tags as titles: none for None or an empty string (''.split(',') is
+    [''], which made an empty Tags row), blanks and surrounding spaces dropped."""
+    return [t.strip() for t in (case_tags or '').split(',') if t.strip()]
+
+
+def escalated_classification(alert_classification_id, case_template):
+    """An escalated case's classification: the alert's; the case template's only when the alert has none
+    (since IRIS-NG-v2.44.3 - a case made from the form took the template's, an escalation never did)."""
+    if alert_classification_id or case_template is None or not case_template.classification:
+        return alert_classification_id
+    classification = get_case_classification_by_name(case_template.classification)
+    return classification.id if classification else None
+
+
 def create_case_from_alerts(alerts: List[Alert], iocs_list: List[str], assets_list: List[str], case_title: str,
                             note: str, import_as_event: bool, case_tags: str, template_id: int) -> Cases:
     """
@@ -537,6 +553,7 @@ def create_case_from_alerts(alerts: List[Alert], iocs_list: List[str], assets_li
     # WITHOUT a case template raised NameError at the f-string below (the
     # single-alert create_case_from_alert has the init; this batch variant
     # lacked it).
+    case_template = None
     case_template_title_prefix = ""
     if template_id is not None and template_id != 0 and template_id != '':
         case_template = get_case_template_by_id(template_id)
@@ -553,7 +570,7 @@ def create_case_from_alerts(alerts: List[Alert], iocs_list: List[str], assets_li
         soc_id='',
         client_id=alerts[0].alert_customer_id,
         user=current_user,
-        classification_id=alerts[0].alert_classification_id,
+        classification_id=escalated_classification(alerts[0].alert_classification_id, case_template),
         state_id=get_case_state_by_name('Open').state_id
     )
 
@@ -562,7 +579,7 @@ def create_case_from_alerts(alerts: List[Alert], iocs_list: List[str], assets_li
     # iris-ng fix (2026-09-01): ''.split(',') is [''] — an untagged escalate
     # used to mint an EMPTY Tags row per case. Same guard idiom as
     # merge_alert_in_case below.
-    for tag in case_tags.split(',') if case_tags else []:
+    for tag in tag_titles(case_tags):
         tag = Tags(tag_title=tag)
         tag = tag.save()
         case.tags.append(tag)
@@ -680,6 +697,7 @@ def create_case_from_alert(alert: Alert, iocs_list: List[str], assets_list: List
     if note:
         escalation_note = f"\n\n### Escalation note\n\n{note}\n\n"
 
+    case_template = None
     case_template_title_prefix = ""
 
     if template_id is not None and template_id != 0 and template_id != '':
@@ -697,13 +715,15 @@ def create_case_from_alert(alert: Alert, iocs_list: List[str], assets_list: List
         soc_id=alert.alert_id,
         client_id=alert.alert_customer_id,
         user=current_user,
-        classification_id=alert.alert_classification_id,
+        classification_id=escalated_classification(alert.alert_classification_id, case_template),
         state_id=get_case_state_by_name('Open').state_id
     )
 
     case.save()
 
-    for tag in case_tags.split(','):
+    # IRIS-NG-v2.44.3: no case_tags made None.split() raise here, after the route had saved the alert
+    # Escalated and case.save() above had made the case: an Escalated alert with no case.
+    for tag in tag_titles(case_tags):
         tag = Tags(tag_title=tag)
         tag = tag.save()
         case.tags.append(tag)

@@ -34,6 +34,7 @@ from app.business.alerts_ingest import create_alert_from_payload
 from app.business.alerts_ingest import NESTED_FIELDS_MESSAGE
 from app.business.alerts_ingest import nested_alert_fields
 from app.business.errors import BusinessProcessingError
+from app.business.cases import apply_creation_tags
 from app.datamgmt.alerts.alerts_db import get_filtered_alerts
 from app.datamgmt.alerts.alerts_db import get_alert_by_id
 from app.datamgmt.alerts.alerts_db import create_case_from_alert
@@ -47,6 +48,7 @@ from app.datamgmt.alerts.alerts_db import delete_alert_comment
 from app.datamgmt.alerts.alerts_db import get_alert_comment
 from app.datamgmt.alerts.alerts_db import delete_alerts
 from app.datamgmt.alerts.alerts_db import create_case_from_alerts
+from app.datamgmt.manage.manage_case_templates_db import get_case_template_by_id
 from app.datamgmt.case.case_db import get_case
 from app.datamgmt.manage.manage_access_control_db import check_ua_case_client
 from app.datamgmt.manage.manage_access_control_db import user_has_client_access
@@ -636,6 +638,27 @@ def alerts_delete_route(alert_id) -> Response:
         return response_error(str(e))
 
 
+def _escalation_inputs(data):
+    """An escalation's optional inputs, read before anything is written: (iocs_import_list, assets_import_list,
+    case_tags). Since IRIS-NG-v2.44.3 an absent one reads as empty (a missing case_tags raised None.split(',') and
+    a missing list `for x in None` after the alert was saved and the case made); case_tags may be a list."""
+    case_tags = data.get('case_tags')
+    if isinstance(case_tags, list):
+        case_tags = ','.join(str(t) for t in case_tags if t)
+    return data.get('iocs_import_list') or [], data.get('assets_import_list') or [], case_tags or ''
+
+
+def _unknown_case_template(case_template_id) -> bool:
+    """True when the request names a case template that does not exist (none named: False). Checked before any
+    write: an unknown one made the case, then answered 'Failed to create case from alert' (IRIS-NG-v2.44.3)."""
+    if case_template_id is None or case_template_id == 0 or case_template_id == '':
+        return False
+    try:
+        return get_case_template_by_id(int(case_template_id)) is None
+    except (TypeError, ValueError):
+        return True
+
+
 @alerts_rest_blueprint.route('/alerts/escalate/<int:alert_id>', methods=['POST'])
 @ac_api_requires(Permissions.alerts_write)
 def alerts_escalate_route(alert_id) -> Response:
@@ -659,11 +682,9 @@ def alerts_escalate_route(alert_id) -> Response:
 
     data = request.get_json()
 
-    iocs_import_list: List[str] = data.get('iocs_import_list')
-    assets_import_list: List[str] = data.get('assets_import_list')
+    iocs_import_list, assets_import_list, case_tags = _escalation_inputs(data)
     note: str = data.get('note')
     import_as_event: bool = data.get('import_as_event')
-    case_tags: str = data.get('case_tags')
     case_title: str = data.get('case_title')
     case_template_id: int = data.get('case_template_id', None)
 
@@ -672,9 +693,8 @@ def alerts_escalate_route(alert_id) -> Response:
         if not user_has_client_access(current_user.id, alert.alert_customer_id):
             return response_error('User not entitled to escalate alerts for the client', status=403)
 
-        # Escalate the alert to a case
-        alert.alert_status_id = AlertStatus.query.filter_by(status_name='Escalated').first().status_id
-        db.session.commit()
+        if _unknown_case_template(case_template_id):
+            return response_error('Invalid case template ID')
 
         # Create a new case from the alert
         case = create_case_from_alert(alert, iocs_list=iocs_import_list, assets_list=assets_import_list, note=note,
@@ -685,6 +705,13 @@ def alerts_escalate_route(alert_id) -> Response:
             return response_error('Failed to create case from alert')
 
         ac_set_new_case_access(None, case.case_id, case.client_id)
+
+        # The alert is Escalated once its case exists (IRIS-NG-v2.44.3: it was saved first, so a failure in
+        # between left an Escalated alert with no case).
+        alert.alert_status_id = AlertStatus.query.filter_by(status_name='Escalated').first().status_id
+        db.session.commit()
+
+        apply_creation_tags(case)
 
         case = call_modules_hook('on_postload_case_create', data=case)
 
@@ -938,17 +965,16 @@ def alerts_batch_escalate_route() -> Response:
     if not alert_ids:
         return response_error('No alert ids provided')
 
-    iocs_import_list: List[str] = data.get('iocs_import_list')
-    assets_import_list: List[str] = data.get('assets_import_list')
+    iocs_import_list, assets_import_list, case_tags = _escalation_inputs(data)
     note: str = data.get('note')
     import_as_event: bool = data.get('import_as_event')
-    case_tags = data.get('case_tags')
     case_title = data.get('case_title')
     alerts_list = []
     case_template_id: int = data.get('case_template_id', None)
 
     try:
-        # Merge the alerts into a case
+        # Every alert is checked before anything is written (IRIS-NG-v2.44.3: each was saved Merged before the
+        # next one's customer was checked, so a 403 on a later alert left the earlier ones Merged, in no case).
         for alert_id in parse_comma_separated_identifiers(alert_ids):
 
             alert = get_alert_by_id(alert_id)
@@ -959,11 +985,13 @@ def alerts_batch_escalate_route() -> Response:
             if not user_has_client_access(current_user.id, alert.alert_customer_id):
                 return response_error('User not entitled to escalate alerts for the client', status=403)
 
-            alert.alert_status_id = AlertStatus.query.filter_by(status_name='Merged').first().status_id
-            db.session.commit()
-            alert = call_modules_hook('on_postload_alert_escalate', data=alert)
-
             alerts_list.append(alert)
+
+        if not alerts_list:
+            return response_error('No alert found')
+
+        if _unknown_case_template(case_template_id):
+            return response_error('Invalid case template ID')
 
         # Merge alerts in the case
         case = create_case_from_alerts(alerts_list, iocs_list=iocs_import_list, assets_list=assets_import_list,
@@ -974,6 +1002,14 @@ def alerts_batch_escalate_route() -> Response:
             return response_error('Failed to create case from alert')
 
         ac_set_new_case_access(None, case.case_id, case.client_id)
+
+        merged_status_id = AlertStatus.query.filter_by(status_name='Merged').first().status_id
+        for alert in alerts_list:
+            alert.alert_status_id = merged_status_id
+        db.session.commit()
+        alerts_list = [call_modules_hook('on_postload_alert_escalate', data=alert) for alert in alerts_list]
+
+        apply_creation_tags(case)
 
         case = call_modules_hook('on_postload_case_create', data=case)
 

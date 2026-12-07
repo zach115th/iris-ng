@@ -368,7 +368,7 @@
                                    precedence over PINECONE_* env vars at this point. Empty/disabled =
                                    all RAG-grounded features fall back to model-only suggestions. #}
                                 <h2 class="mt-4">Vector Database (Pinecone) {{ help_tip('settings.pinecone') }}</h2>
-                                <p>Pinecone-hosted vector indexes used to ground AI suggestions in real Sigma rules / ATT&amp;CK techniques / Atomic Red Team tests. Defaults seed from <code>PINECONE_*</code> environment variables on first install; values here take precedence afterwards. When disabled, the ATT&amp;CK suggester, IOC noise-flagging, and case-template suggester all fall back to model-only output with no degradation in core behaviour.</p>
+                                <p>A Pinecone-hosted index of Sigma rules that grounds the ATT&amp;CK suggester, IOC noise-flagging and the case-template suggester in real detections. Defaults seed from <code>PINECONE_*</code> environment variables on first install; values here take precedence afterwards. When disabled, those features use the model alone, with no loss in core behaviour. Only the Sigma index is queried: the ATT&amp;CK and Atomic index hosts are stored for a later version and not used yet.</p>
                                 <div class="row mb-2">
                                     <div class="col-12">
                                         <div class="form-check">
@@ -405,7 +405,7 @@
                                 <div class="row mb-2">
                                     <div class="col-12">
                                         <div class="input-group mb-3">
-                                            <span class="input-group-text">ATT&amp;CK index host</span>
+                                            <span class="input-group-text">ATT&amp;CK index host <small class="text-muted ms-1">not used yet</small></span>
                                             <input class="form-control" id="pinecone_attack_host" name="pinecone_attack_host" placeholder="attack-xxxxxxx.svc.region.pinecone.io" value="{{ settings.pinecone_attack_host or '' }}">
                                         </div>
                                     </div>
@@ -413,7 +413,7 @@
                                 <div class="row mb-4">
                                     <div class="col-12">
                                         <div class="input-group mb-3">
-                                            <span class="input-group-text">Atomic index host</span>
+                                            <span class="input-group-text">Atomic index host <small class="text-muted ms-1">not used yet</small></span>
                                             <input class="form-control" id="pinecone_atomic_host" name="pinecone_atomic_host" placeholder="atomic-xxxxxxx.svc.region.pinecone.io" value="{{ settings.pinecone_atomic_host or '' }}">
                                         </div>
                                     </div>

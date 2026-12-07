@@ -89,7 +89,7 @@
     },
     "aib.confidence_threshold": {
       "title": "Confidence threshold",
-      "text": "Stored with the settings, but no AI feature reads it in this version: each feature applies its own fixed floor (for example 0.5 for IOCs extracted from notes, 0.7 for IOCs that mail triage adds to an alert). Changing it has no effect.",
+      "text": "The lowest confidence at which an IOC a model found is added without anyone reviewing it first: the IOCs mail triage adds to an alert, and those extracted when a working-timeline event is promoted. From 0 to 1; empty, or a value outside that range, means 0.70. IOCs extracted from notes keep their own 0.5 floor, because an analyst accepts each one.",
       "aka": ["threshold", "confidence"]
     },
     "aib.summary_verify": {

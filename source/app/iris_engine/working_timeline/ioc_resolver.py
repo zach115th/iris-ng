@@ -26,13 +26,15 @@ from typing import Any
 
 from app import app
 from app import db
+from app.iris_engine.ai.confidence_floor import ioc_confidence_floor
 from app.iris_engine.ai.ioc_extractor import IocExtractorError
 from app.iris_engine.ai.ioc_extractor import extract_iocs
 from app.models.cases import CaseWorkingEvent
 from app.models.models import Ioc
 
 # Tighter than the 0.5 floor used in the notes-extractor flow because
-# auto-promote bypasses analyst review. Keep this conservative.
+# auto-promote bypasses analyst review. Keep this conservative. The default of
+# Settings -> AI's confidence threshold, which sets the floor since IRIS-NG-v2.44.3.
 PROMOTE_MIN_CONFIDENCE = 0.7
 
 
@@ -103,7 +105,7 @@ def ensure_iocs_for_working_event(
     working: CaseWorkingEvent,
     *,
     user_id: int,
-    min_confidence: float = PROMOTE_MIN_CONFIDENCE,
+    min_confidence: float | None = None,
 ) -> dict[str, Any]:
     """Run the AI IOC extractor against this working event and materialize hits.
 
@@ -120,6 +122,8 @@ def ensure_iocs_for_working_event(
     failure) are caught and reported via the `error` field — promote
     must not fail just because the model is unhappy.
     """
+    if min_confidence is None:
+        min_confidence = ioc_confidence_floor(PROMOTE_MIN_CONFIDENCE)
     text = _build_extraction_text(working)
     if not text:
         return {'ioc_ids': [], 'created': [], 'reused': [], 'skipped': [], 'error': None}

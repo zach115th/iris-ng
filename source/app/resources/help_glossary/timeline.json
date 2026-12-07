@@ -307,7 +307,7 @@
     },
     "wt.panel": {
       "title": "Working timeline",
-      "text": "A staging area for bulk tool output (Hayabusa, EZ Tools / KAPE, or a master-timeline CSV), kept apart from the master timeline. Imported events wait as pending until you promote the ones that matter or reject the rest. The AI summaries and chat, the report, the graph and the case export read only the master timeline.\n\nThe number on the Working timeline button counts pending events. The panel shows at most the 500 earliest events of the chosen status; promote or reject them to bring later ones in.",
+      "text": "A staging area for bulk tool output (Hayabusa, EZ Tools / KAPE, or a master-timeline CSV), kept apart from the master timeline. Imported events wait as pending until you promote the ones that matter or reject the rest. The AI summaries and chat, the report, the graph and the case export read only the master timeline.\n\nThe number on the Working timeline button counts pending events. The panel loads 500 events of the chosen status at a time, oldest or newest first: its foot says how many of how many it shows, and Load more brings the next 500.",
       "aka": [
         "staging",
         "dual timeline",
@@ -439,7 +439,7 @@
     },
     "wt.cap": {
       "title": "25,000-event cap",
-      "text": "One import keeps at most 25,000 events. Hayabusa applies the date window and the levels first, so excluded rows never count, and stops at the cap: the result says so, gives the time of the newest event it kept and leaves this dialog open, so you can import the next window from there.\n\nEZ Tools reads only the first 25,000 rows of the file and applies the window to those; it does not report when it stopped.",
+      "text": "One import keeps at most 25,000 events. Hayabusa applies the date window and the levels first, so excluded rows never count, and stops at the cap: the result says so, gives the time of the newest event it kept and leaves this dialog open, so you can import the next window from there.\n\nEZ Tools applies the window first too and stops at the cap: the result says so and stays open. It reads the file in its own order, not by time, so it gives no time reached; narrow the window to import the rest.",
       "aka": [
         "cap",
         "limit",
@@ -451,7 +451,7 @@
     },
     "tlai.panel": {
       "title": "Timeline analysis (AI)",
-      "text": "A running AI reading of the master timeline: what it tells us, what is still uncertain, where to dig next. It sees only the timeline: the first 150 events in date order that are not false positives (title, date, tags, description, source, flag), how many events you excluded, and the case name and description. Unflagged events count as reviewed fact, flagged ones as provisional.\n\nOn opening the page it shows the last saved analysis; it checks again after an event is edited, deleted or promoted, and Re-run forces a new one.",
+      "text": "A running AI reading of the master timeline: what it tells us, what is still uncertain, where to dig next. It sees only the timeline: the first 150 events in date order that are not false positives (title, date, tags, description, source, flag), how many events you excluded, and the case name and description. Unflagged events count as reviewed fact, flagged ones as provisional.\n\nOn opening the page it shows the last saved analysis; it checks again once an event is added, edited, duplicated, flagged, deleted, imported or promoted, and Re-run forces a new one.",
       "aka": [
         "timeline analysis",
         "ai panel",

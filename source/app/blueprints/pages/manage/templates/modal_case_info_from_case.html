@@ -721,7 +721,13 @@
                                     .html('<i class="fa-solid fa-' +
                                           (s.role_suggestion === 'lead' ? 'star' : 'user') +
                                           ' me-1"></i>' + $('<span>').text(s.user_name).html() +
-                                          ' <small class="text-muted">(' + pct + '%)</small>')
+                                          ' <small class="text-muted">(' + pct + '%)</small>' +
+                                          (s.has_access === false
+                                              ? ' <span class="badge text-bg-warning ms-1 iris-team-noaccess">no access</span>'
+                                              : ''))
+                                    .attr('title', s.has_access === false
+                                        ? 'Cannot open this case: assigning does not give access - grant it under Access first.'
+                                        : '')
                                     .on('click', function () {
                                         var $sel = $('#iris-team-analysts');
                                         var cur = $sel.val() || [];

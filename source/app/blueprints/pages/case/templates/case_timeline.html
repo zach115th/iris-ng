@@ -258,6 +258,25 @@
     -ms-overflow-style: none;       /* legacy Edge / IE */
   }
   #iris-wt-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  #iris-wt-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 6px 12px 10px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  #iris-wt-more button {
+    background: rgba(139, 92, 246, 0.18);
+    border: 1px solid rgba(139, 92, 246, 0.45);
+    color: #d4c4ff;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  #iris-wt-more button:disabled { opacity: 0.6; cursor: progress; }
   /* Date divider pill — mirrors the master timeline's .time-badge.
      The outer row is a full-width positioned container that right-aligns
      the pill, so the pill sits on the rail (the rail is on the right
@@ -1091,6 +1110,8 @@ event_date,event_tz,event_title,event_category,event_content,event_raw,event_sou
             </button>
         </div>
     </div>
+    {# How many of how many, and the next page (IRIS-NG-v2.44.3); outside the list so a folded day never hides it #}
+    <div id="iris-wt-more" style="display: none;" aria-live="polite"></div>
 </div>
 
 {# iris-next: timeline AI analysis panel — auto-loads cached, refresh on demand. #}
@@ -1445,23 +1466,111 @@ window.irisWorkingTimeline = (function () {
         _renderExplanation(workingId, null);
     }
 
-    function refresh() {
+    /* The list pages (since IRIS-NG-v2.44.3; before, the panel showed the first 500 events of the status and
+     * re-sorted those 500 for Newest first): the server orders (order=asc|desc, then by id), counts (total), and
+     * Load more appends the next page below the last day. _wt_events holds every loaded event in the server's
+     * order; _wt_seq drops a reply that a newer refresh (a filter or sort change) has overtaken. */
+    var WT_PAGE = 500;
+    var WT_KEEP_MAX = 5000;  /* the list route's own cap on one request */
+    var _wt_events = [];
+    var _wt_total = 0;
+    var _wt_last_day = null;
+    var _wt_seq = 0;
+
+    function _wtStatus() {
+        return (document.getElementById('iris-wt-filter') || {}).value || 'pending';
+    }
+
+    function _wtListPath(offset, limit) {
+        return '/events?status=' + encodeURIComponent(_wtStatus()) +
+               '&order=' + (_wt_sort_dir === 'desc' ? 'desc' : 'asc') +
+               '&offset=' + offset + '&limit=' + limit;
+    }
+
+    /* Cards for `events`, continuing the day grouping from `lastDay` (null = the list's first row, which also
+     * carries the sort button). */
+    function _wtCardsHtml(events, lastDay) {
+        var html = '';
+        events.forEach(function (e) {
+            var d = new Date(e.event_date);
+            var dateKey = isNaN(d.getTime())
+                ? '—'
+                : (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '/' + d.getUTCFullYear();
+            if (dateKey !== lastDay) {
+                if (lastDay === null) {
+                    var wtSortLabel = _wt_sort_dir === 'asc' ? 'Oldest first ▲' : 'Newest first ▼';
+                    var wtSortTitle = _wt_sort_dir === 'asc' ? 'Click to show newest first' : 'Click to show oldest first';
+                    html += '<div class="iris-wt-date-row" style="display:flex;justify-content:space-between;align-items:center;">' +
+                              '<button id="iris-wt-sort-btn" class="btn btn-xs" style="font-size:10px;padding:1px 8px;background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.35);color:#d4c4ff;" title="' + wtSortTitle + '" onclick="irisWorkingTimeline.toggleSort();">' + wtSortLabel + '</button>' +
+                              '<span class="iris-wt-date-pill">' + escapeHtml(dateKey) + '</span>' +
+                            '</div>';
+                } else {
+                    html += '<div class="iris-wt-date-row">' +
+                              '<span class="iris-wt-date-pill">' + escapeHtml(dateKey) + '</span>' +
+                            '</div>';
+                }
+                lastDay = dateKey;
+            }
+            html += renderCard(e);
+        });
+        return { html: html, lastDay: lastDay };
+    }
+
+    /* Seed the in-memory explanation cache from the bulk-loaded explanations (default state HIDDEN); a
+     * re-promoted / regenerated event drops a stale one. */
+    function _wtSeedExplanations(events) {
+        events.forEach(function (e) {
+            if (e.explanation) {
+                _explanationCache[e.id] = e.explanation;
+                _explanationVisible[e.id] = false;
+            } else {
+                delete _explanationCache[e.id];
+                delete _explanationVisible[e.id];
+            }
+        });
+    }
+
+    /* The footer under the list: how many of how many, and the next page's button. */
+    function _wtRenderMore() {
+        var el = document.getElementById('iris-wt-more');
+        if (!el) return;
+        var loaded = _wt_events.length;
+        if (!loaded) { el.style.display = 'none'; el.innerHTML = ''; return; }
+        var rest = Math.max(_wt_total - loaded, 0);
+        var fmt = function (n) { return Number(n).toLocaleString('en-US'); };
+        el.innerHTML = '<span id="iris-wt-shown">Showing ' + fmt(loaded) + ' of ' + fmt(Math.max(_wt_total, loaded)) +
+                       ' event' + (Math.max(_wt_total, loaded) === 1 ? '' : 's') + '</span>' +
+                       (rest > 0
+                           ? '<button type="button" id="iris-wt-more-btn" onclick="irisWorkingTimeline.loadMore();">Load ' +
+                             fmt(Math.min(rest, WT_PAGE)) + ' more</button>'
+                           : '');
+        el.style.display = '';
+    }
+
+    /* opts.keep (after a promote / reject / reset / delete): reload as many events as were loaded, keeping the
+     * scroll position; otherwise the first page. */
+    function refresh(opts) {
         var listEl = document.getElementById('iris-wt-list');
         if (!listEl) return;
-        var status = (document.getElementById('iris-wt-filter') || {}).value || 'pending';
-        api('GET', '/events?status=' + encodeURIComponent(status))
+        var keep = !!(opts && opts.keep === true);
+        var limit = keep ? Math.min(Math.max(_wt_events.length, WT_PAGE), WT_KEEP_MAX) : WT_PAGE;
+        var scrollTop = keep ? listEl.scrollTop : 0;
+        var seq = ++_wt_seq;
+        api('GET', _wtListPath(0, limit))
             .then(function (resp) {
+                if (seq !== _wt_seq) return;
                 if (!resp.ok) {
+                    _wt_events = [];
+                    _wtRenderMore();
                     listEl.innerHTML = '<div style="color:#fca5a5; padding:16px;">Error: ' + escapeHtml((resp.json && resp.json.message) || ('HTTP ' + resp.status)) + '</div>';
                     return;
                 }
                 var data = (resp.json && resp.json.data) || resp.json || {};
                 setCounts(data.counts);
                 var events = data.events || [];
-                events.sort(function(a, b) {
-                    var da = new Date(a.event_date), db = new Date(b.event_date);
-                    return _wt_sort_dir === 'desc' ? db - da : da - db;
-                });
+                _wt_events = events.slice();
+                _wt_total = typeof data.total === 'number' ? data.total : events.length;
+                _wtRenderMore();
                 if (!events.length) {
                     listEl.innerHTML = '<div class="iris-wt-empty" style="color:#94a3b8; font-size:12px; padding:24px 8px; text-align:center;">No events at this filter.<br/><br/>' +
                         '<button type="button" style="background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(139, 92, 246, 0.45); color: #d4c4ff; padding: 5px 12px; border-radius: 999px; font-size: 11px; cursor: pointer;" onclick="irisWorkingTimeline.openImport(\'hayabusa\');">' +
@@ -1470,48 +1579,16 @@ window.irisWorkingTimeline = (function () {
                 }
                 /* Group by date so the working timeline gets the same
                  * day-divider pills the master timeline shows on the left. */
-                var html = '';
-                var lastDateKey = null;
-                events.forEach(function (e) {
-                    var d = new Date(e.event_date);
-                    var dateKey = isNaN(d.getTime())
-                        ? '—'
-                        : (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '/' + d.getUTCFullYear();
-                    if (dateKey !== lastDateKey) {
-                        if (lastDateKey === null) {
-                            var wtSortLabel = _wt_sort_dir === 'asc' ? 'Oldest first ▲' : 'Newest first ▼';
-                            var wtSortTitle = _wt_sort_dir === 'asc' ? 'Click to show newest first' : 'Click to show oldest first';
-                            html += '<div class="iris-wt-date-row" style="display:flex;justify-content:space-between;align-items:center;">' +
-                                      '<button id="iris-wt-sort-btn" class="btn btn-xs" style="font-size:10px;padding:1px 8px;background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.35);color:#d4c4ff;" title="' + wtSortTitle + '" onclick="irisWorkingTimeline.toggleSort();">' + wtSortLabel + '</button>' +
-                                      '<span class="iris-wt-date-pill">' + escapeHtml(dateKey) + '</span>' +
-                                    '</div>';
-                        } else {
-                            html += '<div class="iris-wt-date-row">' +
-                                      '<span class="iris-wt-date-pill">' + escapeHtml(dateKey) + '</span>' +
-                                    '</div>';
-                        }
-                        lastDateKey = dateKey;
-                    }
-                    html += renderCard(e);
-                });
-                listEl.innerHTML = html;
+                var built = _wtCardsHtml(events, null);
+                _wt_last_day = built.lastDay;
+                listEl.innerHTML = built.html;
+                if (keep) { listEl.scrollTop = scrollTop; }
                 /* Seed the in-memory cache from the bulk-loaded
                  * explanations so the first Explain click can show
                  * instantly without a server round-trip. Default state
                  * is HIDDEN — the analyst opens explanations on demand
                  * rather than having every card auto-show its narrative. */
-                events.forEach(function (e) {
-                    if (e.explanation) {
-                        _explanationCache[e.id] = e.explanation;
-                        _explanationVisible[e.id] = false;
-                    } else {
-                        /* Server has no cached artifact for this event.
-                         * Drop any in-memory cache too — re-promoted /
-                         * regenerated events should not show stale data. */
-                        delete _explanationCache[e.id];
-                        delete _explanationVisible[e.id];
-                    }
-                });
+                _wtSeedExplanations(events);
                 /* Hide the "Show more" affordance on cards whose body already
                  * fits inside the max-height. Without this every card shows
                  * "Show more" even when nothing is actually clipped. */
@@ -1521,6 +1598,47 @@ window.irisWorkingTimeline = (function () {
                  * measurement needs the cards visible (a display:none card
                  * measures 0/0 and every hint would vanish). */
                 if (window.irisDayFold) { window.irisDayFold.applyWorking(); }
+            });
+    }
+
+    /* The next page, appended below the last loaded day (open explanations, expanded cards and the scroll
+     * position stay as they are). */
+    function loadMore() {
+        var listEl = document.getElementById('iris-wt-list');
+        if (!listEl || _wt_events.length >= _wt_total) return;
+        var btn = document.getElementById('iris-wt-more-btn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
+        var seq = _wt_seq;
+        api('GET', _wtListPath(_wt_events.length, WT_PAGE))
+            .then(function (resp) {
+                if (seq !== _wt_seq) return;
+                if (!resp.ok) {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Load more failed - retry'; }
+                    return;
+                }
+                var data = (resp.json && resp.json.data) || resp.json || {};
+                if (data.counts) { setCounts(data.counts); }
+                var have = {};
+                _wt_events.forEach(function (e) { have[e.id] = true; });
+                /* An event that moved between two pages (a change in between) is drawn once. */
+                var added = (data.events || []).filter(function (e) { return !have[e.id]; });
+                if (typeof data.total === 'number') { _wt_total = data.total; }
+                if (!added.length) {
+                    /* Nothing new: the rest left the filter meanwhile. */
+                    _wt_total = Math.min(_wt_total, _wt_events.length);
+                    _wtRenderMore();
+                    return;
+                }
+                _wt_events = _wt_events.concat(added);
+                var built = _wtCardsHtml(added, _wt_last_day);
+                _wt_last_day = built.lastDay;
+                listEl.insertAdjacentHTML('beforeend', built.html);
+                _wtSeedExplanations(added);
+                _wtRenderMore();
+                _hideExpandHintWhenFlush(listEl);
+                if (window.irisDayFold) { window.irisDayFold.applyWorking(); }
+            }, function () {
+                if (btn) { btn.disabled = false; btn.textContent = 'Load more failed - retry'; }
             });
     }
 
@@ -1777,7 +1895,7 @@ window.irisWorkingTimeline = (function () {
                 if (data.skipped_by_level) {
                     skippedLabel += ' · ' + data.skipped_by_level + ' skipped by level';
                 }
-                if (data.truncated) {
+                if (data.truncated && src.levels) {
                     // The cap is a hard stop, not a sample: say so, say how far it
                     // got (the stored UTC string, never a Date), and say what to do.
                     var reached = data.truncated_at
@@ -1785,6 +1903,13 @@ window.irisWorkingTimeline = (function () {
                         : '';
                     skippedLabel += ' · stopped at the ' + data.cap + '-event cap' + reached +
                                     ' — narrow the window (date and time) or the levels for the rest';
+                    statusEl.style.color = '#fbbf24';
+                } else if (data.truncated) {
+                    // EZ Tools (since IRIS-NG-v2.44.3 it reports the cap, after the window): rows are read in
+                    // the file's order, not by time, so there is no "reached" time to give.
+                    skippedLabel += ' · stopped at the ' + data.cap + '-event cap (rows are read in file order,' +
+                                    ' so the rest of the file was not read) — narrow the window (date and time)' +
+                                    ' and import again for the rest';
                     statusEl.style.color = '#fbbf24';
                 }
                 statusEl.textContent = 'Imported ' + data.imported + ' event(s)' + kindLabel +
@@ -1855,8 +1980,9 @@ window.irisWorkingTimeline = (function () {
             }
             /* refresh() re-renders the list, so the disabled button vanishes
              * along with the rest of the card if the status moved off the
-             * current filter. No need to re-enable explicitly. */
-            refresh();
+             * current filter. No need to re-enable explicitly. It reloads as
+             * many events as were loaded, where the analyst was. */
+            refresh({ keep: true });
         }, function (err) {
             _setCardBusy(id, false);
             throw err;
@@ -1904,7 +2030,7 @@ window.irisWorkingTimeline = (function () {
                 alert('Error: ' + ((resp.json && resp.json.message) || ('HTTP ' + resp.status)));
                 return;
             }
-            refresh();
+            refresh({ keep: true });
         });
     }
 
@@ -1939,6 +2065,7 @@ window.irisWorkingTimeline = (function () {
             btn.textContent = _wt_sort_dir === 'asc' ? 'Oldest first ▲' : 'Newest first ▼';
             btn.title = _wt_sort_dir === 'asc' ? 'Click to show newest first' : 'Click to show oldest first';
         }
+        /* The server sorts the whole filtered list (order=); the first page in the new order. */
         refresh();
     }
 
@@ -1954,6 +2081,7 @@ window.irisWorkingTimeline = (function () {
         explain: explain,
         clearExplanation: clearExplanation,
         toggleSort: toggleSort,
+        loadMore: loadMore,
     };
 })();
 
@@ -2190,24 +2318,8 @@ window.irisTimelineAi = (function () {
 
     document.addEventListener('DOMContentLoaded', function () {
         loadCached();
-        /* Monkey-patch the master-timeline event handlers so that a
-         * successful add / update / delete kicks off a cache-aware
-         * AI re-analysis. The bundled case.timeline.js declares these
-         * as globals; we wrap them rather than modifying the bundle. */
-        function wrap(fnName) {
-            var orig = window[fnName];
-            if (typeof orig !== 'function') return;
-            window[fnName] = function () {
-                var ret = orig.apply(this, arguments);
-                /* The wrapped fns return a jQuery deferred via post_request_api.
-                 * They don't return it, but the AI refresh debounce will fire
-                 * regardless once the timeline visibly changes. Trigger the
-                 * debounced refresh and let it land after the request completes. */
-                try { refresh(); } catch (e) {}
-                return ret;
-            };
-        }
-        ['update_event', 'update_event_ext', 'delete_event', 'save_event'].forEach(wrap);
+        /* A change to the timeline asks for refresh() from case.timeline.js's success callbacks
+         * (tl_data_changed(), since IRIS-NG-v2.44.3), and a promote from the working timeline's. */
     });
 
     return { loadCached: loadCached, run: run, refresh: refresh };

@@ -62,7 +62,8 @@ PROMPT_PATH = Path(__file__).parent.parent.parent / "resources" / "ai_prompts" /
 # back to the mail rule's defaults (stated in the prompt).
 MIN_CONFIDENCE = 0.5
 
-# Promote-time bar for unreviewed IOCs (mirrors working_timeline/ioc_resolver).
+# Promote-time bar for unreviewed IOCs (mirrors working_timeline/ioc_resolver): the default of Settings -> AI's
+# confidence threshold, which sets it since IRIS-NG-v2.44.3 (confidence_floor.ioc_confidence_floor).
 IOC_MIN_CONFIDENCE = 0.7
 
 _BODY_CAP = 8000
@@ -106,11 +107,13 @@ def _extract_mail_iocs(subject: str, body: str) -> list[dict[str, Any]]:
         log.warning(f"mail triage: IOC extraction failed, continuing without IOCs: {e}")
         return []
 
+    from app.iris_engine.ai.confidence_floor import ioc_confidence_floor
+    floor = ioc_confidence_floor(IOC_MIN_CONFIDENCE)
     iocs = []
     for item in result.get('iocs') or []:
         if item.get('noise_flag'):
             continue
-        if (item.get('confidence') or 0) < IOC_MIN_CONFIDENCE:
+        if (item.get('confidence') or 0) < floor:
             continue
         tags = item.get('tags') or ''
         iocs.append({

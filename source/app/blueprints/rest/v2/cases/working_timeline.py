@@ -48,7 +48,7 @@ from app.iris_engine.utils.tracker import track_activity
 from app.iris_engine.working_timeline.asset_resolver import ensure_assets_for_working_event
 from app.iris_engine.working_timeline.ioc_resolver import ensure_iocs_for_working_event
 from app.iris_engine.working_timeline.eztools_parser import EztoolsParseError
-from app.iris_engine.working_timeline.eztools_parser import parse_eztools_csv
+from app.iris_engine.working_timeline.eztools_parser import parse_eztools_csv_ex
 from app.iris_engine.working_timeline.hayabusa_parser import HayabusaParseError
 from app.iris_engine.working_timeline.hayabusa_parser import normalize_levels
 from app.iris_engine.working_timeline.hayabusa_parser import parse_hayabusa_csv_ex
@@ -400,7 +400,8 @@ def import_eztools(case_identifier):
     the CSV is (EvtxECmd / MFTECmd $J / PECmd / Amcache / AppCompatCache /
     RBCmd / LECmd / JLECmd) by inspecting the header columns. The file may
     be gzip-compressed (detected by its magic bytes) and is streamed to the
-    parser, which stops at its row cap.
+    parser, which applies the date window and stops at its event cap; the reply
+    says whether the cap was reached (``truncated``, ``cap``).
     """
     denied = _require_full_access(case_identifier)
     if denied is not None:
@@ -422,12 +423,15 @@ def import_eztools(case_identifier):
     except _DateWindowError as exc:
         return response_api_error(str(exc))
 
+    # The window is applied by the parser, before its cap (IRIS-NG-v2.44.3: the first 25,000 rows were read, then
+    # the window applied, so a window past them imported nothing, and the reply never said the cap was reached).
     try:
-        batch_id, kind, parsed = parse_eztools_csv(csv_source, case_identifier)
+        batch_id, kind, parsed, stats = parse_eztools_csv_ex(
+            csv_source, case_identifier, begin_dt=begin_dt, end_dt=end_dt,
+        )
     except (EztoolsParseError, UploadDecodeError) as exc:
         return response_api_error(str(exc))
-
-    parsed, skipped_out_of_range = _filter_rows_by_window(parsed, begin_dt, end_dt)
+    skipped_out_of_range = stats['skipped_out_of_range']
 
     inserted = 0
     for row in parsed:
@@ -449,14 +453,18 @@ def import_eztools(case_identifier):
         )
         db.session.add(ev)
         inserted += 1
+        if inserted % 2000 == 0:
+            db.session.flush()
     db.session.commit()
 
-    window_note = ''
+    notes = []
     if skipped_out_of_range:
-        window_note = f'; {skipped_out_of_range} skipped outside the date filter'
+        notes.append(f'{skipped_out_of_range} skipped outside the date filter')
+    if stats['truncated']:
+        notes.append(f"stopped at the {stats['cap']}-event cap")
     track_activity(
         f'imported {inserted} EZ Tools ({kind}) event(s) into the working timeline '
-        f'(batch {batch_id}){window_note}',
+        f'(batch {batch_id})' + ('; ' + '; '.join(notes) if notes else ''),
         caseid=case_identifier,
     )
 
@@ -464,6 +472,11 @@ def import_eztools(case_identifier):
         'import_batch_id': str(batch_id),
         'imported': inserted,
         'skipped_out_of_range': skipped_out_of_range,
+        # The cap stopped the import (the rest of the file was not read). EZ Tools rows are in file order, not
+        # time order, so there is no 'reached' time to offer; a narrower date window is the way on.
+        'truncated': stats['truncated'],
+        'cap': stats['cap'],
+        'rows_read': stats['rows'],
         'source': 'eztools',
         'kind': kind,
     })
@@ -574,7 +587,12 @@ def list_working_events(case_identifier):
         status   one of pending / true_positive / false_positive (default: pending)
                  use 'all' to skip the filter
         source   filter by source (hayabusa, …); omit for all
-        limit    max rows (default 500)
+        limit    max rows (default 500, at most 5000)
+        offset   rows to skip (default 0)
+        order    asc (default) or desc: by event date, then id, so pages are stable
+
+    The reply's ``total`` counts the filtered events (IRIS-NG-v2.44.3: the list gave the first 500 with no
+    total, and the panel re-sorted those 500 when asked for the newest first).
     """
     denied = _require_read_access(case_identifier)
     if denied is not None:
@@ -586,14 +604,25 @@ def list_working_events(case_identifier):
         limit = min(int(request.args.get('limit', 500)), 5000)
     except (TypeError, ValueError):
         limit = 500
+    if limit < 1:
+        limit = 500  # a negative LIMIT reached the database (a 500)
+    try:
+        offset = min(max(int(request.args.get('offset', 0)), 0), 2 ** 31 - 1)
+    except (TypeError, ValueError):
+        offset = 0
+    newest_first = (request.args.get('order') or '').lower() == 'desc'
 
     q = CaseWorkingEvent.query.filter(CaseWorkingEvent.case_id == case_identifier)
     if status and status != 'all':
         q = q.filter(CaseWorkingEvent.status == status)
     if source:
         q = q.filter(CaseWorkingEvent.source == source)
-    q = q.order_by(CaseWorkingEvent.event_date.asc()).limit(limit)
-    rows = q.all()
+    total = q.count()
+    if newest_first:
+        q = q.order_by(CaseWorkingEvent.event_date.desc(), CaseWorkingEvent.id.desc())
+    else:
+        q = q.order_by(CaseWorkingEvent.event_date.asc(), CaseWorkingEvent.id.asc())
+    rows = q.offset(offset).limit(limit).all()
 
     # Lightweight summary counts so the UI can show "23 pending · 4 promoted · 2 rejected"
     # without a second round trip.
@@ -641,6 +670,9 @@ def list_working_events(case_identifier):
 
     return response_api_success({
         'events': serialized,
+        'total': total,
+        'offset': offset,
+        'order': 'desc' if newest_first else 'asc',
         'counts': {
             'pending': counts.get('pending', 0),
             'true_positive': counts.get('true_positive', 0),

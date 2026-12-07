@@ -80,7 +80,7 @@
     },
     "tpl.report_file": {
       "title": "Report template file",
-      "text": "Accepted: .docx, .md and .html (.doc uploads but cannot generate a report). In a .docx, a tag that renders Markdown, such as {{ case.description|markdown }}, must sit alone in its own paragraph. Inside running text its formatting is lost: IRIS-NG flattens it to plain text so that Word can still open the report.",
+      "text": "Accepted: .docx, .md and .html; a Word 97 .doc is refused, so re-save it as .docx first. In a .docx, a tag that renders Markdown, such as {{ case.description|markdown }}, must sit alone in its own paragraph. Inside running text its formatting is lost: IRIS-NG flattens it to plain text so that Word can still open the report.",
       "aka": [
         "docx",
         "upload",
