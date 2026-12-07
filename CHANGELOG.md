@@ -11,6 +11,62 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.44.1] — 2026-12-07
+
+Small fixes: the Pinecone API key is write-only, Search finds IOCs with no TLP, a guest's polls and resource picker in
+a war room, room tasks assigned within the room, a drive's case, a master-timeline CSV row's Source, Activities'
+Export and Copy, and the case Summary's sync. **No migration** - the database head stays at `c3f8a1d6e9b2`. The app
+image changes; the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Fixed
+- **The Pinecone API key was sent back.** Settings -> AI's Pinecone API key was in the settings API's replies (the
+  update's reply and the settings the app caches) and written into the Settings page's field, and a change of the
+  key went into the activity log, the old key and the new one (*Server settings updated*). It is write-only now, like
+  the mail passwords and the AI backend keys: the page shows a *stored* badge and an empty field, a blank or masked
+  value keeps the stored key, and the API says only whether one is stored (`pinecone_api_key_set`). A key changed
+  before this release may still be in the activity log; this release does not remove those lines.
+- **Search left out IOCs with no TLP.** An IOC with no TLP (API clients write none) was in no search result. It is
+  found now, and its TLP cell reads *-*.
+- **A guest saw *Close poll* on every guest's poll** in a war room: the page compared the poll's creator with its own
+  user id, which a guest does not have. A poll says whether it is the viewer's now (`mine`); closing one stays its
+  creator's or a lead's.
+- **A guest's resource picker offered IOCs and Assets** in a war room, which read case pages a guest never reaches
+  (*Nothing found* every time). A guest is offered Events and Tasks, and a guest who reads no case has no picker
+  button.
+- **A room task could be assigned to anyone.** Any active user of the instance was accepted as a room task's
+  assignee, and was then notified about a room they cannot open. Only a member of the room or an active guest of it
+  is accepted now, through `/task` and `/assign` too (*@login is not a member or guest of this room*), and the task
+  form lists the room's members and guests. An edit keeps the task's current assignee - an earlier assignment, a
+  member who has left, a revoked guest -, shown in the form as *Name (not in this room)*.
+- **A drive's case in Inventory.** In a drive's Edit dialog, choosing *none* never cleared its case, and picking a
+  case never set the drive *In use* (the dialog always sends the status). A different case now sets *In use*, dated
+  today, unless the same edit changes the status; *none* clears the case and its assigned date (the evidence keeps
+  its drive); a case id that names no case is refused with *Invalid case ID* (the reply carried the database's text).
+- **A master-timeline CSV row's Source.** Once promoted, a working-timeline row imported from a master-timeline CSV
+  read Source *master-csv* and made a host asset named after the CSV's `event_source` (*Hayabusa*, *Analyst*). The
+  promoted event takes the row's `event_source` as its Source, and no asset is made of it - rows staged before this
+  release included.
+- **Activities' Export and Copy buttons** were gone after the first search or page change.
+- **The case Summary** emptied its editor when another user's edit conflicted with yours, instead of loading their
+  text, and a failed save threw an error instead of showing *Error saving !*.
+- **The Change password dialog's** *Password verification* label named the password field.
+
+### Compatibility
+- The settings replies carry `pinecone_api_key_set` instead of `pinecone_api_key`. `POST /manage/settings/update`
+  with `pinecone_api_key` empty, null or `********` keeps the stored key (before: stored as sent); a key is replaced,
+  not removed - turn RAG grounding off to stop using Pinecone.
+- `POST /search` with `search_type` `ioc` also returns IOCs with no TLP, their `tlp_name` and `tlp_bscolor` null.
+- A war-room poll carries `mine`.
+- `POST /api/v2/war-rooms/<id>/room-tasks` and `PUT /api/v2/war-rooms/<id>/room-tasks/<task_id>` answer `400`
+  *Invalid assignee (not a member of this room)* for an `assignee_id` who is not a member of the room (before: any
+  active user); a task's current assignee is still accepted.
+- `PUT /api/v2/dashboard/inventory/drives/<id>`: a `case_id` of null clears the drive's case (before: ignored); a
+  different case sets the status `in_use` unless the request changes the status (before: only when it sent none); a
+  `case_id` that names no case answers `400` *Invalid case ID*. A body without `case_id` keeps the drive's case.
+- Promoting a working-timeline row imported from a master-timeline CSV: the event's `event_source` is the row's
+  (before: `master-csv`), and no asset is made of it.
+- No other route or reply changes; the database is unchanged.
+
 ## [IRIS-NG-v2.44.0] — 2026-12-07
 
 Deleting a case or an alert deletes what it holds, in one transaction, and a read-only scan finds what deletes before
