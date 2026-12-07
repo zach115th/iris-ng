@@ -11,6 +11,69 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.44.2] — 2026-12-07
+
+Small fixes: the STIX exports leave case and client names out as the MISP push does, the cluster narrative's case
+details, the cluster cards' exportable count, what an export or a push held back, the timeline's `ioc_id:` filter, the
+Assets CSV import's duplicates, a datastore file's evidence, a deleted group's case access, a customer's average case
+duration, a user delete's message, and Poll now. **No migration** - the database head stays at `c3f8a1d6e9b2`. The
+app image changes; the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Fixed
+- **The STIX exports carried case and client names.** A correlation cluster's *Export STIX* wrote the cluster's saved
+  AI narrative - its suggested campaign name and its text - into the bundle as it stood, while *Push to MISP* of the
+  same cluster removes client and case names from it. The export now redacts as the push does: the IrisMISPCluster
+  module's *Redact entity names* switch and its additional terms; indicator values are never changed. A war room's
+  *Export STIX* does the same for the room's name and export description.
+- **The cluster narrative's case details were empty.** *Analyze cluster* gave the model each case's name, customer
+  and dates, but no classification, severity or tags. The server now reads each case's details itself.
+- **A cluster card's count was not what leaves.** *N shared IOC(s)* counts every indicator two of the cluster's cases
+  hold, while the STIX export and the MISP push carry only those seen in no case outside the cluster whose TLP permits
+  sharing. When the two differ the card shows *N exportable* beside it.
+- **What an export or a push held back was not shown.** *Export STIX* (the correlation page and a war room) fetches
+  the bundle, then saves it: when nothing may be shared the page shows the server's reason (the correlation page gave
+  a failed download with no reason; the war room's link opened the refusal as a JSON page). After a download or a push
+  a warning says how many indicators were withheld on their TLP and which names may not be redacted (the push's reply
+  carried both; the correlation page showed neither, the war room the count only).
+- **The timeline filter `ioc_id:` chose no event.** It only narrowed the IOCs each card listed, as `asset_id:`
+  narrowed a card's assets. It now keeps the events linked to any of its IOCs, as `ioc:` does by value, and every card
+  lists all its links. An id that is not a number is refused instead of failing with a server error. The filter help
+  lists `ioc_id`, and the completions `ioc`, `ioc_id`, `flag` and `event_id` carry their colon.
+- **The Assets CSV import added duplicates.** A row naming an asset the case already holds (the same name, letter
+  case aside, and type), or repeating an earlier row of the file, is skipped and reported (*... already exists in this
+  case for row N*); a row missing columns no longer shifts the numbers of the rows after it.
+- **A datastore file marked *is evidence* was not registered** when the same file was evidence in another case.
+- **Deleting a group** left its members' case access as the group had given it until a *Refresh access*; it is
+  recomputed at once.
+- **A customer's average case duration** was the sum of the closed cases' durations when the customer had no open
+  case. It is the average over the closed cases that carry both dates, to one decimal.
+- **A user delete that failed** said *Cannot delete active user* whatever the reason - usually a deactivated account
+  that cases or events still name. It now says so (*... still refer to it. Keep the account deactivated instead.*) or
+  that the deletion failed.
+- **Mail rules' *Poll now* showed nothing.** The result is shown beside the button: the queued task, the server's
+  message, or that no answer came.
+
+### Compatibility
+- `GET /api/v2/correlation/clusters/<id>/stix` and `GET /api/v2/war-rooms/<id>/stix`: the campaign's name and
+  description are redacted unless the IrisMISPCluster module's redaction is switched off (it is on by default). Both
+  answer three more headers: `X-IRIS-Redaction` (`on` / `off`), `X-IRIS-Redactions` (how many texts changed) and
+  `X-IRIS-Possible-Unredacted` (the names that look like an organisation's and were left, a percent-encoded JSON list,
+  at most 20).
+- `POST /api/v2/correlation/cluster-narrative`: `case_meta` is still required but no longer read; the case details
+  come from the cases. A saved narrative is reused while its input is the same, and the input now carries each case's
+  classification, severity and tags: a narrative made before this release, or before one of those changed (the
+  campaign tag's *Apply* included), is made again at the next request (an edited one still answers `409` first).
+- `GET /case/timeline/advanced-filter`: `ioc_id` filters the events; with `asset_id` or `ioc_id` each event lists all
+  its assets and IOCs (before: only the named ones); an `asset_id` or `ioc_id` that is not a number answers `400`
+  *Invalid asset id* / *Invalid IOC id* (before: `500`).
+- `POST /case/assets/upload`: a row naming an asset the case already holds, or an earlier row's, creates nothing and
+  is reported in the reply's message.
+- `POST /datastore/file/add/<id>` and `POST /datastore/file/update/<id>` with *is evidence*: the evidence is looked up
+  in the request's case only.
+- `GET /manage/customers/<id>/cases`: `average_case_duration` as above, rounded to one decimal.
+- `POST /manage/users/delete/<id>`: the refusal's message names the reason (still `400`).
+- No other route or reply changes; the database is unchanged.
+
 ## [IRIS-NG-v2.44.1] — 2026-12-07
 
 Small fixes: the Pinecone API key is write-only, Search finds IOCs with no TLP, a guest's polls and resource picker in
