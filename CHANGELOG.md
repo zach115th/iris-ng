@@ -11,6 +11,75 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.44.3] — 2026-12-07
+
+Small fixes: alert escalation (half-finished escalations, the case's tags and classification), the AI timeline
+panel's refresh, the working-timeline panel's paging, the EZ Tools import's cap, the mail log's alert link, the
+Pinecone index fields, the AI confidence threshold, the analyst suggestions and `.doc` report templates; unused pages
+removed. **No migration** - the database head stays at `c3f8a1d6e9b2`. The app image changes; the nginx and database
+images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Fixed
+- **An escalation could stop half-way.** Escalating an alert without `case_tags`, `iocs_import_list` or
+  `assets_import_list` saved the alert *Escalated* and made the case, then failed: the alert was linked to no case and
+  the case had no access rows. A case template id that names no template made the case, then failed; one that is not a
+  number answered with the database's error text. A batch escalation saved each alert *Merged* before checking the
+  next alert's customer, so a refusal on a later alert left the earlier ones merged into no case. Every escalation (an
+  alert, several, a cluster) now checks its inputs and its alerts first, and changes an alert's status only once the
+  case exists; an absent tag or list reads as empty, and an unknown template answers *Invalid case template ID*.
+- **An escalated case skipped case creation's tags.** A case made from the form takes the customer's sector tags when
+  it has none, the CERT-XLM tag of its classification, and a warning in its activity when the customer has no sector;
+  an escalated case did none of it. The three escalations do all three now.
+- **An escalated case ignored its template's classification.** The case keeps the alert's classification; when the
+  alert has none it now takes the case template's, as a case made from the form does.
+- **The AI timeline panel re-analysed at the wrong moments.** It asked for a new analysis as an edit or a delete was
+  started - before the server answered, and for a cancelled delete too - and never after an event was added. It now
+  asks once the server has accepted the change: an event added, edited, duplicated, flagged or deleted, a verdict set
+  or a delete on several events, a CSV import. The panel itself is unchanged.
+- **The working timeline showed at most 500 events.** The panel loaded the 500 earliest events of the chosen status
+  with no total, and *Newest first* re-sorted those 500. It now shows *Showing N of M* with a *Load 500 more* button,
+  and the server sorts the whole list either way. A promote, reject, reset or delete in the panel reloads as many
+  events as were shown, not the first 500 again.
+- **The EZ Tools import's cap.** The import read the file's first 25,000 rows, then applied the date window, so a
+  window past them imported nothing, and it never said it had stopped. The window is applied first now, the cap counts
+  the events kept, and the result says when the cap stopped the import. Rows are read in the file's order, not by
+  time, so it gives no time reached: narrow the window to import the rest.
+- **The mail log's alert link** opened the alert queue unfiltered; it opens the queue filtered to that alert, as
+  Home's links do.
+- **Settings -> AI's confidence threshold changed nothing.** It now sets the lowest confidence at which an IOC a model
+  found is added without review: mail triage's IOCs on an alert, and the IOCs extracted when a working-timeline event
+  is promoted. Empty or outside 0 - 1 reads as 0.70, the fixed floor until now. IOCs extracted from notes keep their
+  own 0.5 floor, since an analyst accepts each one.
+- **The Pinecone ATT&CK and Atomic index fields** are marked *not used yet*: only the Sigma index is queried, as the
+  section's text now says.
+- **Analyst suggestions** on a case's team offered inactive accounts and service accounts. They offer active people
+  only, and mark one who cannot open the case *no access* (assigning a case gives no access to it).
+- **A `.doc` report template** uploaded, then could not generate a report (*Report error*). An upload accepts
+  `.docx`, `.md` and `.html`; a `.doc` template uploaded before answers that it must be re-saved as `.docx` and
+  uploaded again.
+
+### Removed
+- Pages and dialogs that nothing displayed: an old graph-asset dialog, the case page's former action strip, a case
+  access audit dialog, an old add-customer dialog, an earlier copy of the timeline analysis panel, and the server
+  updates dialog with its route `GET /manage/server/check-updates/modal` (the daily release check stays).
+
+### Compatibility
+- `POST /alerts/escalate/<id>`, `POST /alerts/batch/escalate` and `POST /api/v2/alert-clusters/<id>/escalate`:
+  `case_tags`, `iocs_import_list` and `assets_import_list` may be left out (`case_tags` may also be a list); a case
+  template id that names no template answers `400` *Invalid case template ID* before anything changes; the case gets
+  the customer's sector tags, the CERT-XLM tag and the missing-sector warning, and the template's classification when
+  the alert has none; a batch holding an alert the caller may not escalate changes nothing.
+- `GET /api/v2/cases/<id>/working-timeline/events`: `offset` and `order` (`asc`, the default, or `desc`; by event
+  date, then id) are read, and the reply adds `total`, `offset` and `order`; a `limit` below 1 reads as 500.
+- `POST /api/v2/cases/<id>/working-timeline/import/eztools`: the date window is applied before the 25,000-event cap;
+  the reply adds `truncated`, `cap` and `rows_read`.
+- `GET /api/v2/cases/<id>/team/suggest`: inactive and service accounts are left out; each suggestion adds
+  `has_access`; a `max` that is not a number reads as 5 (before: `500`), and `max` is kept from 1 to 20.
+- `POST /manage/templates/add`: a `.doc` file is refused. `GET /case/report/generate-investigation/<id>` and
+  `GET /case/report/generate-activities/<id>` answer `400` with the re-save message for a `.doc` template.
+- `GET /manage/server/check-updates/modal` is gone (`404`).
+- No other route or reply changes; the database is unchanged.
+
 ## [IRIS-NG-v2.44.2] — 2026-12-07
 
 Small fixes: the STIX exports leave case and client names out as the MISP push does, the cluster narrative's case
