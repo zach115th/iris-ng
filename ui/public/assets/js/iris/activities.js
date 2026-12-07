@@ -82,7 +82,10 @@ function get_activities () {
               Table.clear();
               Table.rows.add(data.data);
               Table.columns.adjust().draw();
-              Table.buttons().container().appendTo($('#activities_table_info'));
+              /* iris-ng 2.44.1 (backlog #54): the buttons go BESIDE the info line - inside it they were wiped by
+                 the next draw (DataTables rewrites the info's content on every sort, search and page), so Export
+                 and Copy were gone after the first one. Moving the same node again is a no-op. */
+              Table.buttons().container().insertBefore($('#activities_table_info'));
             hide_loader();
         }
     }).fail((data) => {

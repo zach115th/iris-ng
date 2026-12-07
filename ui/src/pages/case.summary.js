@@ -201,7 +201,9 @@ function sync_editor(no_check) {
                             editor.selectAll();
                             editor.focus();
                             document.execCommand('copy');
-                            editor.getSession().setValue(data.data.desc);
+                            // iris-ng 2.44.1: /case/summary/fetch answers case_description (this read data.data.desc,
+                            // undefined - the conflict emptied the editor instead of loading the remote text)
+                            editor.getSession().setValue(data.data.case_description);
                             $('#fetched_crc').val(data.data.crc32);
                             notify_success('Content updated with remote. Local changes copied to clipboard.');
                             $('#content_last_sync').text("Last synced: " + new Date().toLocaleTimeString());
@@ -236,8 +238,11 @@ function sync_editor(no_check) {
                                 }
                             },
                             error: function(error) {
-                                notify_error(error.responseJSON.message);
-                                ('#last_saved').text('Error saving !').addClass('text-bg-danger').removeClass('text-bg-success');
+                                // iris-ng 2.44.1: the badge line lacked its `$` (a TypeError instead of 'Error
+                                // saving !'), and a reply with no JSON (no answer, a proxy's page) threw on
+                                // `error.responseJSON.message` - notify_error() reads a request object itself.
+                                notify_error(error);
+                                $('#last_saved').text('Error saving !').addClass('text-bg-danger').removeClass('text-bg-success');
                             }
                         });
                     }

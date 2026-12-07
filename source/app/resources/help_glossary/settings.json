@@ -132,7 +132,7 @@
     },
     "settings.pinecone": {
       "title": "Vector database (Pinecone)",
-      "text": "Optional grounding. When enabled with an API key and an index host, the ATT&CK suggester, the case-template suggester and IOC extraction's noise flags first look up matching Sigma rules in your Pinecone Sigma index; when off or unreachable they use the model alone. Only the Sigma index is queried in this version; the ATT&CK and Atomic hosts are stored but unused.\n\nThe embedding model must match the one the index was built with. Unlike the AI backend keys, the Pinecone key is not write-only: it is filled into this page.",
+      "text": "Optional grounding. When enabled with an API key and an index host, the ATT&CK suggester, the case-template suggester and IOC extraction's noise flags first look up matching Sigma rules in your Pinecone Sigma index; when off or unreachable they use the model alone. Only the Sigma index is queried in this version; the ATT&CK and Atomic hosts are stored but unused.\n\nThe embedding model must match the one the index was built with. The API key is write-only, like the AI backend keys: never shown again or returned by the API once saved; the green stored badge says one is set. Leave the field blank to keep it, or type a new one to replace it; to stop using Pinecone, turn RAG grounding off.",
       "aka": ["rag", "sigma", "embeddings", "vector"]
     },
     "settings.time_nudge": {

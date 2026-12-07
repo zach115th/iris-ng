@@ -15,7 +15,10 @@ Column mapping to CaseWorkingEvent:
     event_category   → stored in event_raw (no equivalent column on CWE)
     event_content    → event_description
     event_raw        → event_raw (merged with tz/category metadata)
-    event_source     → event_source_host  (closest analogue on CWE)
+    event_source     → stored in event_raw; promote writes it back as the event's
+                        Source (iris-ng 2.44.1: it was event_source_host, so a
+                        promote made a host asset named after the source -
+                        "Hayabusa" - and the event's Source read "master-csv")
     event_assets     → stored in event_raw (assets don't auto-resolve at import;
                         analyst reviews and promotes, then links via normal flow)
     event_iocs       → stored in event_raw
@@ -161,6 +164,7 @@ def parse_master_csv(
             'event_raw_original': row.get('event_raw', ''),
             'event_assets': row.get('event_assets', ''),
             'event_iocs': row.get('event_iocs', ''),
+            'event_source': row.get('event_source', ''),
         }
 
         rows.append({
@@ -169,7 +173,7 @@ def parse_master_csv(
             'event_date': event_date,
             'event_title': title,
             'event_description': row.get('event_content', ''),
-            'event_source_host': row.get('event_source', ''),
+            'event_source_host': None,   # a master-timeline row names no host (its event_source is in event_raw)
             'severity': None,
             'event_tags': tags or None,
             'mitre_techniques': None,

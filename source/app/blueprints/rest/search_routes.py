@@ -56,6 +56,8 @@ def search_file_post():
     track_activity("started a global search for {} on {}".format(search_value, search_type))
 
     if search_type == "ioc":
+        # iris-ng 2.44.1: the TLP is an OUTER join - an IOC with no TLP (API clients write NULL, there is no
+        # default) was matched by the inner join's `ioc_tlp_id == tlp_id` and left out of every search.
         res = Ioc.query.with_entities(
                             Ioc.ioc_value.label('ioc_name'),
                             Ioc.ioc_description.label('ioc_description'),
@@ -66,15 +68,18 @@ def search_file_post():
                             Cases.name.label('case_name'),
                             Cases.case_id,
                             Client.name.label('customer_name')
+                    ).select_from(Ioc).join(
+                        Cases, Ioc.case_id == Cases.case_id
+                    ).join(
+                        Client, Client.client_id == Cases.client_id
+                    ).join(Ioc.ioc_type).outerjoin(
+                        Tlp, Ioc.ioc_tlp_id == Tlp.tlp_id
                     ).filter(
                         and_(
                             Ioc.ioc_value.like(search_value),
-                            Ioc.case_id == Cases.case_id,
-                            Client.client_id == Cases.client_id,
-                            Ioc.ioc_tlp_id == Tlp.tlp_id,
                             search_condition
                         )
-                    ).join(Ioc.ioc_type).all()
+                    ).all()
 
         files = [row._asdict() for row in res]
 

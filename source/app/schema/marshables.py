@@ -1666,8 +1666,17 @@ class ServerSettingsSchema(IrisAutoSchema):
 
     # iris-next Pinecone vector-DB settings (RAG grounding for sigma / ATT&CK /
     # atomic). Same allow-none policy as the AI backend block above.
+    # iris-ng 2.44.1: the API key is WRITE-ONLY like the mail passwords - it was
+    # dumped into the settings cache and the update reply, written into the
+    # Settings page, and a changed key reached the activity log (the update
+    # route logs the 'change' rows of a diff against this dump).
     pinecone_enabled: Optional[bool] = IrisBoolean(required=False, allow_none=True)
-    pinecone_api_key: Optional[str] = fields.String(required=False, allow_none=True)
+    pinecone_api_key: Optional[str] = fields.String(required=False, allow_none=True, load_only=True)
+    pinecone_api_key_set = fields.Method("get_pinecone_api_key_set", dump_only=True)
+
+    def get_pinecone_api_key_set(self, obj) -> bool:
+        return bool((getattr(obj, 'pinecone_api_key', None) or '').strip())
+
     pinecone_embed_model: Optional[str] = fields.String(required=False, allow_none=True)
     pinecone_sigma_host: Optional[str] = fields.String(required=False, allow_none=True)
     pinecone_attack_host: Optional[str] = fields.String(required=False, allow_none=True)

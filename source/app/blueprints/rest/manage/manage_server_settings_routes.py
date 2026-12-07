@@ -77,7 +77,8 @@ def manage_update_settings():
         # these keys, so a submitted secret cannot reach the log either.)
         # (The AI backend keys live on the ai_backend rows since 2026-10-09 and
         # go through /manage/settings/ai/backends/*, never this form.)
-        for secret_key in ('mail_imap_password', 'mail_smtp_password'):
+        # iris-ng 2.44.1: the Pinecone API key is write-only the same way.
+        for secret_key in ('mail_imap_password', 'mail_smtp_password', 'pinecone_api_key'):
             if new_settings.get(secret_key) in (None, '', '********'):
                 new_settings.pop(secret_key, None)
 

@@ -190,8 +190,9 @@ def ensure_assets_for_working_event(
         }
         (created if was_created else reused).append(info)
 
-    # 1) Host
-    host = subjects.get('host') or working.event_source_host
+    # 1) Host. iris-ng 2.44.1: never a master-timeline CSV row's event_source_host - up to 2.44.0 the CSV's
+    # event_source ("Hayabusa", "Analyst") was staged there, and a promote made a host asset of that name.
+    host = subjects.get('host') or (None if raw.get('iris_master_csv_source') else working.event_source_host)
     if host:
         host_type = _pick_host_asset_type(host)
         _materialize(

@@ -383,8 +383,8 @@
                                 <div class="row mb-2">
                                     <div class="col-8">
                                         <div class="input-group mb-3">
-                                            <span class="input-group-text">API Key</span>
-                                            <input class="form-control" id="pinecone_api_key" name="pinecone_api_key" placeholder="pcsk_..." type="password" autocomplete="off" value="{{ settings.pinecone_api_key or '' }}">
+                                            <span class="input-group-text">API Key{% if settings.pinecone_api_key %}<span class="badge text-bg-success ms-1">stored</span>{% endif %}</span>
+                                            <input class="form-control" id="pinecone_api_key" name="pinecone_api_key" placeholder="{% if settings.pinecone_api_key %}Leave blank to keep the stored key{% else %}pcsk_...{% endif %}" type="password" autocomplete="new-password" value="">
                                         </div>
                                     </div>
                                     <div class="col-4">

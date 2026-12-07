@@ -23,6 +23,7 @@ from app.blueprints.rest.endpoints import response_api_success
 from app.blueprints.rest.endpoints import response_api_error
 from app.business.dashboard_metrics import get_dashboard_metrics, get_bar_data
 from app.datamgmt.dashboard.dashboard_db import list_user_cases, list_user_tasks, list_user_reviews
+from app.datamgmt.dashboard.inventory_db import case_exists
 from app.datamgmt.dashboard.inventory_db import compute_capacity_planning
 from app.datamgmt.dashboard.inventory_db import create_drive
 from app.datamgmt.dashboard.inventory_db import delete_drive
@@ -235,6 +236,20 @@ def inventory_update(drive_id):
         clash = get_drive_by_barcode(new_bc)
         if clash is not None and clash.id != drive.id:
             return response_api_error(f'A drive with barcode "{new_bc}" already exists')
+    # iris-ng 2.44.1: a body that names `case_id` sets it - null (the Edit dialog's "none") clears the drive's case -,
+    # one that leaves it out keeps it (the evidence dialog's location save sends only physical_location). A case
+    # that does not exist is refused here: the foreign key's refusal answered with the database's text.
+    patch = {}
+    if 'case_id' in body:
+        new_case = body.get('case_id')
+        if new_case not in (None, ''):
+            try:
+                new_case = int(new_case)
+            except (TypeError, ValueError):
+                return response_api_error('Invalid case ID')
+            if not case_exists(new_case):
+                return response_api_error('Invalid case ID')
+        patch['case_id'] = new_case if new_case != '' else None
     try:
         update_drive(
             drive,
@@ -245,7 +260,7 @@ def inventory_update(drive_id):
             status=body.get('status'),
             capacity=body.get('capacity'),
             notes=body.get('notes'),
-            case_id=body.get('case_id'),
+            **patch,
         )
     except Exception as exc:
         return response_api_error(f'Failed to update drive: {exc}')

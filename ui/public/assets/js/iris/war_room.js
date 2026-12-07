@@ -250,7 +250,30 @@ function iris_wroom_render_members() {
                       '</a>'
                     : '') + '</div>';
         }).join('');
+    iris_wroom_fill_task_assignees();
     iris_wroom_render_guests();
+}
+
+/* iris-ng 2.44.1: a room task is assigned to a MEMBER of the room (or one of its guests, the 'g:<id>' options
+ * iris_wroom_render_guests() keeps) - the server refuses anyone else. The list was every user of the instance.
+ * Rebuilt from the room's members on every room load, right before iris_wroom_render_guests(), which takes the
+ * guests' options out and appends them again - after the members. */
+function iris_wroom_fill_task_assignees() {
+    var sel = document.getElementById('iris-wr-rtask-f-assignee');
+    if (!sel) return;
+    Array.prototype.slice.call(sel.options).forEach(function (o) {
+        if (o.value !== '' && o.value.indexOf('g:') !== 0) sel.removeChild(o);
+    });
+    (((IRIS_WROOM._room || {}).members) || []).filter(function (m) {
+        return m.user_id != null && m.user_login;
+    }).sort(function (a, b) {
+        return String(a.user_name || '').localeCompare(String(b.user_name || ''));
+    }).forEach(function (m) {
+        var opt = document.createElement('option');
+        opt.value = String(parseInt(m.user_id, 10));
+        opt.textContent = m.user_name + ' (' + m.user_login + ')';
+        sel.appendChild(opt);
+    });
 }
 
 /* ------------------------------------------------------------------ teams */
@@ -523,6 +546,7 @@ function iris_wroom_load_room() {
         iris_wroom_render_header();
         iris_wroom_render_members();
         iris_wroom_render_cases();
+        iris_wroom_res_button();
         return res.j;
     });
 }
@@ -586,8 +610,9 @@ function iris_wroom_render_poll(p, time) {
                 ? ' · ' + pct + '%' : '') + '</span>' +
             '</div>' + voters + '</div>';
     }).join('');
+    /* iris-ng 2.44.1: `mine` is the server's (created_by === the page's user id was null === null for a guest) */
     var closeLink = (!p.closed
-        && (iris_wroom_can('lead') || p.created_by === IRIS_WROOM._myUserId))
+        && (iris_wroom_can('lead') || p.mine === true))
         ? ' · <a href="#" class="iris-wr-poll-close" data-poll-id="' + p.id +
           '">Close poll</a>' : '';
     return '<div class="iris-wr-pollcard">' +
@@ -660,7 +685,38 @@ function iris_wroom_res_render(items) {
     });
 }
 
+/* iris-ng 2.44.1: the picker's tabs for this viewer. A guest reads no case's IOCs or assets (those two tabs call
+ * case routes a portal session never reaches - they always showed "Nothing found"), so a guest gets Events and
+ * Tasks, which read the room's own routes. */
+function iris_wroom_res_tabs() {
+    var all = [['event', 'Events'], ['ioc', 'IOCs'], ['asset', 'Assets'], ['task', 'Tasks']];
+    return IRIS_WROOM._guest ? all.filter(function (t) { return t[0] === 'event' || t[0] === 'task'; }) : all;
+}
+
+/* The tab to use: one of this viewer's (a closed set), else the first. */
+function iris_wroom_res_pick_tab(want) {
+    var tabs = iris_wroom_res_tabs();
+    var hit = tabs.find(function (t) { return t[0] === want; });
+    return hit ? hit[0] : tabs[0][0];
+}
+
+/* The composer's picker button: hidden from a guest who reads no case (a room-only guest, or no case shared) -
+ * the picker lists a case's events and tasks, and such a guest has none to pick from. */
+function iris_wroom_res_button() {
+    var btn = document.getElementById('iris-wr-resource-btn');
+    if (!btn) return;
+    var cases = ((IRIS_WROOM._room && IRIS_WROOM._room.cases) || [])
+        .filter(function (c) { return c.accessible; });
+    var hide = IRIS_WROOM._guest && !cases.length;
+    btn.style.display = hide ? 'none' : '';
+    if (hide) {
+        var pop = document.getElementById('iris-wr-resource-pop');
+        if (pop) pop.style.display = 'none';
+    }
+}
+
 function iris_wroom_res_load() {
+    IRIS_WROOM_RES.tab = iris_wroom_res_pick_tab(IRIS_WROOM_RES.tab);
     var tab = IRIS_WROOM_RES.tab;
     var cid = IRIS_WROOM_RES.caseId;
     if (!cid) { iris_wroom_res_render([]); return; }
@@ -724,10 +780,10 @@ function iris_wroom_res_open() {
     var pop = document.getElementById('iris-wr-resource-pop');
     var cases = ((IRIS_WROOM._room && IRIS_WROOM._room.cases) || [])
         .filter(function (c) { return c.accessible; });
+    IRIS_WROOM_RES.tab = iris_wroom_res_pick_tab(IRIS_WROOM_RES.tab);
     pop.innerHTML =
         '<div class="iris-wr-res-tabs">' +
-        [['event', 'Events'], ['ioc', 'IOCs'], ['asset', 'Assets'],
-         ['task', 'Tasks']].map(function (t) {
+        iris_wroom_res_tabs().map(function (t) {
             return '<button type="button" class="iris-wr-res-tab' +
                 (IRIS_WROOM_RES.tab === t[0] ? ' active' : '') +
                 '" data-tab="' + t[0] + '">' + t[1] + '</button>';
@@ -785,8 +841,10 @@ function iris_wroom_resolve_guest(handle) {
 }
 
 function iris_wroom_resolve_user(login) {
+    /* iris-ng 2.44.1: /task and /assign name a MEMBER of the room (the server refuses anyone else); this read
+       every user of the instance. */
     var l = (login || '').replace(/^@/, '').toLowerCase();
-    var u = IRIS_WROOM._users.find(function (x) {
+    var u = (((IRIS_WROOM._room || {}).members) || []).find(function (x) {
         return (x.user_login || '').toLowerCase() === l
             || (x.user_name || '').toLowerCase() === l;
     });
@@ -1008,7 +1066,7 @@ function iris_wroom_run_command(line) {
                 assigneeGuest = iris_wroom_resolve_guest(am[1]);
             }
             if (assignee === null && assigneeGuest === null) {
-                return iris_wroom_cmd_status('Unknown user or guest @' + am[1]);
+                return iris_wroom_cmd_status('@' + am[1] + ' is not a member or guest of this room');
             }
             title = am[2];
         } else if (cmd === 'assign') {
@@ -1395,9 +1453,24 @@ function iris_wroom_rt_open_modal(editing, parentFor) {
         t ? t.status : 'no_status';
     document.getElementById('iris-wr-rtask-f-due').value =
         (t && t.due_date) ? t.due_date.slice(0, 10) : '';
-    document.getElementById('iris-wr-rtask-f-assignee').value =
-        (t && t.assignee_guest_id) ? 'g:' + t.assignee_guest_id
-        : ((t && t.assignee_id) ? String(t.assignee_id) : '');
+    /* iris-ng 2.44.1: the list holds the room's members and active guests; a task assigned to someone else (before
+     * 2.44.1, or a member who has left, a guest no longer active) gets that assignee as an option of its own - a
+     * missing option read back as '' and the save cleared the assignee without a word. The server keeps an
+     * unchanged assignee. */
+    var asel = document.getElementById('iris-wr-rtask-f-assignee');
+    Array.prototype.slice.call(asel.querySelectorAll('option[data-iris-outside]')).forEach(function (o) {
+        asel.removeChild(o);
+    });
+    var want = (t && t.assignee_guest_id) ? 'g:' + parseInt(t.assignee_guest_id, 10)
+        : ((t && t.assignee_id) ? String(parseInt(t.assignee_id, 10)) : '');
+    if (want && !Array.prototype.slice.call(asel.options).some(function (o) { return o.value === want; })) {
+        var out = document.createElement('option');
+        out.value = want;
+        out.setAttribute('data-iris-outside', '1');
+        out.textContent = (t.assignee_name || 'Unknown') + ' (not in this room)';
+        asel.appendChild(out);
+    }
+    asel.value = want;
     document.getElementById('iris-wr-rtask-f-tags').value =
         t ? (t.tags || '') : '';
     $('#iris-wr-rtask-modal').modal('show');
@@ -3173,7 +3246,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .addEventListener('click', function (e) {
             var tab = e.target.closest('.iris-wr-res-tab');
             if (tab) {
-                IRIS_WROOM_RES.tab = tab.getAttribute('data-tab');
+                IRIS_WROOM_RES.tab = iris_wroom_res_pick_tab(tab.getAttribute('data-tab'));
                 this.querySelectorAll('.iris-wr-res-tab')
                     .forEach(function (t) { t.classList.remove('active'); });
                 tab.classList.add('active');
@@ -4409,15 +4482,16 @@ document.addEventListener('DOMContentLoaded', function () {
             var users = (Array.isArray(data) ? data : [])
                 .filter(function (u) { return !u.is_service_account; });
             IRIS_WROOM._users = users;   /* @login resolution, add-member
-                                            modal, task assignee pickers */
-            var asel = document.getElementById('iris-wr-rtask-f-assignee');
+                                            modal, the task list's assignee filter */
+            /* iris-ng 2.44.1: the task form's assignee list is the room's members
+               (iris_wroom_fill_task_assignees), no longer every user; the filter keeps
+               every user, so tasks assigned before 2.44.1 can still be found. */
             var fsel = document.getElementById('iris-wr-rt-fassignee');
             users.forEach(function (u) {
                 var opt = document.createElement('option');
                 opt.value = u.user_id;
                 opt.textContent = u.user_name + ' (' + u.user_login + ')';
-                asel.appendChild(opt);
-                fsel.appendChild(opt.cloneNode(true));
+                fsel.appendChild(opt);
             });
         });
     (IRIS_WROOM._guest ? Promise.resolve({data: []})
@@ -4638,7 +4712,9 @@ function iris_wroom_render_guests() {
           (hasHelp ? IrisHelp.icon('guest.room_address') : '') + '</div>'
         : '';
     /* Guests are assignable: refresh the 'g:<id>' options on both task
-       assignee selects (users arrive from the analyst-skills fetch). */
+       assignee selects (the form's users are the room's members -
+       iris_wroom_fill_task_assignees; the filter's arrive from the
+       analyst-skills fetch). */
     ['iris-wr-rtask-f-assignee', 'iris-wr-rt-fassignee'].forEach(function (id) {
         var sel = document.getElementById(id);
         if (!sel) return;

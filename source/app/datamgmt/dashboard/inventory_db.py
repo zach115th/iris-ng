@@ -190,20 +190,38 @@ def create_drive(barcode, label=None, serial_number=None, physical_location=None
     return drive
 
 
+def case_exists(case_id) -> bool:
+    """iris-ng 2.44.1: the drive update checks a case id before the foreign key refuses it (with the database's
+    text in the reply)."""
+    return db.session.get(Cases, int(case_id)) is not None
+
+
 def update_drive(drive, **fields):
-    """Patch mutable fields. Assigning a case flips status→in_use + stamps
-    date_assigned (unless an explicit status is given)."""
+    """Patch mutable fields (a None value leaves its field as it is). Assigning a different case flips
+    status→in_use + stamps date_assigned, unless the same patch CHANGES the status; `case_id=None` clears the
+    drive's case and its date_assigned (its evidence rows keep their drive link - wipe_drive unlinks them).
+
+    iris-ng 2.44.1: the Inventory page's Edit dialog always sends the status the drive already has, so picking a
+    case never set it in use ('status' was always in fields), and choosing "none" never cleared the case (a None
+    case_id was skipped like every other None)."""
     prev_case = drive.case_id
+    prev_status = drive.status
     for key in ('barcode', 'label', 'serial_number', 'physical_location', 'capacity', 'notes',
-                'created_by', 'case_id', 'status'):
+                'created_by', 'status'):
         if key in fields and fields[key] is not None:
             value = fields[key].strip() if key == 'barcode' else fields[key]
             setattr(drive, key, value)
 
-    if 'case_id' in fields and fields['case_id'] and fields['case_id'] != prev_case:
-        drive.date_assigned = datetime.utcnow()
-        if 'status' not in fields:
-            drive.status = 'in_use'
+    if 'case_id' in fields:
+        new_case = fields['case_id']
+        if new_case is None or new_case == '':
+            drive.case_id = None
+            drive.date_assigned = None
+        elif int(new_case) != prev_case:
+            drive.case_id = int(new_case)
+            drive.date_assigned = datetime.utcnow()
+            if fields.get('status') is None or fields.get('status') == prev_status:
+                drive.status = 'in_use'
 
     if drive.status not in VALID_STATUSES:
         drive.status = 'wiped'

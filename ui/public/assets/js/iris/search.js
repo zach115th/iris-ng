@@ -60,6 +60,8 @@ Table_1 = $("#file_search_table_1").DataTable({
       { "data": "tlp_name",
         "render": function(data, type, row, meta) {
             if (type === 'display') {
+                /* iris-ng 2.44.1: an IOC with no TLP is in the results now (the search joined the TLP inner) */
+                if (!data) { return '<span class="text-muted">-</span>'; }
                 data = sanitizeHTML(data);
                 data = '<span class="badge text-bg-'+ iris_escape(row['tlp_bscolor']) +' ms-2">tlp:' + data + '</span>';
             }

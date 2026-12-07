@@ -705,7 +705,14 @@ def promote_working_event(case_identifier, working_id):
     # from event_raw. Falls back to the source name if the parser didn't
     # populate it (older rows, future ingest sources without that field).
     raw = working.event_raw or {}
-    event_source = raw.get('windows_event_source') or working.source
+    if raw.get('iris_master_csv_source'):
+        # iris-ng 2.44.1: a master-timeline CSV row gives back the event_source it was exported with (in event_raw
+        # since 2.44.1; a row staged before is the one whose event_source_host holds it) - the event read
+        # "master-csv" and the source became a host asset (asset_resolver skips it now).
+        csv_source = raw['event_source'] if 'event_source' in raw else working.event_source_host
+        event_source = str(csv_source or '').strip() or working.source
+    else:
+        event_source = raw.get('windows_event_source') or working.source
 
     promoted = CasesEvent()
     promoted.case_id = case_identifier

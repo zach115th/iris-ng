@@ -1000,20 +1000,32 @@ ROOM_TASK_STATUSES = ('no_status', 'todo', 'in_progress', 'on_hold',
                       'done', 'cancelled')
 
 
-def _check_assignee(assignee_id):
+def _check_assignee(room, assignee_id, current_id=None):
+    """An active user who is a MEMBER of the room, else an error. iris-ng 2.44.1: any active user was accepted, and
+    an assignee outside the room was sent a task_assigned notification for a room they cannot open. A task's
+    current assignee is kept as it is (one assigned before 2.44.1, or a member who has left since) - only a
+    change is checked."""
     if assignee_id is None:
         return None
-    target = db.session.get(User, int(assignee_id))
+    uid = int(assignee_id)
+    if current_id is not None and uid == current_id:
+        return uid
+    target = db.session.get(User, uid)
     if target is None or not target.active:
         raise BusinessProcessingError('Invalid assignee')
-    return int(assignee_id)
+    if WarRoomMember.query.filter_by(room_id=room.id, user_id=uid).first() is None:
+        raise BusinessProcessingError('Invalid assignee (not a member of this room)')
+    return uid
 
 
-def _check_assignee_guest(room, guest_id):
+def _check_assignee_guest(room, guest_id, current_id=None):
     """An ACTIVE guest of THIS room, else an error (maintainer 2026-09-30:
-    room tasks may be assigned to guests)."""
+    room tasks may be assigned to guests). iris-ng 2.44.1: the task's current guest assignee is kept as it is (an
+    edit of a task whose guest was revoked since), as `_check_assignee` keeps its current user."""
     if guest_id is None:
         return None
+    if current_id is not None and int(guest_id) == current_id:
+        return current_id
     from app.business.war_room_guests import guest_is_active
     g = db.session.get(WarRoomGuest, int(guest_id))
     if g is None or g.room_id != room.id or not guest_is_active(g, room):
@@ -1047,7 +1059,7 @@ def add_room_task(room, title, actor_id, assignee_id=None, description=None,
         raise BusinessProcessingError('Invalid status')
     if assignee_id and assignee_guest_id:
         raise BusinessProcessingError('A task has one assignee: a user or a guest')
-    assignee_id = _check_assignee(assignee_id)
+    assignee_id = _check_assignee(room, assignee_id)
     assignee_guest_id = _check_assignee_guest(room, assignee_guest_id)
     if parent_task_id:
         parent = db.session.get(WarRoomTask, int(parent_task_id))
@@ -1112,7 +1124,8 @@ def set_room_task(room, task_id, actor_id, status=None, assignee_id=None,
     if assignee_guest_id is not None:
         # Assigning a guest replaces a user assignee and vice versa (one
         # assignee per task); 0 / '' clears the guest assignee.
-        new_guest = _check_assignee_guest(room, assignee_guest_id) if assignee_guest_id else None
+        new_guest = (_check_assignee_guest(room, assignee_guest_id, task.assignee_guest_id)
+                     if assignee_guest_id else None)
         changed_guest = new_guest != task.assignee_guest_id
         task.assignee_guest_id = new_guest
         if new_guest:
@@ -1121,7 +1134,7 @@ def set_room_task(room, task_id, actor_id, status=None, assignee_id=None,
                 db.session.flush()
                 _email_task_to_guest(room, task, new_guest)
     if assignee_id is not None:
-        new_assignee = _check_assignee(assignee_id) if assignee_id else None
+        new_assignee = _check_assignee(room, assignee_id, task.assignee_id) if assignee_id else None
         changed = new_assignee != task.assignee_id
         task.assignee_id = new_assignee
         if new_assignee:
@@ -1257,6 +1270,10 @@ def serialize_poll(poll, viewer_id, viewer_guest_id=None):
         'closes_at': poll.closes_at,
         'created_by': poll.created_by,
         'created_by_name': actor_label(poll.creator, poll.creator_guest, None),
+        # iris-ng 2.44.1: whether the VIEWER started it (close_poll's own rule, a lead aside). The page compared
+        # created_by with its own user id - null for every guest, so a guest saw "Close poll" on every guest's poll.
+        'mine': ((viewer_id is not None and poll.created_by == viewer_id)
+                 or (viewer_guest_id is not None and poll.created_by_guest_id == viewer_guest_id)),
         'total_voters': voters_total,
         'options': [{
             'id': o.id, 'text': o.text,
