@@ -17,10 +17,10 @@ psycopg[binary]==3.3.9
 packaging==26.4
 requests==2.34.2
 # Pinned here so it is tracked (requests and email-validator depend on it)
-idna==3.20
+idna==3.21
 # The asyncio extra keeps greenlet, which 2.1 no longer installs by default:
 # graphene-sqlalchemy imports sqlalchemy.ext.asyncio
-SQLAlchemy[asyncio]==2.1.9
+SQLAlchemy[asyncio]==2.1.10
 SQLAlchemy-Utils==0.43.0
 urllib3==2.8.0
 Werkzeug==3.1.9
@@ -36,13 +36,13 @@ python-dateutil==2.9.0.post0
 pyzipper==0.4.0
 pycryptodomex==3.24.2
 # ICS form export: fills the bundled FEMA PDFs (business/war_room_ics_pdf.py)
-pypdf==7.2.0
+pypdf==7.3.0
 # Vulnerability catalogue: CVSS 2.0 / 3.x / 4.0 base scores from a vector (business/vulnerabilities.py)
 cvss==3.6
 PyJWT==2.15.1
 cryptography>=50.0.2
 ldap3==2.9.1
-pyotp==2.12.2
+pyotp==2.12.4
 graphene==3.4.3
 # /graphql runs on it directly (app/blueprints/graphql/graphql_view.py); graphene 3.4.3 needs <3.3
 graphql-core==3.2.14
@@ -50,7 +50,7 @@ qrcode[pil]==8.2
 dictdiffer==0.10.0
 # OpenID Connect sign-in (since IRIS-NG-v2.27.0; oic 1.7.0 before it); joserfc is Authlib's JOSE library,
 # pinned here so it is tracked
-Authlib==1.9.10
+Authlib==1.9.11
 joserfc==1.8.0
 # The newest release; there is no 3.0.0 final yet
 graphene-sqlalchemy==3.0.0rc2
