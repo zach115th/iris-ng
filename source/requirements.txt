@@ -40,7 +40,7 @@ pypdf==7.2.0
 # Vulnerability catalogue: CVSS 2.0 / 3.x / 4.0 base scores from a vector (business/vulnerabilities.py)
 cvss==3.6
 PyJWT==2.15.1
-cryptography>=50.0.2
+cryptography>=51.0.1
 ldap3==2.9.1
 pyotp==2.12.2
 graphene==3.4.3
