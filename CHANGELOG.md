@@ -11,6 +11,55 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.44.4] — 2026-12-14
+
+A dependency release: the Python packages, the chart and timeline libraries, and the guest-portal tunnel agent.
+**No migration** - the database head stays at `c3f8a1d6e9b2`. The app image and the tunnel agent change; the nginx and
+database images and the chart's templates do not.
+
+### Changed
+- **SQLAlchemy 2.1.9 → 2.1.10** (Dependabot #219). Fixes an SQL injection through a name taken from user input
+  (GHSA-r8f3-r58r-x62g, high). It needs a schema translate map, SQL Server, psycopg2 or PyMySQL; IRIS uses none of them
+  and takes the names in its SQL from fixed lists. A bulk update also no longer leaves a loaded object holding values
+  its row does not have.
+- **Authlib 1.9.10 → 1.9.11** (#219), which handles OpenID Connect sign-in. Fixes GHSA-j9px-qhmf-w8c3,
+  GHSA-vg67-6p2g-mfhc, GHSA-7j7q-pr24-2r3f (high) and GHSA-2c3j-qwxw-7hg9; IRIS's sign-in uses none of the affected
+  parts. Signing in and out behaves as before.
+- **pypdf 7.2.0 → 7.3.1** (#219, past the 7.3.0 it proposed), which fills the ICS forms. Fixes GHSA-q6rc-4jr6-xr5p and
+  GHSA-qhwx-25gm-r8w7, memory use while reading a crafted PDF; IRIS opens only the forms it ships. The seven exported
+  forms look the same.
+- **pyotp 2.12.2 → 2.12.4** (#219), behind MFA's one-time codes. It accepts a stored secret of 80 bits or more again
+  (112 since 2.12.0), so an account holding one of 80 to 111 bits no longer needs *Reset MFA*, and it logs a warning for
+  one below 128 bits - the length, never the secret. The secrets IRIS makes have 160 bits.
+- **idna 3.20 → 3.21** (#219): international host names in URLs and e-mail addresses. Nothing IRIS does changes.
+- **cryptography: at least 51.0.1** (#220; 50.0.2 before), behind encrypted case exports (`.iris-case`), the signature
+  on the data handed to modules and the token checks at OpenID Connect sign-in. An export made by an earlier release
+  opens, and an earlier release opens one made by this release.
+- **Chart.js 4.6.2 → 4.6.3 and vis-timeline 8.5.6 → 8.6.0** (Dependabot #218): the charts of Metrics, Inventory and the
+  custom dashboards, and the visual timeline. Both draw as before.
+- The UI's build: svelte 5.60.2, vite 8.4.1, vite-plugin-svelte 7.3.3; `deepmerge` is no longer installed.
+- **The guest-portal tunnel agent: Alpine 3.24 → 3.25** (Dependabot #216) **and cloudflared 2026.11.2 → 2026.12.0**
+  (#217). Alpine 3.25 carries the fixes of OpenSSL, BusyBox and zlib that 3.24 lacked. cloudflared fixes a crash from a
+  WebSocket frame that declares a huge length (GO-2026-6940), which the portal was not exposed to; a named tunnel
+  refused at its connection limit now ends cloudflared, and the agent starts it again and shows the reason in
+  Settings → Guest Portal.
+
+### Compatibility
+- The API is unchanged.
+- **Building the tunnel agent now downloads its packages from `cdn.alpinelinux.org`** (`dl-cdn.alpinelinux.org`
+  before). A host whose outbound traffic is filtered needs the new name. Only an install that uses the guest portal's
+  tunnel builds the agent.
+- For a custom module: cryptography 51 deprecates DSA and refuses more malformed certificates.
+- Packages that IRIS does not pin (msal, python-engineio and python-socketio among them) are taken at their newest when
+  an image is built, so they can be newer than 2.44.3's too.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.44.4`, the 2.44.4 images, or chart 1.44.4. No migration. `scripts/update.sh`
+  rebuilds the tunnel agent when the guest portal's tunnel is set up. An install on 2.43.x or earlier also takes
+  2.44.0 - 2.44.3's changes (their entries below).
+
+---
+
 ## [IRIS-NG-v2.44.3] — 2026-12-07
 
 Small fixes: alert escalation (half-finished escalations, the case's tags and classification), the AI timeline
