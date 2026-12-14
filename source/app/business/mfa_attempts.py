@@ -43,7 +43,7 @@ def _minutes_left(until: datetime | None, now: datetime) -> int:
 def secret_usable(secret: str | None) -> bool:
     """Can a code ever be checked against this stored secret?
 
-    pyotp (2.12+) refuses a secret that is not Base32 or decodes to fewer than 112 bits. IRIS has
+    pyotp (2.12.3+) refuses a secret that is not Base32 or decodes to fewer than 80 bits. IRIS has
     always generated 160-bit secrets, but an account holding a shorter or damaged one can never
     pass the second factor: its MFA has to be reset by an administrator (Reset MFA), and the
     verification page says so instead of counting wrong codes.

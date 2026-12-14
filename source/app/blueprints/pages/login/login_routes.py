@@ -358,7 +358,7 @@ def mfa_verify():
     form = MFASetupForm()
     form.user_password.data = 'not required for verification'
 
-    # iris-ng: a stored secret no code can match (shorter than 112 bits, or damaged) is not a wrong
+    # iris-ng: a stored secret no code can match (shorter than 80 bits, or damaged) is not a wrong
     # code: say that an administrator must reset the account's MFA, and count no attempt.
     if not secret_usable(user.mfa_secrets):
         track_activity(f'MFA verification impossible for user {user.user}: the stored MFA secret is not accepted, '
