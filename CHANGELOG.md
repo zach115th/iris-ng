@@ -11,6 +11,40 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.45.0] — 2026-12-14
+
+Logged time reaches webhooks: a module hook of its own when a time entry is added, changed or deleted, and the case's
+total in the case data. **No migration** - the database head stays at `c3f8a1d6e9b2`. Only the app image changes; the
+nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Added
+- **A module hook for logged time, `on_postload_case_time_update`** (#221). Adding, changing or deleting a time entry
+  fired no hook, so a sync of a case to another system (Jira, for example) saw logged time only when something else on
+  the case changed. One hook covers the three; its data is the case, as for `on_postload_case_update`. It fires after
+  the entry is saved, stays silent when an edit changed nothing, and a failing module never undoes the saved time.
+  `on_postload_case_update` is not fired for time: the MISP sync listens to it, and would refresh the case's MISP event
+  for every entry.
+- **The case data carries `total_minutes`** (#221): the minutes logged on the case, 0 when none - the number
+  `GET /api/v2/cases/<id>/time-entries` returns. Webhooks get it in the body of every case hook, and it is in
+  `GET /case/meta`, the case lists, the JSON export and a report template's data (`{{ case.total_minutes }}`). It is
+  read-only, and hourly rates and costs are not part of it.
+
+### Fixed
+- Changing or deleting a time entry that does not exist, and logging time on a case that does not exist, answered 500.
+  They answer 404.
+
+### Compatibility
+- **API:** every existing call answers as before, apart from the 404s above; the case data gains one field.
+- **To receive logged time**, add `on_postload_case_time_update` to a webhook's `trigger_on` (Settings → Modules →
+  IrisWebHooks). A webhook on `all` or `all_update` gets it too, once that configuration has been
+  saved again: the module registers to hooks when it is saved.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.45.0`, the 2.45.0 images, or chart 1.45.0. No migration. An install on 2.43.x or
+  earlier also takes 2.44.0 - 2.44.4's changes (their entries below).
+
+---
+
 ## [IRIS-NG-v2.44.4] — 2026-12-14
 
 A dependency release: the Python packages, the chart and timeline libraries, and the guest-portal tunnel agent.
