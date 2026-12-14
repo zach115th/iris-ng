@@ -57,6 +57,7 @@ from app.datamgmt.datastore.datastore_db import datastore_get_standard_path
 from app.datamgmt.manage.manage_attribute_db import merge_custom_attributes
 from app.datamgmt.manage.manage_tags_db import add_db_tag
 from app.datamgmt.case.case_iocs_db import get_ioc_links
+from app.datamgmt.case.case_time_db import case_totals_minutes
 from app.iris_engine.access_control.utils import ac_mask_from_val_list
 from app.models.models import AnalysisStatus
 from app.models.models import CaseAiArtifact
@@ -2818,6 +2819,9 @@ class CaseDetailsSchema(IrisAutoSchema):
     the card displays it (analyst edit over model text), None when none was
     generated. Module hooks dump this schema, so a webhook consumer reads the
     summary from the case payload without a second call. Dump-only, additive.
+
+    iris-ng #221: carries ``total_minutes`` the same way - the time logged on
+    the case, 0 when none.
     """
     client = ma.Nested(CustomerSchema)
     owner = ma.Nested(UserSchema, only=['id', 'user_name', 'user_login', 'user_email'])
@@ -2855,6 +2859,13 @@ class CaseDetailsSchema(IrisAutoSchema):
     # like executive_summary, prefetched for many= dumps.
     summary_status = ma.Method('get_summary_status')
     summary_questions_open = ma.Method('get_summary_questions_open')
+    total_minutes = ma.Method('get_total_minutes')
+
+    def get_total_minutes(self, obj):
+        cache = getattr(self, '_total_minutes', None)
+        if cache is None:
+            cache = case_totals_minutes([obj.case_id])
+        return cache.get(obj.case_id, 0)
 
     def get_executive_summary(self, obj):
         cache = getattr(self, '_executive_summaries', None)
@@ -2889,11 +2900,13 @@ class CaseDetailsSchema(IrisAutoSchema):
         arts = newest_summary_artifacts(ids)
         self._executive_summaries = {i: (arts[i].display_content if i in arts else None) for i in ids}
         self._summary_states = summary_states_for_artifacts(arts, ids)
+        self._total_minutes = case_totals_minutes(ids)
         try:
             return super().dump(items if many else obj, many=many)
         finally:
             self._executive_summaries = None
             self._summary_states = None
+            self._total_minutes = None
 
     class Meta:
         model = Cases

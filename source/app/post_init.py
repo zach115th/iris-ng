@@ -430,6 +430,8 @@ def create_safe_hooks():
 
     create_safe(db.session, IrisHook, hook_name='on_postload_case_update',
                 hook_description='Triggered on case update, after commit in DB')
+    create_safe(db.session, IrisHook, hook_name='on_postload_case_time_update',
+                hook_description='Triggered when time is logged, edited or deleted on a case, after commit in DB')
 
     create_safe(db.session, IrisHook, hook_name='on_manual_trigger_case',
                 hook_description='Triggered upon user action')

@@ -69,13 +69,27 @@ def list_case_time_entries(case_id: int):
     return [serialize_time_entry(e) for e in entries]
 
 
-def case_total_minutes(case_id: int) -> int:
-    total = (
-        db.session.query(db.func.coalesce(db.func.sum(CaseTimeEntry.minutes), 0))
-        .filter(CaseTimeEntry.case_id == case_id)
-        .scalar()
+def case_totals_minutes(case_ids) -> dict:
+    """{case_id: logged minutes} in ONE statement; a case with no entry is 0.
+    Backs ``CaseDetailsSchema.total_minutes``, so a list of cases costs one
+    query, not one per case (iris-ng #221)."""
+    ids = sorted({i for i in case_ids if i is not None})
+    totals = {i: 0 for i in ids}
+    if not ids:
+        return totals
+    rows = (
+        db.session.query(CaseTimeEntry.case_id, db.func.sum(CaseTimeEntry.minutes))
+        .filter(CaseTimeEntry.case_id.in_(ids))
+        .group_by(CaseTimeEntry.case_id)
+        .all()
     )
-    return int(total or 0)
+    for case_id, minutes in rows:
+        totals[case_id] = int(minutes)
+    return totals
+
+
+def case_total_minutes(case_id: int) -> int:
+    return case_totals_minutes([case_id]).get(case_id, 0)
 
 
 def fmt_minutes(mins) -> str:
