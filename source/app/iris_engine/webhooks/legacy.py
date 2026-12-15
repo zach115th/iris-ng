@@ -48,7 +48,6 @@ _SUMMARY = {'markdown': '{{ summary_markdown }}', 'markdown_slack': '{{ summary_
             'html': '{{ summary_html }}'}
 _TITLE = "[{{ case.name or 'N/A' }}] {{ event_label }}"
 _PLACEHOLDER = re.compile(r'%(?:TITLE|DESCRIPTION|FILE)%')
-_PATH = re.compile(r'\$\{\{(.*?)\}\}')
 _SECRET_HEADER = re.compile(r'auth|token|key|secret|pass|cookie|signature|credential', re.IGNORECASE)
 _SAFE_KEY = re.compile(r'[^\'"\\{}%\r\n]+')
 _JINJA = re.compile(r'\{(?=[{%#])|\{$')
@@ -131,6 +130,30 @@ def _split(pattern, text):
     return [p for p in out if p[0]]
 
 
+def _split_paths(text):
+    """[(piece, its path or None)] for the module's ${{ path }}: up to the first }} on the same line.
+
+    One pass (code scanning #59): a pattern restarted at every ${{ that no }} closes on its line, a time that grows
+    with the square of the line. A ${{ no }} closes on its line leaves the rest of that line as text, as before.
+    """
+    out, at, i = [], 0, 0
+    while True:
+        start = text.find('${{', i)
+        if start < 0:
+            break
+        eol = text.find('\n', start)
+        eol = len(text) if eol < 0 else eol
+        close = text.find('}}', start + 3, eol)
+        if close < 0:
+            i = eol
+            continue
+        out.append((text[at:start], None))
+        out.append((text[start:close + 2], text[start + 3:close]))
+        at = i = close + 2
+    out.append((text[at:], None))
+    return [p for p in out if p[0]]
+
+
 class _Body:
     """One body being translated. `kinds` = the object types its events are about."""
 
@@ -171,9 +194,9 @@ class _Body:
             return _template(parts)
         if '${{' in value:
             parts = []
-            for piece, found in _split(_PATH, value):
-                expression = self.expression(found.group(1)) if found is not None else None
-                if found is None:
+            for piece, path in _split_paths(value):
+                expression = self.expression(path) if path is not None else None
+                if path is None:
                     parts.append((piece, False))
                 elif expression is not None:
                     parts.append(('{{ (%s) | string }}' % expression, True))

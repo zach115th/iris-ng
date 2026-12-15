@@ -57,7 +57,6 @@ from app.models import webhook_vocab as wv
 RENDER_SECONDS = 5.0
 HEADER_NAME = re.compile(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,128}")
 _HOST_PART = re.compile(r'(https?://[^/?#\s]+)(.*)', re.DOTALL | re.IGNORECASE)
-_ONE_EXPRESSION = re.compile(r'\s*\{\{((?:(?!\{\{|\}\}|\{%).)*)\}\}\s*', re.DOTALL)
 _SECRET_NAME = re.compile(r'(key|token|secret|sig|signature|password|pass|pwd|code|auth)$', re.IGNORECASE)
 
 # One value of a webhook with its secrets opened. `query` / `headers` = [(name, value, is_secret)].
@@ -198,12 +197,26 @@ def check_syntax(template, what):
         raise RenderError('The %s template: %s' % (what, _problem(e))) from e
 
 
+def _single_expression(value):
+    """The expression of a text that is one {{ ... }} and nothing else, around it only white space; else None.
+
+    Plain string tests, no pattern (code scanning #59): the inside holds no {{, }} or {%, and does not end with }.
+    """
+    text_ = value.strip()
+    if len(text_) < 4 or not text_.startswith('{{') or not text_.endswith('}}'):
+        return None
+    inner = text_[2:-2]
+    if '{{' in inner or '}}' in inner or '{%' in inner or inner.endswith('}'):
+        return None
+    return inner
+
+
 def _json_leaf(value, values, limit):
-    single = _ONE_EXPRESSION.fullmatch(value)
+    single = _single_expression(value)
     if single is None:
         return render_text(value, values, limit=limit) if '{{' in value or '{%' in value else value
     try:
-        result = _TEXT.compile_expression(single.group(1), undefined_to_none=True)(**values)
+        result = _TEXT.compile_expression(single, undefined_to_none=True)(**values)
         return json.loads(_dumps(result))
     except Exception as e:  # noqa: BLE001
         raise RenderError('The body template: %s in "%s"' % (_problem(e), value.strip()[:80])) from e
