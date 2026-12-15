@@ -404,11 +404,20 @@
     },
     "search.page": {
       "title": "Search across cases",
-      "text": "Searches every case on this server at once, whatever case you are in and whether or not you can open it; the search_across_cases permission is what gives you this page. Each search is written to the activity log with the term you searched. Results name the case and customer they come from.",
+      "text": "Searches every case on this server at once, whatever case you are in and whether or not you can open it, or only the cases you pick under Search in cases; the search_across_cases permission is what gives you this page. Each search is written to the activity log with the term you searched and the cases you picked. Results name the case and customer they come from.",
       "aka": [
         "global search",
         "find",
         "context-free"
+      ]
+    },
+    "search.cases": {
+      "title": "Search in cases",
+      "text": "Narrows the search to the cases you pick. Pick none to search every case. The list offers the same cases the search covers, open ones first; type part of a case name, its number (30 or #30), its SOC ID or its customer to find one. Current case adds the case you opened this page from; Search all cases clears your picks. The line above the results says what the last search covered.",
+      "aka": [
+        "case selector",
+        "narrow search",
+        "case filter"
       ]
     },
     "search.scope": {
@@ -417,7 +426,7 @@
       "items": [
         {
           "name": "IOC",
-          "text": "The exact IOC value, case-sensitive: add % for a partial match (%evil% finds every value containing evil). IOCs with no TLP set are not found."
+          "text": "The exact IOC value, case-sensitive: add % for a partial match (%evil% finds every value containing evil)."
         },
         {
           "name": "Notes",

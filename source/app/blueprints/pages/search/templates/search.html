@@ -4,6 +4,12 @@
 
 {% block stylesheets %}
 <link href="/static/assets/css/buttons.bootstrap5.min.css" rel="stylesheet">
+<style>
+    /* iris-ng 2026-12-15: the case picker and its two shortcuts on one line */
+    .iris-search-cases-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+    .iris-search-cases-row > .bootstrap-select { width: 32rem; max-width: 100%; }
+    #search_cases_current { max-width: 32rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
 {% endblock stylesheets %}
 
 {% block content %}
@@ -22,6 +28,19 @@
                         <div class="input-group">
                             {{ form.search_value(placeholder="Search term - You can use % as a wilcard.   Search is context-free." , class="form-control", type="text") }}
                             <button type="button" class="btn btn-sm btn-outline-success" id="submit_search">Search</button>
+                        </div>
+                        {# iris-ng 2026-12-15: narrow a search to some cases; none picked = every case #}
+                        <div class="form-group" id="search_cases_group">
+                            <label class="form-label" for="search_cases">Search in cases</label>{{ help_tip('search.cases', cls='me-3') }}
+                            <div class="iris-search-cases-row">
+                                <select id="search_cases" multiple title="All cases" aria-label="Cases to search in"></select>
+                                {% if search_current_case %}
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-round" id="search_cases_current"
+                                        data-case-id="{{ search_current_case.case_id }}">Current case: {{ search_current_case.name }}</button>
+                                {% endif %}
+                                <button type="button" class="btn btn-sm btn-link" id="search_cases_all" hidden>Search all cases</button>
+                            </div>
+                            <script type="application/json" id="search_current_case_data">{{ search_current_case|tojson }}</script>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Set to search within</label>{{ help_tip('search.scope', cls='me-3') }}
@@ -61,6 +80,7 @@
                             </div>
                         </div>
                     </form>
+                    <p class="text-muted small mb-2" id="search_scope_line" role="status" hidden></p>
                     <div class="table-responsive" style="display: none;" id="search_table_wrapper">
                         <div class="selectgroup">
                             <span id="table_buttons"></span>

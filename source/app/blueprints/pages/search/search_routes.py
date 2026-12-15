@@ -21,7 +21,9 @@ from flask import redirect
 from flask import render_template
 from flask import request
 from flask import url_for
+from flask_login import current_user
 
+from app.business.search_scope import search_case_brief
 from app.forms import SearchForm
 from app.models.authorization import Permissions
 from app.blueprints.access_controls import ac_requires
@@ -38,4 +40,6 @@ def search_file_get(caseid, url_redir):
         return redirect(url_for('search.search_file_get', cid=caseid))
 
     form = SearchForm(request.form)
-    return render_template('search.html', form=form)
+    # iris-ng 2026-12-15: the case picker's "Current case" shortcut, drawn with the page (None = no such case)
+    return render_template('search.html', form=form,
+                           search_current_case=search_case_brief(caseid, current_user.id))

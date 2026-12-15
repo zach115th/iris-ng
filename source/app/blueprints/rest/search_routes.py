@@ -18,9 +18,13 @@
 
 from flask import Blueprint
 from flask import request
+from flask_login import current_user
 from sqlalchemy import and_
 from sqlalchemy import or_
 
+from app.business.search_scope import parse_case_ids
+from app.business.search_scope import search_cases_for_picker
+from app.business.search_scope import search_condition as scope_condition
 from app.iris_engine.utils.tracker import track_activity
 from app.models.models import AssetsType
 from app.models.models import CaseAssets
@@ -38,22 +42,42 @@ from app.models.cases import CasesEvent
 from app.models.models import Client
 from app.models.authorization import Permissions
 from app.blueprints.access_controls import ac_api_requires
+from app.blueprints.responses import response_error
 from app.blueprints.responses import response_success
 
 search_rest_blueprint = Blueprint('search_rest', __name__)
+
+
+@search_rest_blueprint.route('/search/cases', methods=['GET'])
+@ac_api_requires(Permissions.search_across_cases)
+def search_cases_get():
+    """iris-ng 2026-12-15: the cases the Search page's case picker offers - the cases the search covers, `q` a name,
+    SOC ID, customer or case number."""
+    return response_success(data=search_cases_for_picker(request.args.get('q'), current_user.id))
 
 
 @search_rest_blueprint.route('/search', methods=['POST'])
 @ac_api_requires(Permissions.search_across_cases)
 def search_file_post():
 
-    jsdata = request.get_json()
+    jsdata = request.get_json(silent=True)
+    if not isinstance(jsdata, dict):
+        return response_error('The search must be a JSON object.')
     search_value = jsdata.get('search_value')
     search_type = jsdata.get('search_type')
     files = []
-    search_condition = and_()
+    # iris-ng 2026-12-15: `case_ids` narrows the search to those cases; absent, null or [] = every case it covers
+    try:
+        case_ids = parse_case_ids(jsdata.get('case_ids'))
+    except ValueError as e:
+        return response_error(str(e))
+    search_condition = scope_condition(current_user.id, case_ids)
 
-    track_activity("started a global search for {} on {}".format(search_value, search_type))
+    if case_ids is None:
+        track_activity("started a global search for {} on {}".format(search_value, search_type))
+    else:
+        track_activity("started a search for {} on {} in cases {}".format(
+            search_value, search_type, ', '.join('#%d' % c for c in case_ids)))
 
     if search_type == "ioc":
         # iris-ng 2.44.1: the TLP is an OUTER join - an IOC with no TLP (API clients write NULL, there is no

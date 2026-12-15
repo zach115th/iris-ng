@@ -401,6 +401,140 @@ Table_cases = $("#cases_search_table").DataTable({
 $("#cases_search_table").css("font-size", "12px");
 
 
+/* iris-ng 2026-12-15: the cases a search is narrowed to - none picked = every case the search covers. The <select>
+   is the source of truth (picker_compat.js); its options' values are case numbers. The list comes from
+   GET /search/cases, the same cases POST /search covers; "Current case" is the case the page was opened in, drawn
+   with the page (#search_current_case_data). */
+var IrisSearchCases = (function () {
+    var $sel = $('#search_cases');
+
+    function caseNumber(v) {
+        var n = parseInt(v, 10);
+        return (n > 0 && String(n) === String(v).trim()) ? n : null;
+    }
+
+    function label(c) {
+        return String(c.name || '') + ' (' + String(c.customer_name || '-') + ')' + (c.closed ? ' - closed' : '');
+    }
+
+    // the picker's options for an answer of GET /search/cases; undefined when the answer is an error
+    function options(data) {
+        if (api_request_failed(data)) { return; }
+        var out = [];
+        (Array.isArray(data.data) ? data.data : []).forEach(function (c) {
+            var n = caseNumber(c && c.case_id);
+            if (n !== null) { out.push({value: String(n), text: label(c)}); }
+        });
+        return out;
+    }
+
+    // the case the page was opened in, or null
+    function current() {
+        var el = document.getElementById('search_current_case_data');
+        if (!el) { return null; }
+        var c;
+        try { c = JSON.parse(el.textContent || 'null'); } catch (e) { return null; }
+        var n = c && caseNumber(c.case_id);
+        return n ? {id: n, text: label(c)} : null;
+    }
+
+    function selectedOptions() {
+        var seen = [], out = [];
+        Array.prototype.forEach.call($sel[0] ? $sel[0].options : [], function (op) {
+            var n = op.selected ? caseNumber(op.value) : null;
+            if (n !== null && seen.indexOf(n) === -1) { seen.push(n); out.push({id: n, text: op.textContent}); }
+        });
+        return out;
+    }
+
+    // the body's case_ids: the picked case numbers, or null for every case
+    function ids() {
+        var out = selectedOptions().map(function (o) { return o.id; });
+        return out.length ? out : null;
+    }
+
+    // the two shortcuts: "Current case" while it is not picked, "Search all cases" while anything is
+    function sync() {
+        var picked = ids() || [], cur = current();
+        $('#search_cases_all').prop('hidden', !picked.length);
+        $('#search_cases_current').prop('hidden', !cur || picked.indexOf(cur.id) !== -1);
+    }
+
+    function changed() {
+        $sel.selectpicker('refresh');
+        $sel.trigger('change');
+    }
+
+    function pick(id, text) {
+        var op = Array.prototype.filter.call($sel[0].options, function (o) { return caseNumber(o.value) === id; })[0];
+        if (!op) {
+            op = new Option(text, String(id));
+            $sel[0].appendChild(op);
+        }
+        op.selected = true;
+        changed();
+    }
+
+    function clear() {
+        Array.prototype.forEach.call($sel[0].options, function (o) { o.selected = false; });
+        changed();
+    }
+
+    // the line above the results: what the last search covered
+    function describe(sent) {
+        var line = document.getElementById('search_scope_line');
+        if (!line) { return; }
+        if (!sent) {
+            line.textContent = 'Searched every case.';
+        } else {
+            var names = selectedOptions().filter(function (o) { return sent.indexOf(o.id) !== -1; })
+                .map(function (o) { return o.text; });
+            line.textContent = 'Searched ' + (sent.length === 1 ? '1 case' : sent.length + ' cases') + ': '
+                + (names.length === sent.length ? names.join('; ') : sent.map(function (n) { return '#' + n; }).join(', '));
+        }
+        line.hidden = false;
+    }
+
+    function init() {
+        if (!$sel.length) { return; }
+        $sel.selectpicker({liveSearch: true, title: 'All cases', selectedTextFormat: 'count > 2',
+                           countSelectedText: function (n) { return n + ' cases'; }});
+        $sel.on('change', sync);
+        $('#search_cases_current').on('click', function (e) {
+            e.preventDefault();
+            var cur = current();
+            if (cur) { pick(cur.id, cur.text); }
+        });
+        $('#search_cases_all').on('click', function (e) {
+            e.preventDefault();
+            clear();
+        });
+        sync();
+        get_request_api('/search/cases')
+        .done(function (data) {
+            var first = options(data) || [];
+            var have = (ids() || []);
+            first.forEach(function (o) {
+                if (have.indexOf(caseNumber(o.value)) === -1) { $sel[0].appendChild(new Option(o.text, o.value)); }
+            });
+            $sel.selectpicker('refresh');
+            $sel.ajaxSelectPicker({
+                ajax: {url: '/search/cases', type: 'GET', dataType: 'json'},
+                minLength: 0,
+                emptyRequest: true,
+                clearOnEmpty: false,
+                preserveSelected: true,
+                locale: {searchPlaceholder: 'Case name, #number, SOC ID or customer', statusInitialized: '',
+                         emptyTitle: 'All cases', statusNoResults: 'No case matches'},
+                preprocessData: options
+            });
+        });
+    }
+
+    return {init: init, ids: ids, describe: describe, pick: pick, clear: clear, current: current};
+})();
+
+
 $('#submit_search').click(function () {
     search();
 });
@@ -409,6 +543,8 @@ $('#submit_search').click(function () {
 function search() {
     var data_sent = $('form#form_search').serializeObject();
     data_sent['csrf_token'] = $('#csrf_token').val();
+    var case_ids = IrisSearchCases.ids();
+    if (case_ids) { data_sent['case_ids'] = case_ids; }
     post_request_api('/search', JSON.stringify(data_sent), true, function (data) {
             $('#submit_search').text("Searching...");
     })
@@ -417,6 +553,7 @@ function search() {
             return;
         }
 
+        IrisSearchCases.describe(case_ids);
         $('#notes_msearch_list').empty();
         Table_1.clear();
         Table_comments.clear();
@@ -502,5 +639,6 @@ function note_in_details(note_id, case_id) {
 }
 
 $(document).ready(function(){
+    IrisSearchCases.init();
     $('#search_value').focus();
 });
