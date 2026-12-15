@@ -11,6 +11,42 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.46.2] — 2026-12-15
+
+Two slow paths in the server's Markdown rendering, and a correction to 2.46.1's entry. **No migration** - the database
+head stays at `d5b9e3f7a1c4`. Only the app image changes (one Python file); the nginx and database images, the chart's
+templates and the guest-portal tunnel agent do not.
+
+### Security
+- **Markdown with a long line of `![`, or with many sized images, no longer takes seconds to render on the server.**
+  Before the server renders Markdown it drops the ` =WxH` size the old editor wrote after an image's address (since
+  2.42.0). That runs on every Markdown text the server renders, among them an alert's description and note (which a
+  mail rule fills from an incoming email), a case's description, summary and closing note in the case queue and its
+  preview, war-room SitReps (their preview takes the text of a member or of a responder guest), notes, decisions and
+  Board notes, cluster narratives and the `.docx` report. Two parts of it took a time growing with the square of the
+  text:
+  - the size was found with a pattern that started again at every `![` and read on to the next `]` or line break, the
+    kind of pattern code scanning reports as "Polynomial regular expression used on uncontrolled data": about 2
+    seconds for a 64 KiB line of `![`, 34 seconds for 256 KiB;
+  - when one sized image sat in code, every sized image was judged by reading the whole text again: about 11 seconds
+    for 400 images on one line, one of them in code.
+
+  The images are now found in one pass, and which sizes sit in code is read in a few passes over the text: on a 1 MiB
+  line of `![` this step takes a few milliseconds, on the 400 images about 0.1 seconds. The result is the same as
+  before, except for a text that already holds a character of Unicode's private use area and has more than 16 sized
+  images, one of them in code: it now keeps every size as written, so those images show as text.
+
+### Changed
+- **2.46.1's entry no longer names code scanning alert #59.** It named that alert for the webhooks' body template
+  check, and the alert stayed open after 2.46.1. The 2.46.1 tag keeps its first wording.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.46.2`, the 2.46.2 images, or chart 1.46.2. No migration. An install on 2.45.x
+  or earlier also takes 2.46.0's changes (its entry below), its migration `d5b9e3f7a1c4` included: `update.sh` dumps
+  the database first; with the images or the chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.46.1] — 2026-12-15
 
 A code scanning fix in the webhooks added in 2.46.0, and a slow search in their Import. **No migration** - the
@@ -18,8 +54,8 @@ database head stays at `d5b9e3f7a1c4`. Only the app image changes (two Python fi
 the chart's templates and the guest-portal tunnel agent do not.
 
 ### Security
-- **A webhook's body template is no longer checked with a pattern code scanning reads as slow** (code scanning alert
-  #59, "Polynomial regular expression used on uncontrolled data"). To tell a JSON text that is one `{{ expression }}`
+- **A webhook's body template is no longer checked with a pattern code scanning reads as slow** ("Polynomial regular
+  expression used on uncontrolled data"). To tell a JSON text that is one `{{ expression }}`
   (sent with the expression's own type) from any other text, the webhooks used a pattern that starts with optional
   white space. IRIS matched it against the whole text, which takes a time in proportion to the text; read as a search
   that may start anywhere, as the scanner reads every pattern, it takes a time growing with the square of a run of
