@@ -18,9 +18,12 @@
 
 from flask import Blueprint
 from flask import request
+from flask_login import current_user
 import json
 from sqlalchemy import desc
 
+from app.datamgmt.manage.manage_access_control_db import user_has_client_access
+from app.iris_engine.access_control.utils import ac_current_user_has_permission
 from app.iris_engine.module_handler.module_handler import call_modules_hook
 from app.models.models import CeleryTaskMeta
 from app.models.models import IrisHook
@@ -36,6 +39,7 @@ from app.models.models import Ioc
 from app.models.models import Notes
 from app.models.alerts import Alert
 from app.models.authorization import CaseAccessLevel
+from app.models.authorization import Permissions
 from app.blueprints.access_controls import ac_requires_case_identifier
 from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.responses import response_error
@@ -43,6 +47,19 @@ from app.blueprints.responses import response_success
 from iris_interface.IrisInterfaceStatus import IIStatus
 
 dim_tasks_rest_blueprint = Blueprint('dim_tasks_rest', __name__)
+
+
+def _can_open_alert(alert):
+    """The alerts pages' own rule: the permission, and access to the alert's customer."""
+    return (alert is not None and ac_current_user_has_permission(Permissions.alerts_read)
+            and user_has_client_access(current_user.id, alert.alert_customer_id))
+
+
+def _of_case_or_alert(obj, caseid):
+    """`obj` when it is in the request's case, or on an alert the caller can open; else None."""
+    if obj is None or obj.case_id == caseid or any(_can_open_alert(alert) for alert in obj.alerts):
+        return obj
+    return None
 
 
 @dim_tasks_rest_blueprint.route('/dim/hooks/call', methods=['POST'])
@@ -84,16 +101,13 @@ def dim_hooks_call(caseid):
             return response_error('Invalid target')
 
         if data_type == 'ioc':
-            obj = Ioc.query.filter(Ioc.ioc_id == target).first()
+            obj = _of_case_or_alert(Ioc.query.filter(Ioc.ioc_id == target).first(), caseid)
 
         elif data_type == "case":
             obj = Cases.query.filter(Cases.case_id == caseid).first()
 
         elif data_type == "asset":
-            obj = CaseAssets.query.filter(
-                CaseAssets.asset_id == target,
-                CaseAssets.case_id == caseid
-            ).first()
+            obj = _of_case_or_alert(CaseAssets.query.filter(CaseAssets.asset_id == target).first(), caseid)
 
         elif data_type == "note":
             obj = Notes.query.filter(
@@ -128,6 +142,8 @@ def dim_hooks_call(caseid):
             obj = Alert.query.filter(
                 Alert.alert_id == target
             ).first()
+            if not _can_open_alert(obj):
+                obj = None
 
         else:
             logs.append(f'Data type {data_type} not supported')
