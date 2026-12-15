@@ -11,6 +11,78 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.46.0] — 2026-12-15
+
+IRIS's own webhooks: Settings → Integrations → Webhooks sends IRIS's events to other systems, with a delivery log,
+retries and signing, and can take over the webhook module's configuration. Also a fix to the item menus' module
+entries and two fixes to `scripts/update.sh`. **One migration**, `d5b9e3f7a1c4` (two tables and a column) - take a
+database dump first. Only the app image changes; the nginx and database images, the chart's templates and the
+guest-portal tunnel agent do not.
+
+### Added
+- **Webhooks** (Settings → Integrations → Webhooks, server administrators). The webhook module sends one JSON body by
+  POST, with no retry, no timeout and no record of what it sent: a send that failed was written only to the worker
+  log, and comment and deletion events never left IRIS. IRIS's own webhooks:
+  - **156 events**: the module's 56 hook events, and 100 more for war rooms, decisions, alert clusters,
+    vulnerabilities, case files and asset flags. The new events are sent once their change is saved, never for one
+    that was rolled back; modules do not receive them.
+  - **The request**: the method (POST, PUT, PATCH, GET, DELETE), the address, query values, headers, basic or bearer
+    sign-in, a signing secret, the TLS check, a timeout, the proxy, and how long to keep trying (not at all, 1 hour,
+    24 hours - the default -, 3 days).
+  - **The body**: the IRIS event as JSON, a template of your own, or none, with ready-made bodies for Slack, Teams,
+    Discord, Mattermost, a Jira comment and plain text; a preview built from a recent real object; *Send test* shows
+    the request and the reply.
+  - **Conditions** on the event's type, the customer, the case, the severity, the TLP and who acted - a webhook can
+    skip the changes its own receiver writes back.
+  - **Deliveries**: every attempt with its request, reply and error, kept 30 days, and *Resend*. A delivery is tried
+    again after 1, 5 and 15 minutes, then 1, 3, 6 and 12 hours, on no connection, a timeout, 408, 425, 429 (its
+    `Retry-After` honoured) or a 5xx; any other reply fails at once. Retries are kept in the database, so a restart
+    loses none, and while a receiver is down its webhook waits.
+  - **Headers** `X-IRIS-Event`, `X-IRIS-Delivery` (the same on every retry, so a receiver can drop duplicates),
+    `X-IRIS-Timestamp` and `X-IRIS-Signature` (HMAC-SHA256 of the timestamp and the body). Redirects are not followed;
+    link-local and cloud metadata addresses are refused.
+  - **Secrets** (passwords, tokens, secret headers, signing secrets) are stored encrypted with a key derived from
+    `SECRET_KEY` and never shown again; after a `SECRET_KEY` change the page asks for them again.
+  - **Item menus**: a webhook can add an entry to the menus of cases, alerts, IOCs, assets, notes, timeline events,
+    tasks, evidence and global tasks.
+  - **A failing webhook** is reported to server administrators once, in the bell and by email, and once more when it
+    works again (notification *A webhook starts failing or works again*, both on by default).
+  - **Import** copies the webhook module's webhooks, switched off, and lists what differs; **Switch over** turns the
+    module off and the copies of its active webhooks on, in one step. The module stays available.
+- **IRIS's address** (Settings → Server settings → General): webhook bodies link to it, and notification emails carry
+  full links once it is set (they carried a path).
+
+### Fixed
+- **A module could be run on another case's object.** The item menus' module entries (`POST /dim/hooks/call`) loaded
+  an IOC or an alert by its number, checking only access to the case named in the request. An IOC or asset is now
+  taken when it belongs to that case or to an alert you can open, and an alert when you can open it (the alerts read
+  permission and access to its customer); anything else is reported as not found. On the alerts page, an alert's
+  asset menu now works: the asset was looked up only in the case.
+- **`scripts/update.sh` ended with "the app did not report ready within 600s"** after an update that had worked: its
+  ready check could fail on a long app log. On installs with the guest-portal tunnel, its tunnel step also rebuilt and
+  recreated the services the agent depends on, and the database restarted under the freshly started app. The ready
+  check reads the whole log now, and the tunnel step builds only the agent and starts what is stopped. The fix reached
+  `main` on 2026-12-14; `git show origin/main:scripts/update.sh > scripts/update.sh` takes it.
+
+### Changed
+- The module hook `on_postload_global_task_delete` carries the deleted task's id; it carried the request's body.
+
+### Compatibility
+- **API:** every existing call answers as before, apart from `POST /dim/hooks/call` above. New:
+  `/api/v2/manage/webhooks` and the routes under it (server administrators). The server settings carry
+  `instance_url`.
+- **Modules** receive the same hooks as before; the 100 new events are not module hooks. The webhook module works as
+  before until you switch over.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.46.0`, the 2.46.0 images, or chart 1.46.0. **One migration**, `d5b9e3f7a1c4`:
+  tables `webhook` and `webhook_delivery`, column `server_settings.instance_url`. `update.sh` dumps the database
+  first; with the images or the chart, take a dump yourself - going back to 2.45.0 needs it.
+- **To move from the webhook module:** set IRIS's address (Server settings → General), open Settings → Webhooks,
+  *Import*, check each copy with *Preview* and *Send test*, then *Switch over*.
+
+---
+
 ## [IRIS-NG-v2.45.0] — 2026-12-14
 
 Logged time reaches webhooks: a module hook of its own when a time entry is added, changed or deleted, and the case's
