@@ -11,6 +11,35 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.46.1] — 2026-12-15
+
+A code scanning fix in the webhooks added in 2.46.0, and a slow search in their Import. **No migration** - the
+database head stays at `d5b9e3f7a1c4`. Only the app image changes (two Python files); the nginx and database images,
+the chart's templates and the guest-portal tunnel agent do not.
+
+### Security
+- **A webhook's body template is no longer checked with a pattern code scanning reads as slow** (code scanning alert
+  #59, "Polynomial regular expression used on uncontrolled data"). To tell a JSON text that is one `{{ expression }}`
+  (sent with the expression's own type) from any other text, the webhooks used a pattern that starts with optional
+  white space. IRIS matched it against the whole text, which takes a time in proportion to the text; read as a search
+  that may start anywhere, as the scanner reads every pattern, it takes a time growing with the square of a run of
+  white space. The text is a server administrator's template. The check is now made with plain string tests, with the
+  same answer for every text.
+
+### Fixed
+- **Import from the webhook module could take seconds on an unusual body** (Settings → Webhooks → *Import*). Its
+  search for the module's `${{ path }}` tokens started again at every `${{` that no `}}` closed on the same line, a
+  time growing with the square of the line: about 16 seconds for a 64 KiB line of `${{`. The module's configuration is
+  written by server administrators only. The tokens are now found in one pass, the same ones as before, and such a
+  line takes under a millisecond.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.46.1`, the 2.46.1 images, or chart 1.46.1. No migration. An install on 2.45.x
+  or earlier also takes 2.46.0's changes (its entry below), its migration `d5b9e3f7a1c4` included: `update.sh` dumps
+  the database first; with the images or the chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.46.0] — 2026-12-15
 
 IRIS's own webhooks: Settings → Integrations → Webhooks sends IRIS's events to other systems, with a delivery log,
