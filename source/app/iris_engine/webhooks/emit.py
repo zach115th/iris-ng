@@ -46,7 +46,7 @@ log = app.logger
 
 # `{{ data.file }}`, not `data.file_name`
 _WANTS_FILE = re.compile(r'\bdata\s*\.\s*file\b')
-_DELETE_HOOK = re.compile(r'on_preload_(\w+)_delete')
+_DELETE_PREFIX, _DELETE_SUFFIX = 'on_preload_', '_delete'
 _DELETE_OBJECT = {hook[len('on_postload_'):-len('_delete')]: e.object_type
                   for hook, e in wv.EVENT_BY_HOOK.items() if hook.endswith('_delete')}
 
@@ -111,10 +111,18 @@ def _settle_session():
         log.exception('webhooks: the session could not be reset')
 
 
+def _deleted_object_type(hook_name):
+    """The object type of `on_preload_<object>_delete`, else None. Plain string tests, no pattern (code scanning #59):
+    the text between the two ends is looked up among the object names, each of them a word (letters, digits, `_`),
+    so the answer is the one the pattern `on_preload_(<word>)_delete` gave."""
+    if not (hook_name.startswith(_DELETE_PREFIX) and hook_name.endswith(_DELETE_SUFFIX)):
+        return None
+    return _DELETE_OBJECT.get(hook_name[len(_DELETE_PREFIX):-len(_DELETE_SUFFIX)])
+
+
 def remember(hook_name, data):
     """`on_preload_<object>_delete`: keep what a deletion event says about the object, while it still exists."""
-    match = _DELETE_HOOK.fullmatch(hook_name)
-    object_type = _DELETE_OBJECT.get(match.group(1)) if match else None
+    object_type = _deleted_object_type(hook_name)
     if object_type is not None and isinstance(data, int):
         remember_deleted(object_type, [data])
 

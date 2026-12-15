@@ -13,11 +13,19 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ## [IRIS-NG-v2.46.2] — 2026-12-15
 
-Two slow paths in the server's Markdown rendering, and a correction to 2.46.1's entry. **No migration** - the database
-head stays at `d5b9e3f7a1c4`. Only the app image changes (one Python file); the nginx and database images, the chart's
-templates and the guest-portal tunnel agent do not.
+Code scanning alert #59 in the webhooks, two slow paths in the server's Markdown rendering, and a correction to
+2.46.1's entry. **No migration** - the database head stays at `d5b9e3f7a1c4`. Only the app image changes (three Python
+files); the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
 
 ### Security
+- **The name of a module hook is no longer read with a pattern code scanning reads as slow** (code scanning alert #59,
+  "Polynomial regular expression used on uncontrolled data"). Since 2.46.0 the webhooks look at the name of every
+  module hook IRIS calls, to keep what a deletion event describes before the object is gone, and a hook name can come
+  from a request: `POST /dim/hooks/call`, which runs a module on chosen items, takes it from its body. IRIS matched the
+  pattern against the whole name, a time in proportion to the name (about 0.1 seconds for 12 MB); read as a search that
+  may start anywhere, as the scanner reads every pattern, it takes a time growing with the square of the name, about 6
+  seconds for 120 KB. The same check in the webhooks' *Import*, reading a module's `trigger_on` list, is changed
+  likewise. Both are now plain string tests, with the same answer for every name.
 - **Markdown with a long line of `![`, or with many sized images, no longer takes seconds to render on the server.**
   Before the server renders Markdown it drops the ` =WxH` size the old editor wrote after an image's address (since
   2.42.0). That runs on every Markdown text the server renders, among them an alert's description and note (which a
@@ -38,7 +46,7 @@ templates and the guest-portal tunnel agent do not.
 
 ### Changed
 - **2.46.1's entry no longer names code scanning alert #59.** It named that alert for the webhooks' body template
-  check, and the alert stayed open after 2.46.1. The 2.46.1 tag keeps its first wording.
+  check, a change of the same kind; the alert is the deletion hook check above. The 2.46.1 tag keeps its first wording.
 
 ### Upgrading
 - `scripts/update.sh --ref IRIS-NG-v2.46.2`, the 2.46.2 images, or chart 1.46.2. No migration. An install on 2.45.x

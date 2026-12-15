@@ -79,6 +79,15 @@ def read_config(module_config):
 
 # ------------------------------------------------------------------------------ events
 
+def _is_preload_delete(trigger):
+    """Whether a trigger is `on_preload_<word>_delete`, a word being letters and digits (as str.isalnum reads them)
+    and `_`, as the pattern used before read it. Plain string tests: code scanning reads a pattern of that shape as
+    slow (#59)."""
+    middle = trigger[len('on_preload_'):-len('_delete')]
+    return (trigger.startswith('on_preload_') and trigger.endswith('_delete') and middle != ''
+            and all(c == '_' or c.isalnum() for c in middle))
+
+
 def _triggers(hook, notes):
     """(event names, item menus) of `trigger_on`."""
     names, menus = set(), set()
@@ -89,7 +98,7 @@ def _triggers(hook, notes):
             names.update(e.name for e in wv.HOOK_EVENTS if e.hook.endswith(ending))
         elif trigger in wv.EVENT_BY_HOOK:
             names.add(wv.EVENT_BY_HOOK[trigger].name)
-        elif isinstance(trigger, str) and re.fullmatch(r'on_preload_\w+_delete', trigger) \
+        elif isinstance(trigger, str) and _is_preload_delete(trigger) \
                 and trigger.replace('_preload_', '_postload_') in wv.EVENT_BY_HOOK:
             names.add(wv.EVENT_BY_HOOK[trigger.replace('_preload_', '_postload_')].name)
         elif isinstance(trigger, str) and trigger.startswith('on_manual_trigger_') \
