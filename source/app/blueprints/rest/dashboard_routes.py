@@ -311,8 +311,7 @@ def gtask_delete(cur_id, caseid):
     GlobalTasks.query.filter(GlobalTasks.id == cur_id).delete()
     db.session.commit()
 
-    call_modules_hook('on_postload_global_task_delete',
-                      data=request.get_json(), caseid=caseid)
+    call_modules_hook('on_postload_global_task_delete', data=cur_id, caseid=caseid)
     track_activity("deleted global task ID {}".format(cur_id), caseid=caseid)
 
     return response_success("Task deleted")

@@ -148,6 +148,17 @@ def manage_graph_relations_view_route(caseid, url_redir) -> Union[str, Response]
     return render_template('manage_graph_relations.html', form=FlaskForm())
 
 
+@manage_settings_pages_blueprint.route('/manage/webhooks', methods=['GET'])
+@ac_requires(Permissions.server_administrator, no_cid_required=True)
+def manage_webhooks_view_route(caseid, url_redir) -> Union[str, Response]:
+    """iris-ng 2026-12-14: IRIS's own webhooks - which events call which address, with what, and the log of what was
+    sent. Drawn by manage.webhooks.js from /api/v2/manage/webhooks."""
+    if url_redir:
+        return redirect(url_for('manage_settings_pages.manage_webhooks_view_route', cid=caseid))
+
+    return render_template('manage_webhooks.html', form=FlaskForm())
+
+
 @manage_settings_pages_blueprint.route('/manage/war-room-teams', methods=['GET'])
 @ac_requires(Permissions.server_administrator, no_cid_required=True)
 def manage_war_room_teams_view_route(caseid, url_redir) -> Union[str, Response]:

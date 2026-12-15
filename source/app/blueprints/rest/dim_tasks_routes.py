@@ -44,6 +44,9 @@ from app.blueprints.access_controls import ac_requires_case_identifier
 from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.responses import response_error
 from app.blueprints.responses import response_success
+from app.business import webhooks
+from app.iris_engine.utils.tracker import track_activity
+from app.models import webhook_vocab
 from iris_interface.IrisInterfaceStatus import IIStatus
 
 dim_tasks_rest_blueprint = Blueprint('dim_tasks_rest', __name__)
@@ -157,6 +160,9 @@ def dim_hooks_call(caseid):
         # Call to queue task
         index += 1
 
+    if isinstance(module_name, str) and module_name.startswith(webhook_vocab.MANUAL_MODULE_PREFIX):
+        return _send_to_webhook(module_name, data_type, obj_targets, logs, caseid)
+
     if len(obj_targets) > 0:
         call_modules_hook(hook_name=hook_name, hook_ui_name=hook_ui_name, data=obj_targets,
                           caseid=caseid, module_name=module_name)
@@ -166,6 +172,22 @@ def dim_hooks_call(caseid):
                               data=logs)
 
     return response_success(f'Queued task with {index} objects')
+
+
+def _send_to_webhook(module_name, data_type, targets, logs, caseid):
+    """The menu entry of one of IRIS's own webhooks: no module is involved, the deliveries are queued here."""
+    if not targets:
+        return response_error('Nothing was sent', data=logs)
+    try:
+        name, sent = webhooks.send_by_hand(module_name, data_type, targets, current_user.id)
+    except webhooks.WebhookError as e:
+        return response_error(e.message, status=e.status)
+    what = '%d object%s' % (sent, '' if sent == 1 else 's')
+    track_activity(f'sent {what} to webhook "{name}" by hand', caseid=caseid,
+                   ctx_less=data_type in ('alert', 'global_task'))
+    if logs:
+        return response_error(f'Sent {what} to {name}, the others were not found', data=logs)
+    return response_success(f'Sent {what} to {name}')
 
 
 @dim_tasks_rest_blueprint.route('/dim/hooks/options/<hook_type>/list', methods=['GET'])
@@ -184,6 +206,7 @@ def list_dim_hook_options_ioc(hook_type):
                     .all())
 
     data = [options._asdict() for options in mods_options]
+    data += webhooks.menu_entries(hook_type, [entry['manual_hook_ui_name'] for entry in data])
 
     return response_success("", data=data)
 

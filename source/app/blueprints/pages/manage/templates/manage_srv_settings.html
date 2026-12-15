@@ -55,6 +55,17 @@
                             {# ── GENERAL ─────────────────────────────────────────────── #}
                             <div class="tab-pane fade show active" id="tab-general" role="tabpanel">
 
+                                <h2>IRIS address {{ help_tip('settings.instance_url') }}</h2>
+                                <p>The address people open IRIS at. Links in webhooks and emails are made with it.</p>
+                                <div class="row mb-4">
+                                    <div class="col-6">
+                                        <div class="input-group mb-3">
+                                            <label class="input-group-text" for="instance_url">Address</label>
+                                            <input class="form-control" id="instance_url" name="instance_url" type="url" maxlength="512" autocomplete="off" placeholder="https://iris.example.org" value="{{ settings.instance_url or '' }}">
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <h2>Proxy {{ help_tip('settings.proxy') }}</h2>
                                 <p>Proxy settings can be used by modules to access external resources.</p>
                                 <div class="row mb-4">

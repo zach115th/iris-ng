@@ -62,6 +62,10 @@ from app.models.models import WarRoomTimelineEvent
 from app.models.models import WarRoomTopic
 from app.models.models import WarRoomVulnerability
 
+# Called with (session, lines) for every flush that writes lines, ids assigned and coalesced edits included
+# (iris-ng 2026-12-14: the webhooks' listener puts itself here). A sink never raises.
+SINKS = []
+
 _PENDING = 'iris_wr_activity_pending'
 _OFF = 'iris_wr_activity_off'
 
@@ -564,6 +568,8 @@ def _after_flush(session, flush_context):
     lines = session.info.pop(_PENDING, None)
     if not lines:
         return
+    for sink in SINKS:
+        sink(session, lines)
     conn = session.connection()
     for line in lines:
         room_id = _id(line.room)

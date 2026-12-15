@@ -1,0 +1,141 @@
+{
+  "group": "Webhooks",
+  "order": 104,
+  "terms": {
+    "webhooks.webhook": {
+      "title": "Webhook",
+      "text": "A web address IRIS calls when something happens, so another service can react: post in a chat channel, comment on a ticket, start an automation. You choose the events, the address and what is sent.\n\nAn event is stored first and sent by the background worker, so saving a case never waits for a receiver, and an event is not lost when the receiver is down: it is tried again later. Only server administrators see and change webhooks.\n\nThe IrisWebHooks module does part of the same. Use one of the two for a receiver, or it gets everything twice.",
+      "aka": [
+        "integration",
+        "callback",
+        "http",
+        "outbound",
+        "slack",
+        "teams",
+        "discord",
+        "mattermost",
+        "jira",
+        "n8n",
+        "automation"
+      ]
+    },
+    "webhooks.events": {
+      "title": "Webhook events",
+      "text": "What makes IRIS call the address. An event is sent after the change is saved, once per change; a change that fails or is undone sends nothing.\n\nOne action can be two events: escalating an alert also creates or changes a case. Deleting a case sends one event for the case, not one for everything in it.\n\nEvents added by a later release are never chosen for you.",
+      "aka": [
+        "trigger",
+        "hook",
+        "subscribe"
+      ]
+    },
+    "webhooks.conditions": {
+      "title": "Webhook conditions",
+      "text": "Narrow the chosen events: only one customer, only high severity, only TLP green. Without conditions every chosen event is sent.\n\nA field is a value of the event, such as customer.name, severity, tlp or actor.login; data. and a field name asks about the object itself. The preview lists every value and says whether the conditions hold.\n\nIf the receiver writes back into IRIS, a condition on actor.login that leaves its account out stops the two from calling each other forever.",
+      "items": [
+        {
+          "name": "eq, not",
+          "text": "Is exactly, is not. Capitals do not matter."
+        },
+        {
+          "name": "in, not_in",
+          "text": "Is one of a list, separated by commas."
+        },
+        {
+          "name": "like",
+          "text": "Contains the text."
+        },
+        {
+          "name": "regex",
+          "text": "Matches a pattern."
+        },
+        {
+          "name": "exists",
+          "text": "Has a value at all."
+        }
+      ],
+      "aka": [
+        "filter",
+        "only when",
+        "loop"
+      ]
+    },
+    "webhooks.menus": {
+      "title": "Webhooks in item menus",
+      "text": "Adds an entry to the menu of every item of that kind, beside the entries of the modules, so an analyst can send one item by hand. It goes out like an event, as manual. and the kind (manual.ioc, for example), and shows in the log as sent by hand.\n\nThe menu shows while the webhook is on. Whoever can open the item can send it; conditions are not asked.",
+      "aka": [
+        "context menu",
+        "manual trigger",
+        "processors"
+      ]
+    },
+    "webhooks.retry": {
+      "title": "Trying again",
+      "text": "When the receiver cannot be reached, takes too long, or answers 408, 425, 429 or 5xx, the event is tried again: after 1, 5 and 15 minutes, then 1, 3, 6 and 12 hours, until it arrives or the time chosen here is over. Meanwhile later events of this webhook wait too, in their order.\n\nAny other answer, such as 400 or 404, fails at once: the same request would fail again. Correct the webhook, then send the delivery again from the log.\n\nA repeated try keeps its X-IRIS-Delivery header, so a receiver can recognise one it already has.",
+      "aka": [
+        "redeliver",
+        "backoff",
+        "timeout",
+        "failed"
+      ]
+    },
+    "webhooks.url": {
+      "title": "Webhook address",
+      "text": "Where the request goes. It starts with http:// or https://; after the host it can hold values of the event in double braces, so a Jira webhook can name the ticket of the case.\n\nAddresses inside your network are fine. Link-local addresses, where cloud providers keep their metadata service, are refused. A redirect is not followed: the log shows where it pointed.\n\nOutside this page only the host is shown, because many services put their key in the address.",
+      "aka": [
+        "url",
+        "endpoint",
+        "link"
+      ]
+    },
+    "webhooks.secrets": {
+      "title": "Secret values",
+      "text": "Tick Secret for a key or a token. It is stored encrypted, shown to nobody again, and masked in the preview and the log. Leave the field empty to keep what is stored, or type to replace it.\n\nThe key for that encryption comes from SECRET_KEY in the configuration of IRIS. If it changes, IRIS cannot read the stored secrets any more and asks for them again.",
+      "aka": [
+        "api key",
+        "token",
+        "password",
+        "header",
+        "encrypted"
+      ]
+    },
+    "webhooks.signature": {
+      "title": "Signing secret",
+      "text": "Lets the receiver check that a request really comes from this IRIS and was not changed on the way. Both sides know the secret; it is never sent.\n\nX-IRIS-Signature holds sha256= and the HMAC-SHA256, in hexadecimal, of the X-IRIS-Timestamp value, a full stop and the body. The receiver computes the same and compares; refusing an old timestamp stops a copied request from being used again.",
+      "aka": [
+        "hmac",
+        "verify",
+        "authenticity"
+      ]
+    },
+    "webhooks.template": {
+      "title": "Webhook template",
+      "text": "The text to send, with values of the event in double braces: {{ title }}, {{ case.name }}, {{ data.ioc_value }}. A value that does not exist leaves nothing.\n\nWith a JSON content type the template is JSON, and the values go inside its quotes: \"text\": \"{{ summary }}\". IRIS puts each value in so that quotes and line breaks cannot break the document. To send a list, a number or an object as it is, write {{ data.ioc_tags | tojson }} without quotes.\n\nJinja's if, for and filters work. A template that gives broken JSON is never sent; the log says what is wrong.",
+      "aka": [
+        "jinja",
+        "placeholder",
+        "variables",
+        "body"
+      ]
+    },
+    "webhooks.preview": {
+      "title": "Webhook preview",
+      "text": "The request this webhook would make, with what is in the editor now, saved or not. It is made from the newest real object of that kind, or from an invented one when there is none. Nothing is sent, and secrets are masked.\n\nSend test makes the request for real, once, for the event chosen here, and shows the reply. The body then carries \"test\": true, the conditions are not asked, and a failed test does not count as an outage.",
+      "aka": [
+        "test",
+        "try",
+        "dry run"
+      ]
+    },
+    "webhooks.import": {
+      "title": "Import from the IrisWebHooks module",
+      "text": "Copies each webhook of the module to this page, switched off. The module is not changed and goes on sending until you switch over, which turns it off and its active copies on in one step.\n\nA copy sends the same fields of the same objects. Where it differs, the result of the import and the copy itself say so: the title and description are worded a little differently, and a copy also sends the deletions and comments the module fails on.\n\nTokens and passwords in headers or in the address become secrets.",
+      "aka": [
+        "iriswebhooks",
+        "module",
+        "migrate",
+        "switch over",
+        "copy"
+      ]
+    }
+  }
+}

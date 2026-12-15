@@ -110,6 +110,7 @@ from app.util import str_to_bool
 from app.util import assert_type_mml
 # the legacy forms send ids as text ("3"), and assert_type_mml() accepts a string that converts without converting
 # it: the validators compare the integer columns with id_value() of the request's value
+from app.iris_engine.utils.instance_url import clean_instance_url
 from app.iris_engine.utils.text_comparisons import id_value as _id_value
 from app.util import stream_sha256sum
 
@@ -1594,6 +1595,14 @@ class AiBackendSchema(ma.Schema):
         return bool(getattr(obj, 'api_key', None))
 
 
+def _load_instance_url(value):
+    """iris-ng 2026-12-14: IRIS's own address, one spelling for both pages that can set it."""
+    try:
+        return clean_instance_url(value)
+    except ValueError as e:
+        raise ValidationError(str(e)) from e
+
+
 class ServerSettingsSchema(IrisAutoSchema):
     """Schema for serializing and deserializing ServerSettings objects.
 
@@ -1603,6 +1612,8 @@ class ServerSettingsSchema(IrisAutoSchema):
     """
     http_proxy: Optional[str] = fields.String(required=False, allow_none=False)
     https_proxy: Optional[str] = fields.String(required=False, allow_none=False)
+    instance_url = fields.Function(lambda obj: obj.instance_url, deserialize=_load_instance_url, required=False,
+                                   allow_none=True)
     prevent_post_mod_repush: Optional[bool] = IrisBoolean(required=False)
 
     # iris-ng AI backend settings (Tier-1 features). Since b8e3f1a7c2d5

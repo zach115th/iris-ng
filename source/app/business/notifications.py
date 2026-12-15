@@ -77,6 +77,8 @@ EVENT_CATALOG = {
     'decision_approval_requested': 'A war-room decision awaits your approval',
     # iris-ng 2026-11-08: a reply in a war-room thread you follow (Stream tab).
     'war_room_thread_reply': 'A reply in a war-room thread you follow',
+    # iris-ng 2026-12-14: one of IRIS's own webhooks stopped working, or works again (server administrators).
+    'webhook_failing': 'A webhook starts failing or works again (administrators)',
     'custom_module_notification': 'Custom module notification',
 }
 
@@ -91,6 +93,8 @@ _EVENT_CODE_DEFAULTS = {
     # Leadership copy of a SitRep: mailbox + email out of the box (the
     # maintainer's ask). Org matrix and personal overrides still win.
     'sitrep_published_leadership': {'in_app': True, 'email': True},
+    # Nobody opens Settings to find out that Jira stopped receiving events.
+    'webhook_failing': {'in_app': True, 'email': True},
 }
 
 
@@ -326,7 +330,8 @@ def task_send_notification_email(self, user_id, subject, body, url=None):
                 return 'no recipient email'
             text_body = body or subject
             if url:
-                text_body = f'{text_body}\n\n{url}'
+                # a path only leads somewhere behind IRIS's own address (Server settings), where one is set
+                text_body = f'{text_body}\n\n{(settings.instance_url or "") if url.startswith("/") else ""}{url}'
             from app.iris_engine.mail.mail_sender import send_email
             send_email(settings, row[0], f'[IRIS-NG] {subject}', text_body)
             return f'sent to user {user_id}'

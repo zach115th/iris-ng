@@ -57,6 +57,9 @@ _ICONS = {
                   '<path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>',
     'globe': '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>'
              '<path d="M2 12h20"/>',
+    'webhook': '<path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/>'
+               '<path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/>'
+               '<path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/>',
     'grid': '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/>'
             '<rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
     'bot': '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/>'
@@ -111,6 +114,7 @@ GROUPS = (
     )),
     Group('integrations', 'Integrations', (
         _item('modules', 'Modules', '/manage/modules', ADMIN, 'grid'),
+        _item('webhooks', 'Webhooks', '/manage/webhooks', ADMIN, 'webhook'),
     )),
     Group('ai', 'AI', (
         _item('ai_backends', 'AI backends', '/manage/settings', ADMIN, 'bot', tab='ai'),

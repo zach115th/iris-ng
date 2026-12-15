@@ -405,6 +405,13 @@ def _delete_case_rows(case_id):
         )
     ).delete()
 
+    # Webhook deliveries about the case: what is done goes now, what still waits is sent first and goes then.
+    # In this order: a delivery that ends in between is one of the two.
+    db.session.execute(text('UPDATE webhook_delivery SET purge_when_done = true WHERE case_id = :cid'),
+                       {'cid': case_id})
+    db.session.execute(text("DELETE FROM webhook_delivery WHERE case_id = :cid "
+                            "AND status IN ('delivered', 'failed', 'skipped')"), {'cid': case_id})
+
     delete_case_states(caseid=case_id)
     UserActivity.query.filter(UserActivity.case_id == case_id).delete()
     CaseReceivedFile.query.filter(CaseReceivedFile.case_id == case_id).delete()

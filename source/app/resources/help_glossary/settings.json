@@ -10,8 +10,13 @@
     },
     "settings.proxy": {
       "title": "Server proxy",
-      "text": "The HTTP and HTTPS proxies IRIS-NG uses for its own outbound calls: the update check, the Sponsor tab, and modules that read the server proxy (VirusTotal, for example). HTTPS Proxy carries https:// requests, which is most of them. Enter each as a URL, such as http://<host>:<port>; leave both empty for direct connections.\n\nThe AI backends, Pinecone and the MISP modules do not read these fields; the MISP modules have proxy parameters of their own.",
+      "text": "The HTTP and HTTPS proxies IRIS-NG uses for its own outbound calls: the update check, the Sponsor tab, webhooks (unless one is set to go direct), and modules that read the server proxy (VirusTotal, for example). HTTPS Proxy carries https:// requests, which is most of them. Enter each as a URL, such as http://<host>:<port>; leave both empty for direct connections.\n\nThe AI backends, Pinecone and the MISP modules do not read these fields; the MISP modules have proxy parameters of their own.",
       "aka": ["http proxy", "https proxy", "outbound", "internet access"]
+    },
+    "settings.instance_url": {
+      "title": "IRIS address",
+      "text": "The address people open IRIS at, such as https://iris.example.org. IRIS cannot know it by itself when it works in the background, so without it the links in webhooks and in notification e-mails stay incomplete.\n\nEnter it as the browser shows it, with the port when there is one. It changes links only, not where IRIS listens.",
+      "aka": ["instance url", "base url", "public address", "hostname", "links"]
     },
     "settings.prevent_post_mod_repush": {
       "title": "Prevent re-registering default modules at boot",

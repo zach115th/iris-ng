@@ -55,6 +55,7 @@ from app.datamgmt.manage.manage_access_control_db import user_has_client_access
 from app.iris_engine.access_control.utils import ac_set_new_case_access
 from app.iris_engine.access_control.utils import ac_fast_check_user_has_case_access
 from app.iris_engine.module_handler.module_handler import call_modules_hook
+from app.iris_engine.webhooks.emit import remember_deleted
 from app.iris_engine.utils.tracker import track_activity
 from app.models.alerts import AlertStatus
 from app.models.models import Client
@@ -584,6 +585,7 @@ def alerts_batch_delete_route() -> Response:
         if not user_has_client_access(current_user.id, alert.alert_customer_id):
             return response_error('User not entitled to delete alerts for the client', status=403)
 
+    remember_deleted('alert', alert_ids)
     success, logs = delete_alerts(alert_ids)
 
     if not success:
@@ -622,6 +624,7 @@ def alerts_delete_route(alert_id) -> Response:
 
         # The batch delete's function, since IRIS-NG-v2.44.0: one transaction, and the alert's IOCs and assets that
         # no case and no other alert holds go with it (deleting the alert row alone left them, reached by nothing).
+        remember_deleted('alert', [alert_id])
         success, logs = delete_alerts([alert_id])
         if not success:
             return response_error(logs)

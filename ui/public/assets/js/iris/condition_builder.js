@@ -12,9 +12,11 @@
  *     and/or). The builder opens here automatically when the initial tree
  *     is deeper than simple mode can represent.
  *
- * Reused by the Clustering settings tab (Phase 2) and Investigation Flows
- * (Phase 3). Import-free (ui/public/, no rolldown pass); exposed on window
- * because callers live in separate script files.
+ * Reused by the Clustering settings tab (Phase 2), Investigation Flows
+ * (Phase 3) and Webhooks, whose fields are an event's: mount()'s third
+ * argument {key, fields, placeholder, none, help} replaces the alert texts.
+ * Import-free (ui/public/, no rolldown pass); exposed on window because
+ * callers live in separate script files.
  */
 
 (function () {
@@ -47,19 +49,28 @@
         });
     }
 
-    function leafRow(leaf) {
+    function optionsOf($c) {
+        return ($c[0] && $c[0]._icbOptions) || {};
+    }
+    function listIdOf(opts) {
+        return 'icb-fields-datalist' + (opts.key ? '-' + opts.key : '');
+    }
+
+    function leafRow(leaf, opts) {
         leaf = leaf || {};
-        var listId = 'icb-fields-datalist';
+        opts = opts || {};
+        var listId = listIdOf(opts);
         var row = $(
             '<div class="row mb-1 icb-leaf-row">'
             + '<div class="col-md-4"><input type="text" list="' + listId + '" '
             + 'class="form-control form-control-sm icb-field" '
-            + 'placeholder="field (e.g. alert_context.hostname)"></div>'
-            + '<div class="col-md-2"><select class="form-control form-control-sm icb-op">'
+            + 'aria-label="Field" '
+            + 'placeholder="' + esc(opts.placeholder || 'field (e.g. alert_context.hostname)') + '"></div>'
+            + '<div class="col-md-2"><select aria-label="Comparison" class="form-control form-control-sm icb-op">'
             + OPS.map(function (o) { return '<option>' + o + '</option>'; }).join('')
             + '</select></div>'
             + '<div class="col-md-4"><input type="text" '
-            + 'class="form-control form-control-sm icb-value" '
+            + 'aria-label="Value" class="form-control form-control-sm icb-value" '
             + 'placeholder="value (comma-separate for in/not_in)"></div>'
             + '<div class="col-md-2"><button type="button" '
             + 'class="btn btn-xs btn-outline-danger icb-leaf-del">remove</button></div>'
@@ -73,13 +84,15 @@
         return row;
     }
 
-    function mount(sel, tree) {
+    function mount(sel, tree, options) {
         var $c = $(sel);
+        if (options && $c[0]) { $c[0]._icbOptions = options; }
+        var opts = optionsOf($c);
         $c.empty().addClass('icb-container');
 
-        if (!document.getElementById('icb-fields-datalist')) {
-            $('body').append('<datalist id="icb-fields-datalist">'
-                + FIELDS.map(function (f) { return '<option value="' + esc(f) + '">'; }).join('')
+        if (!document.getElementById(listIdOf(opts))) {
+            $('body').append('<datalist id="' + esc(listIdOf(opts)) + '">'
+                + (opts.fields || FIELDS).map(function (f) { return '<option value="' + esc(f) + '">'; }).join('')
                 + '</datalist>');
         }
 
@@ -87,19 +100,19 @@
         $c.append(
             '<div class="d-flex justify-content-between align-items-center mb-1">'
             + '<div class="icb-simple-head">Match <select class="form-control '
-            + 'form-control-sm d-inline-block icb-comb" style="width: 80px;">'
+            + 'form-control-sm d-inline-block icb-comb" aria-label="All or any of the conditions" style="width: 80px;">'
             + '<option value="and">ALL</option><option value="or">ANY</option>'
             + '</select> of:</div>'
             + '<span><button type="button" class="btn btn-xs btn-outline-secondary icb-mode-toggle">'
             + (simple ? 'Advanced (JSON)' : 'Simple') + '</button>'
-            + IrisHelp.icon('crule.condition_fields') + '</span></div>'
+            + (opts.help ? IrisHelp.icon(opts.help) : IrisHelp.icon('crule.condition_fields')) + '</span></div>'
             + '<div class="icb-simple"><div class="icb-leaves"></div>'
             + '<button type="button" class="btn btn-xs btn-outline-secondary icb-leaf-add">'
             + '+ condition</button>'
             + '<div class="text-muted mt-1" style="font-size: 0.75rem;">'
-            + 'No conditions = matches every alert.</div></div>'
+            + esc(opts.none || 'No conditions = matches every alert.') + '</div></div>'
             + '<div class="icb-advanced" style="display: none;">'
-            + '<textarea class="form-control form-control-sm icb-json" rows="6" '
+            + '<textarea aria-label="Conditions as JSON" class="form-control form-control-sm icb-json" rows="6" '
             + 'style="font-family: monospace;"></textarea>'
             + '<div class="text-muted mt-1" style="font-size: 0.75rem;">'
             + 'Leaves {"field","operator","value"}; groups {"and":[...]}, '
@@ -111,7 +124,7 @@
             var leaves = [];
             if (tree && tree.field) { leaves = [tree]; }
             else if (tree && (tree.and || tree.or)) { leaves = tree[comb] || []; }
-            leaves.forEach(function (l) { $c.find('.icb-leaves').append(leafRow(l)); });
+            leaves.forEach(function (l) { $c.find('.icb-leaves').append(leafRow(l, opts)); });
         } else {
             $c.find('.icb-simple').hide();
             $c.find('.icb-simple-head').hide();
@@ -159,7 +172,8 @@
 
     /* Delegated wiring — one binding covers every mounted builder. */
     $(document).on('click', '.icb-leaf-add', function () {
-        $(this).closest('.icb-container').find('.icb-leaves').append(leafRow());
+        var $c = $(this).closest('.icb-container');
+        $c.find('.icb-leaves').append(leafRow(null, optionsOf($c)));
     });
     $(document).on('click', '.icb-leaf-del', function () {
         $(this).closest('.icb-leaf-row').remove();

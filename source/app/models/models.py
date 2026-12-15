@@ -48,6 +48,7 @@ from app.configuration import PG_CONNECT_ARGS
 
 from app import app
 from app import db
+from app.models import webhook_vocab
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -2336,6 +2337,11 @@ class ServerSettings(db.Model):
     portal_tunnel_token = Column(Text, nullable=True)
     portal_tunnel_status = Column(JSONB, nullable=True)
 
+    # iris-ng 2026-12-14: the address users open this IRIS at (https://iris.example.org). Webhook bodies and
+    # notification e-mails carry links, and neither a worker nor a proxied request knows it. NULL = not set: a
+    # webhook's links are empty, an e-mail's stay relative.
+    instance_url = Column(Text, nullable=True)
+
     # iris-next: physical evidence-drive retention policy. NULL = no policy.
     # Drives with status='in_use' and date_assigned older than (retention_months × 30)
     # days receive an 'overdue' flag on the Inventory tab to prompt wipe-and-rotate.
@@ -3506,4 +3512,109 @@ class CaseGraphView(db.Model):
         Index('uq_case_graph_view_name', 'case_id', func.lower(name), unique=True),
         Index('uq_case_graph_view_default', 'case_id', unique=True, postgresql_where=text('is_default')),
         CheckConstraint("length(btrim(name)) > 0", name='ck_case_graph_view_name'),
+    )
+
+
+def _webhook_checks(table):
+    return tuple(CheckConstraint(condition, name=name) for name, condition in webhook_vocab.CHECKS[table])
+
+
+class Webhook(db.Model):
+    """One of IRIS's own webhooks (iris-ng 2026-12-14; Settings -> Webhooks): when one of `events` happens (and
+    `conditions` hold) IRIS sends a request to `url`. Every send is a `webhook_delivery` row.
+
+    `headers` / `query_values` = [{name, value, secret}]; a secret one's value, `auth_secret` and `signing_secret` hold
+    `iris_engine/webhooks/secret_box.py`'s ciphertext and are never returned by the API. The address is shown to server
+    administrators only: many services put their key in it. `hold_until` = the receiver failed, nothing is sent
+    before (`hold_count` holds in a row, each longer); `first_failed_at` = the first failure of a row of failures,
+    copied to `failing_since` once the webhook counts as failing, which drives the one alert per outage. `legacy` =
+    where an imported one came from. Vocabulary and CHECKs: `models/webhook_vocab.py`."""
+    __tablename__ = 'webhook'
+
+    id = Column(BigInteger, primary_key=True)
+    name = Column(String(webhook_vocab.NAME_MAX), nullable=False)
+    description = Column(Text, nullable=True)
+    is_enabled = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    events = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    conditions = Column(JSONB(none_as_null=True), nullable=True)
+    method = Column(String(8), nullable=False, default='POST', server_default=text("'POST'"))
+    url = Column(Text, nullable=False)
+    query_values = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    headers = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    auth_type = Column(String(16), nullable=False, default='none', server_default=text("'none'"))
+    auth_username = Column(Text, nullable=True)
+    auth_secret = Column(Text, nullable=True)
+    signing_secret = Column(Text, nullable=True)
+    body_mode = Column(String(16), nullable=False, default='event', server_default=text("'event'"))
+    body_template = Column(Text, nullable=True)
+    content_type = Column(String(webhook_vocab.CONTENT_TYPE_MAX), nullable=True)
+    verify_tls = Column(Boolean, nullable=False, default=True, server_default=text('true'))
+    use_proxy = Column(Boolean, nullable=False, default=True, server_default=text('true'))
+    timeout_seconds = Column(Integer, nullable=False, default=webhook_vocab.TIMEOUT_DEFAULT,
+                             server_default=text(str(webhook_vocab.TIMEOUT_DEFAULT)))
+    retry_for = Column(String(8), nullable=False, default=webhook_vocab.DEFAULT_RETRY,
+                       server_default=text("'%s'" % webhook_vocab.DEFAULT_RETRY))
+    manual_types = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    manual_label = Column(String(webhook_vocab.LABEL_MAX), nullable=True)
+    consecutive_failures = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    first_failed_at = Column(DateTime, nullable=True)
+    hold_count = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    hold_until = Column(DateTime, nullable=True)
+    failing_since = Column(DateTime, nullable=True)
+    notified_at = Column(DateTime, nullable=True)
+    legacy = Column(JSONB(none_as_null=True), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    __table_args__ = _webhook_checks('webhook') + (
+        Index('uq_webhook_name', func.lower(name), unique=True),
+    )
+
+
+class WebhookDelivery(db.Model):
+    """One event on its way to (or delivered to) one webhook. The row is the queue: a message broker only carries
+    "look at webhook N", so a delivery survives a broker or worker that is down. `payload` is the event as it was when
+    it happened (JSON, not JSONB, which would send its fields in another order than the preview shows); the request is
+    built from it at every attempt, with the webhook's settings of that moment.
+    `attempt_log` = [{at, status, error, duration_ms}], `request` / `response` = the last attempt's, secrets masked.
+    `case_id` has no foreign key: the event of a deleted case names a case that is gone. `purge_when_done`: its case
+    was deleted while it waited - the row goes once it ends."""
+    __tablename__ = 'webhook_delivery'
+
+    id = Column(BigInteger, primary_key=True)
+    delivery_uuid = Column(UUID(as_uuid=True), nullable=False, default=uuid.uuid4,
+                           server_default=text('gen_random_uuid()'))
+    webhook_id = Column(BigInteger, ForeignKey('webhook.id', ondelete='CASCADE'), nullable=False)
+    kind = Column(String(16), nullable=False, default='event', server_default=text("'event'"))
+    event = Column(String(64), nullable=False)
+    title = Column(Text, nullable=True)
+    object_type = Column(String(32), nullable=True)
+    object_id = Column(BigInteger, nullable=True)
+    case_id = Column(BigInteger, nullable=True)
+    payload = Column(JSON(none_as_null=True), nullable=True)
+    status = Column(String(16), nullable=False, default='pending', server_default=text("'pending'"))
+    attempts = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    next_attempt_at = Column(DateTime, nullable=True)
+    deadline_at = Column(DateTime, nullable=False)
+    claimed_at = Column(DateTime, nullable=True)
+    attempt_log = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    request = Column(JSONB(none_as_null=True), nullable=True)
+    response = Column(JSONB(none_as_null=True), nullable=True)
+    response_status = Column(Integer, nullable=True)
+    error = Column(Text, nullable=True)
+    resend_of_id = Column(BigInteger, nullable=True)
+    purge_when_done = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    finished_at = Column(DateTime, nullable=True)
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    __table_args__ = _webhook_checks('webhook_delivery') + (
+        Index('uq_webhook_delivery_uuid', 'delivery_uuid', unique=True),
+        Index('ix_webhook_delivery_webhook', 'webhook_id', 'id'),
+        Index('ix_webhook_delivery_waiting', 'webhook_id', 'next_attempt_at',
+              postgresql_where=text("status IN ('pending', 'sending', 'retrying')")),
+        Index('ix_webhook_delivery_case', 'case_id', postgresql_where=text('case_id IS NOT NULL')),
+        Index('ix_webhook_delivery_created', 'created_at'),
     )

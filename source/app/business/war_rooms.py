@@ -350,6 +350,8 @@ def delete_room(room):
     anchored WITHOUT an FK, so they are cleared explicitly rather than left
     as orphan cache rows.
     """
+    from app.iris_engine.webhooks.listener import room_deleted
+    room_deleted(room)          # iris-ng 2026-12-14: the bulk delete below passes no listener
     AiArtifact.query.filter_by(anchor_type='war_room',
                                anchor_id=room.id).delete()
     room_id = room.id

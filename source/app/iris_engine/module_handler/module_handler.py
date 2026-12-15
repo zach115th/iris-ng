@@ -34,6 +34,7 @@ from app.datamgmt.iris_engine.modules_db import get_module_config_from_hname
 from app.datamgmt.iris_engine.modules_db import iris_module_add
 from app.datamgmt.iris_engine.modules_db import iris_module_exists
 from app.datamgmt.iris_engine.modules_db import modules_list_pipelines
+from app.iris_engine.webhooks.emit import emit_hook
 from app.models.models import IrisHook
 from app.models.models import IrisModule
 from app.models.models import IrisModuleHook
@@ -521,6 +522,11 @@ def call_modules_hook(hook_name: str, data: any, caseid: int = None, hook_ui_nam
     :param caseid: Case ID
     :return: Any
     """
+    # iris-ng 2026-12-14: IRIS's own webhooks hear the same events, before any module runs - a module that raises
+    # (the broker away, a bad configuration) cannot lose the event. It never raises and never changes `data`.
+    if hook_ui_name is None and module_name is None:
+        emit_hook(hook_name, data, caseid)
+
     hook = IrisHook.query.filter(IrisHook.hook_name == hook_name).first()
     if not hook:
         log.critical(f'Hook name {hook_name} not found')
