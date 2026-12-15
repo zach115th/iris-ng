@@ -11,6 +11,41 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.47.0] — 2026-12-15
+
+Search can be narrowed to chosen cases. **No migration** - the database head stays at `d5b9e3f7a1c4`. Only the app
+image changes (three Python files, one of them new, the Search page's template and script, and one help text file);
+the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Added
+- **Search in cases.** A picker under the Search page's search field narrows a search to the cases you pick. With
+  none picked a search covers every case, as before; with cases picked, each of the eight kinds (IOCs, notes,
+  comments, assets, tasks, evidence, timeline events, cases) looks only in those cases. Type part of a case's name,
+  its number (`30` or `#30`), its SOC ID or its customer to find it. **Current case** picks the case the page was
+  opened from, **Search all cases** clears the picks, and a line above the results says what the last search covered.
+- **`case_ids` on `POST /search`**: a list of case numbers, at most 200, duplicates dropped. Absent, `null` or `[]`
+  searches every case. A narrowed search's activity line names its cases (`Started a search for X on T in cases #12,
+  #30`); a search of every case keeps the old line.
+- **`GET /search/cases?q=`**, the picker's list, under the Search permission: at most 100 cases as `case_id`, `name`,
+  `customer_name` and `closed`. `q` matches a case's name, SOC ID or customer (`%` and `_` are plain characters there)
+  or its number; the case whose number it is comes first, then open cases before closed ones, newest first.
+
+### Fixed
+- The Search page's help said IOCs with no TLP are not found. They are listed since 2.44.1.
+
+### Compatibility
+- **API:** every existing call answers as before. `POST /search` with a body that is not a JSON object, or with a
+  `case_ids` that is not a list of case numbers, answers 400 with a message and logs no search.
+- **Search still covers every case on the server**, whatever the user's case access. The picker lists the same cases,
+  with their customers, to whoever holds the Search permission, as Search's own *cases* results do.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.47.0`, the 2.47.0 images, or chart 1.47.0. No migration. An install on 2.45.x
+  or earlier also takes 2.46.0 - 2.46.2's changes (their entries below), 2.46.0's migration `d5b9e3f7a1c4` included:
+  `update.sh` dumps the database first; with the images or the chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.46.2] — 2026-12-15
 
 Code scanning alert #59 in the webhooks, two slow paths in the server's Markdown rendering, and a correction to
