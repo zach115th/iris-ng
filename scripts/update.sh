@@ -112,6 +112,9 @@ COMPOSE+=(-f docker-compose.dev.yml)
 EXTRA=(${IRIS_COMPOSE_EXTRA:-})
 dc()  { "${COMPOSE[@]}" "${EXTRA[@]}" "$@"; }
 dcp() { "${COMPOSE[@]}" -f docker-compose.portal.yml "${EXTRA[@]}" "$@"; }
+# Is <line> one whole line of <text>? A command's output is captured first and searched here, never piped into
+# `grep -q`: grep stops reading at the first match, and under pipefail the writer's broken pipe fails the test.
+has_line() { case $'\n'"$1"$'\n' in *$'\n'"$2"$'\n'*) return 0 ;; esac; return 1; }
 
 # ------------------------------------------------------- the message broker
 # The broker has no volume: a recreated rabbitmq starts with empty queues, so
@@ -287,7 +290,8 @@ elif [ "$SKIP_BACKUP" -eq 1 ]; then
     log "Backup skipped (--skip-backup)"
 else
     log "Backing the database up"
-    dc ps --status running --services 2>/dev/null | grep -qx db || die "the db service is not running; start the stack first, or pass --skip-backup if you have a backup"
+    running="$(dc ps --status running --services 2>/dev/null || true)"
+    has_line "$running" db || die "the db service is not running; start the stack first, or pass --skip-backup if you have a backup"
     mkdir -p backups
     dump="backups/iris-$(date +%Y%m%d-%H%M%S)-${cur_short}.dump"
     dc exec -T db pg_dump -U "$PG_USER" -Fc "$PG_DB" > "$dump"
@@ -363,7 +367,11 @@ fi
 if [ $portal -eq 1 ]; then
     if [ -f docker-compose.portal.yml ]; then
         log "Guest-portal tunnel agent"
-        dcp up -d --build tunnel
+        # Its dependencies are started if stopped, never rebuilt or recreated: `up --build tunnel` alone also built
+        # their images and recreated any that changed (the database once restarted under the freshly started app).
+        # The agent itself retries until the app answers.
+        dc up -d --no-recreate nginx app
+        dcp up -d --build --no-deps tunnel
     else
         info "guest portal: docker-compose.portal.yml is not in this version; the tunnel agent was not started"
     fi
@@ -375,7 +383,10 @@ if [ $RECREATED -eq 1 ]; then
     deadline=$(( $(date +%s) + READY_TIMEOUT ))
     ready=0
     while [ "$(date +%s)" -lt "$deadline" ]; do
-        if dc logs --since "$START_TS" app 2>/dev/null | grep -q "IRIS IS READY"; then ready=1; break; fi
+        # The whole log is read before it is searched. With `| grep -q` grep stopped at the match, compose failed
+        # writing the rest of a long log, and pipefail read that as "not ready".
+        app_log="$(dc logs --since "$START_TS" app 2>/dev/null || true)"
+        case "$app_log" in *"IRIS IS READY"*) ready=1; break ;; esac
         sleep 5
     done
     if [ $ready -ne 1 ]; then
