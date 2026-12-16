@@ -11,6 +11,72 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.48.0] — 2026-12-16
+
+Three access checks corrected, the case page's header showing the case's outcome, linked alerts, war rooms and your
+tasks, and a Search box in every page's top bar. **No migration** - the database head stays at `d5b9e3f7a1c4`. Only the
+app image changes (Python files - two of them new -, six templates - two new -, three scripts - one new - and two help
+text files); the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Security
+- **A task update through the v2 API needs full access to the case.** `PUT /api/v2/cases/<case>/tasks/<task>` accepted
+  read-only access, so a user who could only read a case could change its tasks. It now answers 403 to such a user, as
+  the task update of the case pages always did.
+- **Merging alerts into a case needs full access to that case.** Alert merge (`POST /alerts/merge/<id>`), unmerge
+  (`POST /alerts/unmerge/<id>`), batch merge (`POST /alerts/batch/merge`) and an alert cluster's escalation into an
+  existing case (`POST /api/v2/alert-clusters/<id>/escalate` with `"mode": "merge"`) checked only that the user is
+  assigned the case's customer. A user denied that case, or allowed only to read it, could merge alerts into it, which
+  adds their IOCs, assets and a note to the case, or unmerge them from it. Each now also needs full access to the
+  target case.
+- **Customer access is compared with the level a case route needs.** When a user has no stored access entry for a
+  case, IRIS falls back to the user's access to the case's customer, and it accepted that access whatever level the
+  route needed: a member with read-only customer access could, for example, add tasks to the customer's cases or update
+  them. The customer's level is now compared with the level the route needs, as a stored entry always was, and a level
+  that carries deny is refused. Reading through customer access, and full customer access, work as before.
+
+### Added
+- **The case's outcome in the case header**, as a chip (the choices of Edit Case Details). Someone with full access to
+  the case changes it from the chip, on a closed case too.
+- **Linked alerts in the case header**: a bell with the number of alerts linked to the case. It lists the newest 20 the
+  viewer may see (alerts of customers the viewer can access; the others are counted as hidden), with **Unlink**, which
+  removes that alert's link to this case only - the alert keeps its status. The list needs read access to the case and
+  the Alerts read permission; Unlink is offered with full access to the case and the Alerts write permission.
+- **War rooms in the case header**: a shield with the number of rooms the case is attached to. The count covers every
+  room; the list shows the rooms the viewer belongs to (every room for a server administrator or a holder of the
+  read-all-rooms permission) and says how many are hidden.
+- **"N tasks for you" in the case header**: the viewer's open tasks on the case (any status but Done or Canceled, a task
+  with no status included), the first 10 listed.
+- **A Search box in the top bar of every page** (hidden below 992 px wide; Ctrl + / or Cmd + / jumps to it). From two
+  characters it shows up to five matches of each kind - cases, IOCs, assets, timeline events, tasks, notes, evidence
+  and comments - newest first. In a case it starts on that case; **Everywhere** covers every case, as the Search page
+  does (the Search permission, not limited by case access). Matching ignores case and finds the text anywhere in a
+  field, with `%` and `_` taken literally; a case number, with or without its hash sign, finds that case. Each search
+  writes one activity line, as the Search page does. **Open in Search** opens the Search page with the same text, kind
+  and scope (`?q=`, `?kind=`, `?scope=case`), which the page fills in and runs.
+- **API:** `GET /api/v2/cases/<id>/header` carries `status_id`, `outcome_name`, `outcomes`, `can_edit`, `my_tasks` and
+  `war_rooms`; `GET /api/v2/cases/<id>/linked-alerts` and `GET /search/quick` are new.
+
+### Fixed
+- A case update (Edit Case Details, `PUT /api/v2/cases/<id>`, the GraphQL case update) stored any number as the case's
+  outcome, and a value outside the outcome list made every page naming the outcome fail. It is now refused with a
+  message.
+
+### Compatibility
+- **API:** the writes above now answer 403 where they were accepted before - the v2 task update for a user with
+  read-only access to the case; alert merge, unmerge and batch merge for a user without full access to the target case
+  (the alert cluster's escalation answers 400, as for its other refusals); a route that needs full access, for a
+  customer member with read-only customer access and no access entry for the case. A case update naming an outcome
+  that does not exist answers 400. Every other call answers as before.
+- **An administrator** whose own access to a case is denied can no longer merge alerts into it, as the case's own pages
+  already refused.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.48.0`, the 2.48.0 images, or chart 1.48.0. No migration. An install on 2.45.x
+  or earlier also takes 2.46.0's migration `d5b9e3f7a1c4` (its entry below): `update.sh` dumps the database first;
+  with the images or the chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.47.0] — 2026-12-15
 
 Search can be narrowed to chosen cases. **No migration** - the database head stays at `d5b9e3f7a1c4`. Only the app
