@@ -308,7 +308,15 @@ def ac_fast_check_user_has_case_access(user_id, cid, access_level: list[CaseAcce
             return None
         ac_set_case_access_for_user(user_id, cid, cuacu.access_level)
 
-        return cuacu.access_level
+        # iris-ng 2026-12-16: the customer's level must match what was asked, as a stored row must below (this returned
+        # the customer's level whatever it was, so a read-only customer member passed a full-access check)
+        level = cuacu.access_level
+        if level is None or ac_flag_match_mask(level, CaseAccessLevel.deny_all.value):
+            return None
+        for acl in access_level:
+            if ac_flag_match_mask(level, acl.value):
+                return level
+        return None
 
     if ac_flag_match_mask(ucea[0], CaseAccessLevel.deny_all.value):
         return None
