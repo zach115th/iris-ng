@@ -170,7 +170,9 @@ def update_case_task(case_identifier, identifier):
         if task.task_case_id != case_identifier:
             raise ObjectNotFoundError()
 
-        if not ac_fast_check_current_user_has_case_access(task.task_case_id, [CaseAccessLevel.read_only, CaseAccessLevel.full_access]):
+        # iris-ng 2026-12-16: an update needs full access to the case, as the legacy /case/tasks/update does (it took
+        # read-only access before, so a reader could change a task)
+        if not ac_fast_check_current_user_has_case_access(task.task_case_id, [CaseAccessLevel.full_access]):
             return ac_api_return_access_denied(caseid=task.task_case_id)
 
         task = tasks_update(task, request.get_json())
