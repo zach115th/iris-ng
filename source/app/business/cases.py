@@ -32,6 +32,7 @@ from app.schema.marshables import CaseSchema
 
 from app.models.models import ReviewStatusList
 
+from app.business.case_header import parse_outcome
 from app.business.errors import BusinessProcessingError
 from app.business.iocs import iocs_exports_to_json
 
@@ -357,6 +358,13 @@ def cases_update(case_identifier, request_data):
         # the reviewer and reset the review status to Not reviewed.
         if 'reviewer_id' in request_data:
             request_data['reviewer_id'] = None if request_data.get('reviewer_id') == '' else request_data.get('reviewer_id')
+        # iris-ng 2026-12-15: the outcome is a CaseStatus value - the schema took any integer, and a stored value
+        # outside CaseStatus made every page naming the outcome fail (`CaseStatus(n)` raises).
+        if 'status_id' in request_data:
+            try:
+                request_data['status_id'] = parse_outcome(request_data.get('status_id'))
+            except ValueError as e:
+                raise BusinessProcessingError(str(e))
 
         case = _load(request_data, instance=case_i, partial=True)
 

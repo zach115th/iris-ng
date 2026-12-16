@@ -89,14 +89,32 @@
       ]
     },
     "case.related_alerts": {
-      "title": "Related alerts",
-      "text": "Alerts merged into this case or escalated to create it. Closing the case closes them too, with the alert resolution matching the case outcome; the Reopen case button sets them back to Merged.",
+      "title": "Linked alerts",
+      "text": "Alerts merged into this case or escalated to create it. The bell in the case header counts them all and lists the newest 20 of the customers you can open. With full access to the case and the right to change alerts, Unlink takes an alert out of the case and changes nothing else: it keeps its status and resolution, and can be merged into a case again. Closing the case closes the linked alerts too, with the alert resolution matching the case outcome; the Reopen case button sets them back to Merged.",
       "aka": [
         "alerts",
         "merged",
         "escalated"
       ],
       "wiki": "Case-Lifecycle#what-closing-a-case-changes"
+    },
+    "case.war_rooms": {
+      "title": "War rooms",
+      "text": "The war rooms this case is attached to. The number counts every one of them; the list names only the rooms you can open (those you are a member of, or every room with the permission to read all war rooms), with their status, and counts the others. Being in a room and having access to this case are separate: a room member gains no access to the case, and a reader of the case does not learn the name of a room they are not in.",
+      "aka": [
+        "rooms",
+        "attached rooms",
+        "incident rooms"
+      ],
+      "wiki": "War-Rooms"
+    },
+    "case.my_tasks": {
+      "title": "Tasks for you",
+      "text": "This case's tasks assigned to you that are not Done or Canceled. Point at the link to read their titles; it opens the Tasks tab.",
+      "aka": [
+        "my tasks",
+        "assigned to me"
+      ]
     },
     "case.reports": {
       "title": "Reports",

@@ -41,6 +41,8 @@
                                 <button type="button" class="btn btn-sm btn-link" id="search_cases_all" hidden>Search all cases</button>
                             </div>
                             <script type="application/json" id="search_current_case_data">{{ search_current_case|tojson }}</script>
+                            {# iris-ng 2026-12-15: what the top bar's Search box opened this page with (None = nothing) #}
+                            <script type="application/json" id="search_preset_data">{{ search_preset|tojson }}</script>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Set to search within</label>{{ help_tip('search.scope', cls='me-3') }}

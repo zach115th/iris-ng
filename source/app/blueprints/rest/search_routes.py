@@ -22,6 +22,9 @@ from flask_login import current_user
 from sqlalchemy import and_
 from sqlalchemy import or_
 
+from app.business.search_quick import QUICK_PER_KIND
+from app.business.search_quick import parse_quick
+from app.business.search_quick import quick_search
 from app.business.search_scope import parse_case_ids
 from app.business.search_scope import search_cases_for_picker
 from app.business.search_scope import search_condition as scope_condition
@@ -54,6 +57,24 @@ def search_cases_get():
     """iris-ng 2026-12-15: the cases the Search page's case picker offers - the cases the search covers, `q` a name,
     SOC ID, customer or case number."""
     return response_success(data=search_cases_for_picker(request.args.get('q'), current_user.id))
+
+
+@search_rest_blueprint.route('/search/quick', methods=['GET'])
+@ac_api_requires(Permissions.search_across_cases)
+def search_quick_get():
+    """iris-ng 2026-12-15: the top bar's Search box - a few matches of every kind for `q` (2 to 200 characters), in
+    every case Search covers or in `case_id` alone. Logged as the Search page's searches are."""
+    try:
+        term, case_ids = parse_quick(request.args.get('q'), request.args.get('case_id'))
+    except ValueError as e:
+        return response_error(str(e))
+    if case_ids is None:
+        track_activity("started a quick search for {}".format(term))
+    else:
+        track_activity("started a quick search for {} in case #{}".format(term, case_ids[0]))
+    return response_success(data={'q': term, 'case_id': case_ids[0] if case_ids else None,
+                                  'per_kind': QUICK_PER_KIND,
+                                  'kinds': quick_search(term, current_user.id, case_ids)})
 
 
 @search_rest_blueprint.route('/search', methods=['POST'])

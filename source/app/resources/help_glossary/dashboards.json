@@ -420,6 +420,15 @@
         "case filter"
       ]
     },
+    "search.quick": {
+      "title": "Search box",
+      "text": "Finds a few matches of every kind at once (cases, IOCs, assets, timeline events, tasks, notes, evidence and comments), newest first, once you type two characters. In a case it starts on In current case; Everywhere covers every case on this server, as the Search page does, whether or not you can open it. Each field matches anywhere in its text, ignoring case; a case number (30 or #30) finds that case. Ctrl + / (Cmd + / on a Mac) jumps to the box; the arrow keys and Enter open a result; Open in Search shows the full results of one kind on the Search page. Each search is written to the activity log.",
+      "aka": [
+        "quick search",
+        "top bar search",
+        "find"
+      ]
+    },
     "search.scope": {
       "title": "Search within",
       "text": "Which kind of object to search, and which of its fields. % is a wildcard everywhere.",

@@ -16,7 +16,308 @@ function iris_cshell_initials(name) {
     return ini.toUpperCase();
 }
 
-var IRIS_CSHELL = {h: null, states: null, sevs: null};
+var IRIS_CSHELL = {h: null, states: null, sevs: null, alertsSeq: 0};
+
+/* iris-ng 2026-12-15: the outcome chip, the linked alerts and war rooms counts, "N tasks for you". Every value put
+   into markup or a URL below is re-derived (parseInt, or a key of one of these literal tables); text goes in as
+   textContent. */
+var IRIS_CSHELL_OUTCOME_ICONS = {
+    0: '<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
+    1: '<circle cx="12" cy="12" r="10"/><line x1="9" x2="15" y1="15" y2="9"/>',
+    2: '<path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/>',
+    3: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+    4: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+    5: '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><path d="m16 9-5.5 5.5L8 12"/>'
+};
+var IRIS_CSHELL_ICON_UNLINK = '<path d="M15 7h2a5 5 0 0 1 0 10h-2m-6 0H7A5 5 0 0 1 7 7h2"/>';
+var IRIS_CSHELL_ICON_TASKS = '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>';
+var IRIS_CSHELL_ROOM_STATUS = {open: 'Open', active: 'Active', standby: 'Standby', closed: 'Closed'};
+
+function iris_cshell_svg(paths, size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+        'aria-hidden="true">' + paths + '</svg>';
+}
+
+function iris_cshell_plural(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many);
+}
+
+function iris_cshell_int(v) {
+    var n = parseInt(v, 10);
+    return (isFinite(n) && n > 0) ? n : 0;
+}
+
+/* The outcome the header carries, as a key of IRIS_CSHELL_OUTCOME_ICONS (0 = Unknown). */
+function iris_cshell_outcome_id(h) {
+    var n = parseInt(h && h.status_id, 10);
+    return Object.prototype.hasOwnProperty.call(IRIS_CSHELL_OUTCOME_ICONS, n) ? n : 0;
+}
+
+function iris_cshell_outcome_name(h, id) {
+    var found = ((h && h.outcomes) || []).filter(function (o) {
+        return parseInt(o.id, 10) === id;
+    })[0];
+    return found ? String(found.name || '') : 'Unknown';
+}
+
+function iris_cshell_render_outcome(h) {
+    var chip = document.getElementById('iris-cshell-outcome');
+    if (!chip) return;
+    var id = iris_cshell_outcome_id(h);
+    var edit = h.can_edit === true;
+    if (!edit && id === 0) { chip.style.display = 'none'; return; }
+    chip.className = 'iris-cshell-chip iris-cshell-chipbtn iris-cshell-outcome oc-' + id +
+        (edit ? '' : ' iris-cshell-ro');
+    chip.innerHTML = iris_cshell_svg(IRIS_CSHELL_OUTCOME_ICONS[id], 12) + '<span></span>';
+    chip.lastChild.textContent = id === 0 ? 'Outcome unknown' : iris_cshell_outcome_name(h, id);
+    chip.title = edit ? 'Change case outcome' : 'Case outcome';
+    if (edit) chip.removeAttribute('aria-disabled');
+    else chip.setAttribute('aria-disabled', 'true');
+    chip.style.display = '';
+}
+
+function iris_cshell_outcome_menu() {
+    var h = IRIS_CSHELL.h || {};
+    if (h.can_edit !== true) return;
+    var cur = iris_cshell_outcome_id(h);
+    var items = document.getElementById('iris-cshell-outcomemenu-items');
+    items.innerHTML = '';
+    (h.outcomes || []).forEach(function (o) {
+        var id = parseInt(o.id, 10);
+        if (!Object.prototype.hasOwnProperty.call(IRIS_CSHELL_OUTCOME_ICONS, id)) return;
+        var a = document.createElement('a');
+        a.href = '#';
+        a.setAttribute('data-outcome-id', String(id));
+        a.className = 'oc-' + id + (id === cur ? ' iris-cshell-current' : '');
+        a.innerHTML = iris_cshell_svg(IRIS_CSHELL_OUTCOME_ICONS[id], 12) + ' <span></span>';
+        a.lastChild.textContent = String(o.name || '');
+        items.appendChild(a);
+    });
+    iris_cshell_toggle_menu('iris-cshell-outcomemenu');
+}
+
+function iris_cshell_render_counts(h, cid) {
+    var na = iris_cshell_int(h.alerts_count);
+    var aw = document.getElementById('iris-cshell-alertswrap');
+    if (aw) {
+        document.getElementById('iris-cshell-alerts-n').textContent = na ? String(na) : '';
+        document.getElementById('iris-cshell-alerts').title =
+            iris_cshell_plural(na, 'linked alert', 'linked alerts');
+        aw.style.display = na ? '' : 'none';
+    }
+    var wr = h.war_rooms || {};
+    var nr = iris_cshell_int(wr.total);
+    var rw = document.getElementById('iris-cshell-roomswrap');
+    if (rw) {
+        document.getElementById('iris-cshell-rooms-n').textContent = nr ? String(nr) : '';
+        document.getElementById('iris-cshell-rooms').title =
+            'In ' + iris_cshell_plural(nr, 'war room', 'war rooms');
+        rw.style.display = nr ? '' : 'none';
+    }
+}
+
+/* "N tasks for you" - the case's open tasks assigned to the viewer (Summary tab, row 2). */
+function iris_cshell_my_tasks_el(h, cid) {
+    var mt = h.my_tasks || {};
+    var n = iris_cshell_int(mt.count);
+    if (!n) return null;
+    var a = document.createElement('a');
+    a.className = 'iris-cshell-count iris-cshell-mytasks';
+    a.id = 'iris-cshell-mytasks';
+    a.style.color = '#f4c430';
+    a.href = '/case/tasks?cid=' + cid;
+    a.innerHTML = iris_cshell_svg(IRIS_CSHELL_ICON_TASKS, 12);
+    a.appendChild(document.createTextNode(' ' + iris_cshell_plural(n, 'task', 'tasks') + ' for you \u2192'));
+    var titles = (mt.tasks || []).map(function (t) { return String(t.title || ''); });
+    if (n > titles.length) titles.push('and ' + (n - titles.length) + ' more');
+    a.title = titles.join('\n');
+    return a;
+}
+
+function iris_cshell_room_rows() {
+    var h = IRIS_CSHELL.h || {};
+    var wr = h.war_rooms || {};
+    var total = iris_cshell_int(wr.total);
+    var hidden = iris_cshell_int(wr.hidden);
+    document.getElementById('iris-cshell-rooms-head').textContent =
+        'In ' + iris_cshell_plural(total, 'war room', 'war rooms');
+    var items = document.getElementById('iris-cshell-roomsmenu-items');
+    items.innerHTML = '';
+    var rooms = wr.rooms || [];
+    rooms.forEach(function (r) {
+        var id = iris_cshell_int(r.id);
+        if (!id) return;
+        var li = document.createElement('div');
+        li.className = 'iris-cshell-li';
+        var main = document.createElement('div');
+        main.className = 'iris-cshell-li-main';
+        var link = document.createElement('a');
+        link.href = '/war-rooms/' + id;
+        link.textContent = String(r.name || ('Room ' + id));
+        main.appendChild(link);
+        li.appendChild(main);
+        var key = Object.prototype.hasOwnProperty.call(IRIS_CSHELL_ROOM_STATUS, r.status) ? r.status : null;
+        if (key) {
+            var pill = document.createElement('span');
+            pill.className = 'iris-cshell-pill st-' + key;
+            pill.textContent = IRIS_CSHELL_ROOM_STATUS[key];
+            li.appendChild(pill);
+        }
+        if (r.archived === true) {
+            var arch = document.createElement('span');
+            arch.className = 'iris-cshell-pill';
+            arch.textContent = 'Archived';
+            li.appendChild(arch);
+        }
+        items.appendChild(li);
+    });
+    if (hidden) {
+        var note = document.createElement('div');
+        note.className = 'iris-cshell-listnote';
+        note.textContent = rooms.length
+            ? 'and ' + iris_cshell_plural(hidden, 'room', 'rooms') + ' you are not in.'
+            : 'You are not in ' + (hidden === 1 ? 'it' : 'any of them') + '.';
+        items.appendChild(note);
+    }
+}
+
+function iris_cshell_note(items, text) {
+    var note = document.createElement('div');
+    note.className = 'iris-cshell-listnote';
+    note.textContent = text;
+    items.appendChild(note);
+}
+
+function iris_cshell_load_alerts(cid) {
+    var items = document.getElementById('iris-cshell-alertsmenu-items');
+    var seq = ++IRIS_CSHELL.alertsSeq;
+    items.innerHTML = '';
+    iris_cshell_note(items, 'Loading\u2026');
+    fetch('/api/v2/cases/' + cid + '/linked-alerts', {headers: {'Accept': 'application/json'}})
+        .then(function (r) {
+            return r.json().then(function (j) { return {ok: r.ok, j: j}; },
+                                 function () { return {ok: r.ok, j: null}; });
+        })
+        .then(function (res) {
+            if (seq !== IRIS_CSHELL.alertsSeq) return;   /* a newer load is on its way */
+            items.innerHTML = '';
+            if (!res.ok || !res.j) {
+                iris_cshell_note(items, (res.j && res.j.message) || 'The linked alerts could not be read.');
+                return;
+            }
+            iris_cshell_render_alerts(res.j, cid);
+        })
+        .catch(function () {
+            if (seq !== IRIS_CSHELL.alertsSeq) return;
+            items.innerHTML = '';
+            iris_cshell_note(items, 'The linked alerts could not be read.');
+        });
+}
+
+function iris_cshell_render_alerts(d, cid) {
+    var items = document.getElementById('iris-cshell-alertsmenu-items');
+    var total = iris_cshell_int(d.total);
+    var hidden = iris_cshell_int(d.hidden);
+    var visible = iris_cshell_int(d.visible);
+    var alerts = d.alerts || [];
+    document.getElementById('iris-cshell-alerts-head').textContent =
+        iris_cshell_plural(total, 'linked alert', 'linked alerts');
+    /* the count on the button follows the list (an alert linked or unlinked since the page loaded) */
+    if (IRIS_CSHELL.h) {
+        IRIS_CSHELL.h.alerts_count = total;
+        iris_cshell_render_counts(IRIS_CSHELL.h, cid);
+    }
+    if (!total) {
+        iris_cshell_note(items, 'No alert is linked to this case.');
+        return;
+    }
+    alerts.forEach(function (a) {
+        var id = iris_cshell_int(a.alert_id);
+        if (!id) return;
+        var li = document.createElement('div');
+        li.className = 'iris-cshell-li';
+        var main = document.createElement('div');
+        main.className = 'iris-cshell-li-main';
+        var link = document.createElement('a');
+        link.href = '/alerts?alert_ids=' + id;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = '#' + id + ' ' + String(a.title || '');
+        main.appendChild(link);
+        var bits = [a.source, a.status, a.severity].filter(function (b) { return b; })
+            .map(function (b) { return String(b); });
+        if (bits.length) {
+            var sub = document.createElement('div');
+            sub.className = 'iris-cshell-li-sub';
+            sub.textContent = bits.join(' \u00b7 ');
+            main.appendChild(sub);
+        }
+        li.appendChild(main);
+        if (d.can_unlink === true) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'iris-cshell-unlink';
+            b.setAttribute('data-alert-id', String(id));
+            b.title = 'Unlink alert #' + id + ' from this case';
+            b.innerHTML = iris_cshell_svg(IRIS_CSHELL_ICON_UNLINK, 11) + ' Unlink';
+            li.appendChild(b);
+        }
+        items.appendChild(li);
+    });
+    if (visible > alerts.length) {
+        iris_cshell_note(items, 'The newest ' + alerts.length + ' of ' + visible + '.');
+    }
+    if (hidden) {
+        iris_cshell_note(items, 'and ' + iris_cshell_plural(hidden, 'alert', 'alerts') +
+            ' of customers you cannot open.');
+    }
+}
+
+function iris_cshell_csrf() {
+    var t = document.getElementById('csrf_token');
+    return t ? t.value : '';
+}
+
+function iris_cshell_confirm(title, text, ok) {
+    if (typeof window.swal === 'function') {
+        window.swal({title: title, text: text, icon: 'warning',
+                     buttons: ['Cancel', 'Unlink'], dangerMode: true})
+            .then(function (yes) { if (yes) ok(); });
+        return;
+    }
+    if (window.confirm(title + '\n\n' + text)) ok();
+}
+
+function iris_cshell_unlink(btn, cid) {
+    var id = iris_cshell_int(btn.getAttribute('data-alert-id'));
+    if (!id) return;
+    iris_cshell_confirm('Unlink alert #' + id + '?',
+        'The alert is no longer linked to this case. Nothing else changes: it keeps its status and resolution, ' +
+        'and it can be merged into a case again from the Alerts page.',
+        function () {
+            btn.disabled = true;
+            fetch('/alerts/unmerge/' + id, {
+                method: 'POST',
+                headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
+                body: JSON.stringify({target_case_id: parseInt(cid, 10), csrf_token: iris_cshell_csrf()})
+            }).then(function (r) {
+                return r.json().then(function (j) { return {ok: r.ok, j: j}; },
+                                     function () { return {ok: r.ok, j: null}; });
+            }).then(function (res) {
+                if (res.ok && res.j && res.j.status === 'success') {
+                    iris_cshell_toggle_menu('iris-cshell-alertsmenu', true);
+                    iris_cshell_load_alerts(cid);
+                    return;
+                }
+                btn.disabled = false;
+                window.alert((res.j && res.j.message) || 'The alert could not be unlinked.');
+            }).catch(function () {
+                btn.disabled = false;
+                window.alert('The alert could not be unlinked.');
+            });
+        });
+}
 
 function iris_cshell_hydrate() {
     var root = document.getElementById('iris-cshell');
@@ -79,6 +380,8 @@ function iris_cshell_hydrate() {
                 st.className = 'iris-cshell-chip iris-cshell-chipbtn open';
             }
             st.style.display = '';
+            iris_cshell_render_outcome(h);
+            iris_cshell_render_counts(h, cid);
             /* Row 2 renders on the Summary tab only (v3) — guard every
                fill so the compact header on working tabs stays quiet. */
             ['assets', 'iocs', 'tasks', 'evidence'].forEach(function (k) {
@@ -101,14 +404,6 @@ function iris_cshell_hydrate() {
                     IrisHelp.icon('case.people');
             }
             var right = '';
-            if (h.alerts_count) {
-                right += '<a class="iris-cshell-chip" style="border-color:rgba(244,196,48,0.5); color:#f4c430; text-decoration:none;" href="/alerts?cid=' +
-                    cid + '&sort=desc&case_id=' + cid +
-                    '" target="_blank" rel="noopener">&#9888; ' +
-                    h.alerts_count + ' related alert' +
-                    (h.alerts_count === 1 ? '' : 's') + '</a>';
-                right += IrisHelp.icon('case.related_alerts');
-            }
             if (h.review_status === 'Reviewed') {
                 right += '<span class="iris-cshell-chip" style="border-color:rgba(45,206,137,0.5); color:#2dce89;">Reviewed' +
                     (h.reviewer_name
@@ -121,7 +416,15 @@ function iris_cshell_hydrate() {
                     iris_cshell_esc(t) + '</span>';
             });
             var rightEl = document.getElementById('iris-cshell-right');
-            if (rightEl) rightEl.innerHTML = right;
+            if (rightEl) {
+                rightEl.innerHTML = right;
+                var mine = iris_cshell_my_tasks_el(h, cid);
+                if (mine) {
+                    var mineHelp = IrisHelp.el('case.my_tasks');
+                    if (mineHelp) rightEl.insertBefore(mineHelp, rightEl.firstChild);
+                    rightEl.insertBefore(mine, rightEl.firstChild);
+                }
+            }
         })
         .catch(function () { /* header stays skeletal — page still works */ });
 }
@@ -130,14 +433,23 @@ function iris_cshell_close_menus() {
     document.querySelectorAll('.iris-cshell-menu').forEach(function (m) {
         m.style.display = 'none';
     });
+    document.querySelectorAll('#iris-cshell [aria-expanded="true"]').forEach(function (b) {
+        b.setAttribute('aria-expanded', 'false');
+    });
 }
 
-function iris_cshell_toggle_menu(id) {
+/* `stayOpen`: open the menu whatever its state (a list redrawn after an action). */
+function iris_cshell_toggle_menu(id, stayOpen) {
     var menu = document.getElementById(id);
-    if (!menu) return;
-    var open = menu.style.display === 'none';
+    if (!menu) return false;
+    var open = stayOpen === true || menu.style.display === 'none';
     iris_cshell_close_menus();
-    if (open) menu.style.display = '';
+    if (open) {
+        menu.style.display = '';
+        var btn = menu.parentNode && menu.parentNode.querySelector('[aria-haspopup]');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+    }
+    return open;
 }
 
 /* Legacy catalog fetch ({status,data} envelope — project rule). */
@@ -209,6 +521,7 @@ document.addEventListener('DOMContentLoaded', function () {
     iris_cshell_hydrate();
     var root = document.getElementById('iris-cshell');
     var cid = root ? root.getAttribute('data-case-id') : null;
+    cid = /^[0-9]+$/.test(cid || '') ? String(parseInt(cid, 10)) : null;
     var more = document.getElementById('iris-cshell-more');
     if (more) {
         more.addEventListener('click', function (e) {
@@ -246,6 +559,49 @@ document.addEventListener('DOMContentLoaded', function () {
         sevChip.addEventListener('click', function (e) {
             e.stopPropagation();
             iris_cshell_sev_menu(cid);
+        });
+    }
+    var outcomeChip = document.getElementById('iris-cshell-outcome');
+    if (outcomeChip) {
+        outcomeChip.addEventListener('click', function (e) {
+            e.stopPropagation();
+            iris_cshell_outcome_menu();
+        });
+    }
+    var outcomeItems = document.getElementById('iris-cshell-outcomemenu-items');
+    if (outcomeItems) {
+        outcomeItems.addEventListener('click', function (e) {
+            var a = e.target.closest('a[data-outcome-id]');
+            if (!a) return;
+            e.preventDefault();
+            var id = parseInt(a.getAttribute('data-outcome-id'), 10);
+            if (!Object.prototype.hasOwnProperty.call(IRIS_CSHELL_OUTCOME_ICONS, id)) return;
+            iris_cshell_put(cid, {status_id: id}, function () { window.location.reload(); });
+        });
+    }
+    var alertsBtn = document.getElementById('iris-cshell-alerts');
+    if (alertsBtn) {
+        alertsBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (iris_cshell_toggle_menu('iris-cshell-alertsmenu')) iris_cshell_load_alerts(cid);
+        });
+    }
+    var alertItems = document.getElementById('iris-cshell-alertsmenu-items');
+    if (alertItems) {
+        alertItems.addEventListener('click', function (e) {
+            var b = e.target.closest('button[data-alert-id]');
+            if (!b || b.disabled) return;
+            e.preventDefault();
+            e.stopPropagation();
+            iris_cshell_unlink(b, cid);
+        });
+    }
+    var roomsBtn = document.getElementById('iris-cshell-rooms');
+    if (roomsBtn) {
+        roomsBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            iris_cshell_room_rows();
+            iris_cshell_toggle_menu('iris-cshell-roomsmenu');
         });
     }
     var stateItems = document.getElementById('iris-cshell-statemenu-items');
@@ -296,7 +652,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
     document.addEventListener('click', function (e) {
-        if (!e.target.closest('.iris-cshell-menuwrap')) {
+        if (!e.target.closest('.iris-cshell-menuwrap') &&
+                !e.target.closest('.swal2-container')) {
             iris_cshell_close_menus();
         }
     });

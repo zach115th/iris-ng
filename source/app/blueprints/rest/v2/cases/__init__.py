@@ -32,6 +32,7 @@ from app.blueprints.rest.endpoints import response_api_not_found
 from app.blueprints.rest.endpoints import response_api_created
 from app.blueprints.rest.endpoints import response_api_error
 from app.blueprints.rest.endpoints import response_api_paginated
+from app.blueprints.responses import response
 from app.blueprints.rest.parsing import parse_pagination_parameters
 from app.blueprints.rest.v2.cases.ai import case_ai_blueprint
 from app.blueprints.rest.v2.cases.assets import case_assets_blueprint
@@ -43,6 +44,7 @@ from app.blueprints.rest.v2.cases.team import case_team_blueprint
 from app.blueprints.rest.v2.cases.dedup import case_dedup_blueprint
 from app.blueprints.rest.v2.cases.ioc_dedup import case_ioc_dedup_blueprint
 from app.blueprints.rest.v2.cases.working_timeline import case_working_timeline_blueprint
+from app.business import case_header
 from app.business.cases import cases_create
 from app.business.cases import cases_delete
 from app.business.cases_portability import export_case_for_portability
@@ -56,6 +58,7 @@ from app.business.errors import BusinessProcessingError
 from app.datamgmt.manage.manage_cases_db import get_filtered_cases
 from app.schema.marshables import CaseSchemaForAPIV2
 from app.blueprints.access_controls import ac_api_requires
+from app.iris_engine.access_control.utils import ac_current_user_has_permission
 from app.iris_engine.access_control.utils import ac_fast_check_current_user_has_case_access
 from app.blueprints.access_controls import ac_api_return_access_denied
 from app.models.authorization import Permissions
@@ -371,4 +374,33 @@ def get_case_header(case_identifier):
         'counts': counts,
         'people': people[:12],
         'people_count': len(people),
+        # iris-ng 2026-12-15: the outcome chip, "N tasks for you" and the war-rooms badge
+        'status_id': case.status_id,
+        'outcome_name': case_header.outcome_label(case.status_id),
+        'outcomes': [{'id': k, 'name': v} for k, v in case_header.OUTCOMES],
+        'can_edit': bool(ac_fast_check_current_user_has_case_access(
+            case_identifier, [CaseAccessLevel.full_access])),
+        'my_tasks': case_header.my_open_tasks(case_identifier, current_user.id),
+        'war_rooms': case_header.case_war_rooms(case_identifier, current_user.id,
+                                                case_header.viewer_sees_every_room()),
     })
+
+
+@cases_blueprint.route('/<int:case_identifier>/linked-alerts', methods=['GET'])
+@ac_api_requires()
+def get_case_linked_alerts(case_identifier):
+    """iris-ng 2026-12-15: the case header's linked-alerts list - the newest alerts linked to the case, of customers
+    the viewer can open, for a reader of the case who may read alerts. `can_unlink` = full access to the case and the
+    alerts write permission (the unlink itself is POST /alerts/unmerge/<id>, which checks its own rules)."""
+    if get_case(case_identifier) is None:
+        return response_api_not_found()
+    if not ac_fast_check_current_user_has_case_access(
+            case_identifier, [CaseAccessLevel.read_only, CaseAccessLevel.full_access]):
+        return ac_api_return_access_denied(caseid=case_identifier)
+    if not ac_current_user_has_permission(Permissions.alerts_read):
+        return response(403, data={'message': 'Reading alerts needs the Alerts read permission.'})
+    out = case_header.linked_alerts(case_identifier, current_user.id)
+    out['can_unlink'] = bool(
+        ac_current_user_has_permission(Permissions.alerts_write)
+        and ac_fast_check_current_user_has_case_access(case_identifier, [CaseAccessLevel.full_access]))
+    return response_api_success(out)

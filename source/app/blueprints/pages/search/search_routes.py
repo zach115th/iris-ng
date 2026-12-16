@@ -23,6 +23,8 @@ from flask import request
 from flask import url_for
 from flask_login import current_user
 
+from app.business.search_quick import KINDS
+from app.business.search_quick import QUICK_MAX
 from app.business.search_scope import search_case_brief
 from app.forms import SearchForm
 from app.models.authorization import Permissions
@@ -37,9 +39,20 @@ search_blueprint = Blueprint('search',
 @ac_requires(Permissions.search_across_cases)
 def search_file_get(caseid, url_redir):
     if url_redir:
-        return redirect(url_for('search.search_file_get', cid=caseid))
+        # iris-ng 2026-12-15: the redirect that adds the case keeps the top bar's ?q= / ?kind= / ?scope=
+        keep = {k: request.args.get(k) for k in ('q', 'kind', 'scope') if request.args.get(k)}
+        return redirect(url_for('search.search_file_get', cid=caseid, **keep))
 
     form = SearchForm(request.form)
-    # iris-ng 2026-12-15: the case picker's "Current case" shortcut, drawn with the page (None = no such case)
+    # iris-ng 2026-12-15: the case picker's "Current case" shortcut, drawn with the page (None = no such case);
+    # the top bar's Search box opens this page with ?q= (the text), ?kind= (one of the eight
+    # kinds) and ?scope=case (narrowed to the current case); the page fills its form and runs the search.
+    q = request.args.get('q')
+    kind = request.args.get('kind')
+    preset = None
+    if isinstance(q, str) and q.strip():
+        preset = {'q': q.strip()[:QUICK_MAX], 'kind': kind if kind in KINDS else None,
+                  'current_case': request.args.get('scope') == 'case'}
     return render_template('search.html', form=form,
-                           search_current_case=search_case_brief(caseid, current_user.id))
+                           search_current_case=search_case_brief(caseid, current_user.id),
+                           search_preset=preset)

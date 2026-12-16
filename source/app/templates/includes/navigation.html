@@ -36,6 +36,7 @@
 					   ms-auto is load-bearing: the removed block was the flex sibling
 					   that pushed this icon row to the right edge. #}
 					<ul class="navbar-nav topbar-nav align-items-center ms-auto">
+						{% with top_search_case = None %}{% include 'includes/top_search.html' %}{% endwith %}
 						{% include 'includes/case_notifications_bell.html' %}
 						{% include 'includes/global_notifications_bell.html' %}
 						<li class="nav-item hidden-caret">
@@ -73,6 +74,7 @@
 		</div>
 		
 
+{% include 'includes/top_search_assets.html' %}
 {% include 'includes/case_notifications_assets.html' %}
 {% include 'includes/global_notifications_assets.html' %}
 {% include 'includes/announcement_banners.html' %}

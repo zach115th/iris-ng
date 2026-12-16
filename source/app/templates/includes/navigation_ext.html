@@ -37,6 +37,9 @@
 					<ul class="navbar-nav topbar-nav align-items-center">
 						{# The search-toggle collapsed #search-nav, which no longer exists here,
 						   so it would have been a control that visibly does nothing. #}
+						{% with top_search_case = session['current_case'].case_id if session['current_case'] else None %}
+						{% include 'includes/top_search.html' %}
+						{% endwith %}
 						{% include 'includes/case_notifications_bell.html' %}
 						{% include 'includes/global_notifications_bell.html' %}
 						<li class="nav-item hidden-caret">
@@ -82,6 +85,7 @@
 
 		
 
+{% include 'includes/top_search_assets.html' %}
 {% include 'includes/case_notifications_assets.html' %}
 {% include 'includes/global_notifications_assets.html' %}
 {% include 'includes/announcement_banners.html' %}

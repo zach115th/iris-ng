@@ -47,6 +47,35 @@
                 <div id="iris-cshell-sevmenu-items"></div>
             </div>
         </div>
+        {# iris-ng 2026-12-15: the case outcome (the verdict Edit Case Details sets), the alerts linked to the case and
+           the war rooms it is in. The outcome is a menu for a full-access reader; a read-only reader sees the chip
+           once an outcome is set. The two counts show when they are not zero and open a list: the alerts of
+           customers the viewer can open (Unlink for a full-access reader who may change alerts), the rooms the
+           viewer can open (the others by count only). #}
+        <div class="iris-cshell-menuwrap">
+            <button type="button" class="iris-cshell-chip iris-cshell-chipbtn iris-cshell-outcome" id="iris-cshell-outcome" data-tour="case-outcome" style="display:none;" title="Case outcome"></button>
+            <div class="iris-cshell-menu" id="iris-cshell-outcomemenu" style="display:none;">
+                <div class="iris-cshell-mh">Change case outcome {{ help_tip('case.outcome', target='#iris-cshell-outcome') }}</div>
+                <div id="iris-cshell-outcomemenu-items"></div>
+            </div>
+        </div>
+        <div class="iris-cshell-menuwrap" id="iris-cshell-alertswrap" style="display:none;">
+            <button type="button" class="iris-cshell-iconbtn iris-cshell-cntbtn iris-cshell-alertsbtn" id="iris-cshell-alerts" title="Linked alerts" aria-haspopup="true" aria-expanded="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg><span id="iris-cshell-alerts-n"></span></button>
+            <div class="iris-cshell-menu iris-cshell-list" id="iris-cshell-alertsmenu" style="display:none;">
+                <div class="iris-cshell-mh"><span id="iris-cshell-alerts-head">Linked alerts</span> {{ help_tip('case.related_alerts') }}</div>
+                <div id="iris-cshell-alertsmenu-items"></div>
+                <a class="iris-cshell-listfoot" href="/alerts?cid={{ _cs_cid }}&amp;sort=desc&amp;case_id={{ _cs_cid }}" target="_blank" rel="noopener">View all in Alerts &rarr;</a>
+            </div>
+        </div>
+        <div class="iris-cshell-menuwrap" id="iris-cshell-roomswrap" style="display:none;">
+            <button type="button" class="iris-cshell-iconbtn iris-cshell-cntbtn iris-cshell-roomsbtn" id="iris-cshell-rooms" title="War rooms" aria-haspopup="true" aria-expanded="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span id="iris-cshell-rooms-n"></span></button>
+            <div class="iris-cshell-menu iris-cshell-list" id="iris-cshell-roomsmenu" style="display:none;">
+                <div class="iris-cshell-mh"><span id="iris-cshell-rooms-head">War rooms</span> {{ help_tip('case.war_rooms') }}</div>
+                <div id="iris-cshell-roomsmenu-items"></div>
+            </div>
+        </div>
         <button type="button" class="iris-cshell-btn iris-follow-btn" title="Follow this case"
                 data-object-type="case" data-object-id="{{ _cs_cid }}"><span class="iris-fb-star">&#9734;</span>
             <span class="iris-fb-cnt">&ndash;</span> <span class="iris-fb-lbl">Follow</span></button>
@@ -208,6 +237,52 @@
     }
     .iris-cshell-chipbtn { background: transparent; cursor: pointer; }
     .iris-cshell-chipbtn:hover { border-color: rgba(139,92,246,0.55); }
+    /* iris-ng 2026-12-15: the outcome chip (one colour per CaseStatus value), the two counts and their lists. */
+    .iris-cshell-outcome { display: inline-flex; align-items: center; gap: 5px; }
+    .iris-cshell-outcome svg { flex-shrink: 0; }
+    .iris-cshell-chip.oc-0, .iris-cshell-chip.oc-3 { color: #9a9aa5; }
+    .iris-cshell-chip.oc-1 { border-color: rgba(148,163,184,0.55); color: #b4c0d0; }
+    .iris-cshell-chip.oc-2 { border-color: rgba(242,89,97,0.55); color: #F25961; }
+    .iris-cshell-chip.oc-4 { border-color: rgba(244,196,48,0.55); color: #f4c430; }
+    .iris-cshell-chip.oc-5 { border-color: rgba(45,206,137,0.5); color: #2dce89; }
+    .iris-cshell-outcome.iris-cshell-ro, .iris-cshell-outcome.iris-cshell-ro:hover { cursor: default; border-color: rgba(255,255,255,0.18); }
+    /* two classes: .iris-cshell-iconbtn's own colour, padding and hover come later in this sheet */
+    .iris-cshell-iconbtn.iris-cshell-cntbtn { gap: 4px; font-size: 0.74rem; padding: 3px 8px; }
+    .iris-cshell-cntbtn span { font-weight: 600; }
+    .iris-cshell-iconbtn.iris-cshell-alertsbtn { color: #f4c430; border-color: rgba(244,196,48,0.4); }
+    .iris-cshell-iconbtn.iris-cshell-roomsbtn { color: #F25961; border-color: rgba(242,89,97,0.4); }
+    .iris-cshell-iconbtn.iris-cshell-alertsbtn:hover { border-color: rgba(244,196,48,0.8); }
+    .iris-cshell-iconbtn.iris-cshell-roomsbtn:hover { border-color: rgba(242,89,97,0.8); }
+    .iris-cshell-menu.iris-cshell-list {
+        min-width: 320px; max-width: 420px; max-height: 60vh; overflow-y: auto;
+    }
+    .iris-cshell-li { display: flex; align-items: center; gap: 8px; padding: 5px 14px; }
+    .iris-cshell-li:hover { background: rgba(255,255,255,0.04); }
+    .iris-cshell-li-main { flex: 1 1 auto; min-width: 0; }
+    .iris-cshell-menu .iris-cshell-li a {
+        padding: 0; color: #e8e8ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .iris-cshell-menu .iris-cshell-li a:hover { background: transparent; text-decoration: underline; }
+    .iris-cshell-li-sub {
+        color: #7a7a85; font-size: 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .iris-cshell-pill {
+        flex-shrink: 0; font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase;
+        padding: 0 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18); color: #9a9aa5;
+    }
+    .iris-cshell-pill.st-open { border-color: rgba(45,206,137,0.5); color: #2dce89; }
+    .iris-cshell-pill.st-active { border-color: rgba(244,196,48,0.55); color: #f4c430; }
+    .iris-cshell-unlink {
+        flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;
+        background: transparent; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px;
+        color: #c8c8d0; font-size: 0.7rem; padding: 1px 8px; cursor: pointer;
+    }
+    .iris-cshell-unlink:hover { border-color: rgba(242,89,97,0.6); color: #F25961; }
+    .iris-cshell-unlink:disabled { opacity: 0.5; cursor: default; }
+    .iris-cshell-listnote { color: #7a7a85; font-size: 0.72rem; padding: 6px 14px 2px; }
+    .iris-cshell-menu a.iris-cshell-listfoot {
+        border-top: 1px solid rgba(255,255,255,0.08); margin-top: 6px; padding-top: 7px; color: #8fa3ef;
+    }
     .iris-cshell-menu a.iris-cshell-current::after {
         content: '\2713'; float: right; color: #2dce89;
     }

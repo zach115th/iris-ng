@@ -1,0 +1,26 @@
+{# The top bar's Search box (iris-ng 2026-12-15). Include INSIDE the topbar <ul> of a navigation template, with
+   `top_search_case` set to the case id on a case page (the box then starts on "In current case"), and pair it with
+   includes/top_search_assets.html, included once outside the <ul>. Shown to a user with the Search permission; it
+   covers what the Search page covers (every case on the server, or the current case). #}
+{% if current_user.is_authenticated and user_has_perm(std_permissions.search_across_cases) %}
+<li class="nav-item iris-ts-item">
+	<div class="iris-ts" id="iris-ts" data-case-id="{{ top_search_case or '' }}">
+		<svg class="iris-ts-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+		<input type="search" id="iris-ts-input" class="iris-ts-input" placeholder="Search... (Ctrl + /)"
+		       autocomplete="off" spellcheck="false" maxlength="200" aria-label="Search"
+		       aria-controls="iris-ts-pop" aria-expanded="false" aria-autocomplete="list">
+		<div class="iris-ts-pop" id="iris-ts-pop" style="display:none;">
+			<div class="iris-ts-head">
+				<div class="iris-ts-scope" role="group" aria-label="Search in">
+					{% if top_search_case %}<button type="button" class="iris-ts-scopebtn" data-scope="case">In current case</button>{% endif %}
+					<button type="button" class="iris-ts-scopebtn" data-scope="all">Everywhere</button>
+				</div>
+				<span class="iris-ts-scopenote" id="iris-ts-scopenote"></span>
+				{{ help_tip('search.quick') }}
+			</div>
+			<div class="iris-ts-body" id="iris-ts-body" role="listbox" aria-label="Search results"></div>
+			<div class="iris-ts-foot"><a href="/search" id="iris-ts-open">Open in Search &rarr;</a></div>
+		</div>
+	</div>
+</li>
+{% endif %}

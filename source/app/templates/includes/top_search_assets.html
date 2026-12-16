@@ -1,0 +1,66 @@
+{# Styles and script of the top bar's Search box (includes/top_search.html). Include once per navigation
+   template, OUTSIDE the topbar <ul>. #}
+{% if current_user.is_authenticated and user_has_perm(std_permissions.search_across_cases) %}
+<style>
+	.iris-ts-item { margin-right: 6px; }
+	.iris-ts { position: relative; display: flex; align-items: center; }
+	.iris-ts-icon { position: absolute; left: 9px; color: #9a9aa5; pointer-events: none; }
+	.iris-ts-input {
+		width: 210px; height: 30px; padding: 4px 10px 4px 29px;
+		background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14);
+		border-radius: 8px; color: #e8e8ee; font-size: 0.8rem; transition: width 0.15s;
+	}
+	.iris-ts-input:focus {
+		outline: none; width: 280px; border-color: rgba(139,92,246,0.65); background: rgba(255,255,255,0.1);
+	}
+	.iris-ts-input::placeholder { color: #9a9aa5; }
+	.iris-ts-input::-webkit-search-cancel-button { filter: invert(0.7); }
+	.iris-ts-pop {
+		position: absolute; right: 0; top: calc(100% + 8px); width: 460px; max-width: 92vw; z-index: 1000;
+		background: #1b1b22; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
+		box-shadow: 0 8px 24px rgba(0,0,0,0.5); padding: 8px 0 6px; text-align: left;
+	}
+	.iris-ts-head {
+		display: flex; align-items: center; gap: 8px; padding: 0 12px 8px;
+		border-bottom: 1px solid rgba(255,255,255,0.07);
+	}
+	.iris-ts-scope {
+		display: inline-flex; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.14);
+		border-radius: 8px; overflow: hidden;
+	}
+	.iris-ts-scopebtn {
+		background: transparent; border: 0; color: #9a9aa5; font-size: 0.74rem; padding: 2px 10px; cursor: pointer;
+	}
+	.iris-ts-scopebtn + .iris-ts-scopebtn { border-left: 1px solid rgba(255,255,255,0.14); }
+	.iris-ts-scopebtn.iris-ts-on { background: rgba(94,114,228,0.4); color: #ffffff; }
+	.iris-ts-scopenote {
+		flex: 1 1 auto; min-width: 0; color: #7a7a85; font-size: 0.7rem;
+		white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+	}
+	.iris-ts-body { max-height: 62vh; overflow-y: auto; padding: 2px 0; }
+	.iris-ts-empty { color: #9a9aa5; font-size: 0.78rem; padding: 10px 14px; }
+	.iris-ts-kind {
+		display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+		color: #7a7a85; font-size: 0.64rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 14px 2px;
+	}
+	.iris-ts-pop a.iris-ts-more {
+		text-transform: none; letter-spacing: 0; font-size: 0.7rem; color: #8fa3ef; text-decoration: none;
+	}
+	.iris-ts-kindnote { color: #9a9aa5; font-size: 0.74rem; padding: 2px 14px 4px; }
+	.iris-ts-pop a.iris-ts-row { display: block; padding: 4px 14px; color: #c8c8d0; text-decoration: none; }
+	.iris-ts-pop a.iris-ts-row:hover, .iris-ts-pop a.iris-ts-row.iris-ts-act {
+		background: rgba(255,255,255,0.07); color: #ffffff; text-decoration: none;
+	}
+	.iris-ts-title {
+		display: block; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+	}
+	.iris-ts-sub {
+		display: block; font-size: 0.7rem; color: #7a7a85; white-space: nowrap; overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.iris-ts-foot { border-top: 1px solid rgba(255,255,255,0.07); padding: 6px 14px 0; margin-top: 4px; }
+	.iris-ts-pop .iris-ts-foot a { font-size: 0.76rem; color: #8fa3ef; text-decoration: none; }
+	@media (max-width: 991.98px) { .iris-ts-item { display: none; } }
+</style>
+<script src="/static/assets/js/iris/top_search.js"></script>
+{% endif %}

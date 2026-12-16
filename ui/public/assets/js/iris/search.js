@@ -638,7 +638,31 @@ function note_in_details(note_id, case_id) {
 
 }
 
+/* iris-ng 2026-12-15: the top bar's Search box opens this page with a text, a kind and "current case only"
+   (#search_preset_data, drawn by the page route): fill the form and run the search once. The kind is taken from the
+   page's own list, never from the preset's text. */
+function iris_search_preset() {
+    var el = document.getElementById('search_preset_data');
+    if (!el) { return null; }
+    var p;
+    try { p = JSON.parse(el.textContent || 'null'); } catch (e) { return null; }
+    if (!p || typeof p.q !== 'string' || !p.q) { return null; }
+    var kinds = ['ioc', 'notes', 'comments', 'assets', 'tasks', 'evidence', 'events', 'cases'];
+    var at = kinds.indexOf(p.kind);
+    return {q: p.q, kind: at === -1 ? null : kinds[at], current_case: p.current_case === true};
+}
+
 $(document).ready(function(){
     IrisSearchCases.init();
+    var preset = iris_search_preset();
+    if (preset) {
+        $('#search_value').val(preset.q);
+        if (preset.kind) {
+            $("input[name='search_type']").each(function () { this.checked = (this.value === preset.kind); });
+        }
+        var cur = preset.current_case ? IrisSearchCases.current() : null;
+        if (cur) { IrisSearchCases.pick(cur.id, cur.text); }
+        search();
+    }
     $('#search_value').focus();
 });
