@@ -790,6 +790,11 @@ def alerts_merge_route(alert_id) -> Response:
         if not check_ua_case_client(current_user.id, target_case_id):
             return response_error('User not entitled to merge alerts for the case', status=403)
 
+        # iris-ng 2026-12-16: the customer check above passes a user denied this case; merging writes into the case,
+        # so it needs full access to it
+        if not ac_fast_check_user_has_case_access(current_user.id, case.case_id, [CaseAccessLevel.full_access]):
+            return response_error('User not entitled to merge alerts for the case', status=403)
+
         # Merge the alert into a case
         alert.alert_status_id = AlertStatus.query.filter_by(status_name='Merged').first().status_id
         db.session.commit()
@@ -850,6 +855,11 @@ def alerts_unmerge_route(alert_id) -> Response:
         if not check_ua_case_client(current_user.id, target_case_id):
             return response_error('User not entitled to unmerge alerts for the case', status=403)
 
+        # iris-ng 2026-12-16: unmerging changes the case, so it needs full access to it (the customer check above
+        # passes a user denied this case)
+        if not ac_fast_check_user_has_case_access(current_user.id, case.case_id, [CaseAccessLevel.full_access]):
+            return response_error('User not entitled to unmerge alerts for the case', status=403)
+
         # Unmerge alert from the case
         success, message = unmerge_alert_from_case(alert, case)
 
@@ -906,6 +916,11 @@ def alerts_batch_merge_route() -> Response:
 
     # Check if the user has access to the case
     if not check_ua_case_client(current_user.id, target_case_id):
+        return response_error('User not entitled to merge alerts for the case', status=403)
+
+    # iris-ng 2026-12-16: the customer check above passes a user denied this case; merging writes into the case, so it
+    # needs full access to it
+    if not ac_fast_check_user_has_case_access(current_user.id, case.case_id, [CaseAccessLevel.full_access]):
         return response_error('User not entitled to merge alerts for the case', status=403)
 
     try:

@@ -716,9 +716,11 @@ def escalate_alert_cluster(cluster_id):
     from app.datamgmt.manage.manage_case_templates_db import get_case_template_by_id
     from app.datamgmt.case.case_db import get_case
     from app.datamgmt.manage.manage_access_control_db import check_ua_case_client
+    from app.iris_engine.access_control.utils import ac_fast_check_user_has_case_access
     from app.iris_engine.access_control.utils import ac_set_new_case_access
     from app.iris_engine.module_handler.module_handler import call_modules_hook
     from app.models.alerts import AlertStatus
+    from app.models.authorization import CaseAccessLevel
     from app.util import add_obj_history_entry
 
     cluster, err = _get_cluster_checked(cluster_id)
@@ -763,6 +765,11 @@ def escalate_alert_cluster(cluster_id):
         if case is None:
             return response_api_error('Target case not found')
         if not check_ua_case_client(current_user.id, target_case_id):
+            return response_api_error('User not entitled to merge into this case')
+        # iris-ng 2026-12-16: the customer check above passes a user denied this case; merging writes into the
+        # case, so it needs full access to it
+        if not ac_fast_check_user_has_case_access(current_user.id, case.case_id,
+                                                  [CaseAccessLevel.full_access]):
             return response_api_error('User not entitled to merge into this case')
         merged_status = AlertStatus.query.filter_by(status_name='Merged').first()
         for alert in members:
