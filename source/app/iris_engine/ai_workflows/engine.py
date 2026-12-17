@@ -26,6 +26,10 @@ this release changes nothing outside the run, so running it again is safe).
 An AI step does not run here: the run goes to `waiting`, the AI worker (`ai_queue`, at the lowest priority - analysts'
 own AI requests go first) asks the model and writes the step, and the run is queued again.
 
+A Suggest node's suggestion is written in the same commit as the node's end; an Ask node's question in the same commit
+as the run's `waiting`. The run waits for the answer (`settle_question`, in the analyst's request) or for the question's
+time to run out (the one-minute task), and leaves the node by `answered` or `timed_out`.
+
 Caps, checked before every node: RUN_NODES_MAX nodes, RUN_AI_STEPS_MAX AI steps, the workflow's tokens per run, the
 day's token budget of all workflows, RUN_WORK_SECONDS_MAX of work. The switch on Server settings and the workflow's own
 switch cancel a run at its next node (a test run ignores the workflow's switch).
@@ -45,7 +49,9 @@ from app import app
 from app import db
 from app.iris_engine.ai_workflows import graph as gr
 from app.iris_engine.ai_workflows import steps as st
+from app.iris_engine.ai_workflows import suggest as sg
 from app.models import ai_workflow_vocab as aw
+from app.models.models import AiSuggestion
 from app.models.models import AiWorkflow
 from app.models.models import AiWorkflowRun
 from app.models.models import AiWorkflowRunStep
@@ -58,6 +64,9 @@ _BROKER_PAUSE = 30.0
 _broker_down_until = 0.0
 AI_PRIORITY = 1                           # the lowest the AI queue uses: analysts' AI requests go first
 PRUNE_BATCH = 2000
+
+RUNNERS = dict(st.RUNNERS, suggest=sg.run_suggest)
+NO_LONGER_WAITING = 'gone'               # settle_question(): the question was open, but no run waited for it
 
 CANCELLED_SWITCH = 'AI workflows were switched off on Server settings.'
 CANCELLED_DISABLED = 'The workflow was switched off.'
@@ -265,6 +274,9 @@ def drive(run_id):
         if node['type'] == 'ai':
             _start_ai(run, workflow, p, node, step, queue)      # `waiting`, unless refused and left by its error port
             continue
+        if node['type'] == 'ask':
+            _start_ask(run, node, step)                         # `waiting` for the answer, or failed
+            continue
         _run_node(run, p, node, step, queue)
     return run.status
 
@@ -273,7 +285,7 @@ def _run_node(run, p, node, step, queue):
     started = time.monotonic()
     error = None
     try:
-        port, output = st.RUNNERS[node['type']](node, run, run.context or {})
+        port, output = RUNNERS[node['type']](node, run, run.context or {})
     except st.StepError as e:
         port, output, error = None, None, str(e)
     except Exception as e:  # noqa: BLE001 - a node's own failure ends the run, never the worker
@@ -285,6 +297,8 @@ def _run_node(run, p, node, step, queue):
         _interrupt(step, 'The run was cancelled while this step ran.')
         db.session.commit()
         return
+    if not error and node['type'] == 'suggest':
+        output = sg.store_suggestion(run, node['id'], output)   # with the node's end: one commit
     step.status = 'failed' if error else 'succeeded'
     step.port, step.output, step.error = port, output, error
     step.finished_at = utcnow()
@@ -318,6 +332,103 @@ def _start_ai(run, workflow, p, node, step, queue):
     run.waiting_on = {'kind': 'ai', 'step_id': step.id, 'node': node['id']}
     db.session.commit()
     _send_ai(run.id, step.id)
+
+
+def _start_ask(run, node, step):
+    """Write the question and make the run wait for it, in one commit. A question that cannot be asked fails the
+    run."""
+    if not _still_running(run):
+        _interrupt(step, 'The run was cancelled.')
+        db.session.commit()
+        return
+    started = time.monotonic()
+    try:
+        question = sg.ask(node, run, run.context or {})
+    except st.StepError as e:
+        db.session.rollback()
+        _ask_failed(run, node, step, str(e))
+        return
+    except Exception as e:  # noqa: BLE001
+        db.session.rollback()
+        log.exception(f'ai workflows: the question of node {node["id"]} of run {run.id} failed')
+        _ask_failed(run, node, step, 'The node failed (%s).' % e.__class__.__name__)
+        return
+    run.work_seconds = (run.work_seconds or 0) + (time.monotonic() - started)
+    step.input = {'suggestion_id': question.id, 'expires_at': question.expires_at.replace(microsecond=0).isoformat()
+                  + 'Z'}
+    run.status = 'waiting'
+    run.claimed_at = None
+    run.waiting_on = {'kind': 'question', 'step_id': step.id, 'node': node['id'], 'suggestion_id': question.id}
+    run.wait_until = question.expires_at
+    db.session.commit()
+
+
+def _ask_failed(run, node, step, error):
+    if not _still_running(run):
+        _interrupt(step, 'The run was cancelled.')
+    else:
+        step.status, step.error, step.finished_at = 'failed', error, utcnow()
+        _end(run, 'failed', error, node['id'])
+    db.session.commit()
+
+
+def _settle_locked(run, question, answer, user, now):
+    """The run (locked) leaves its Ask node: by `answered` with the answer, or by `timed_out`. Returns True when the
+    run was queued again."""
+    waiting = run.waiting_on or {}
+    step = db.session.get(AiWorkflowRunStep, waiting.get('step_id'))
+    port = 'answered' if user is not None else 'timed_out'
+    output = {'suggestion_id': question.id, 'answer': answer,
+              'answered_by': {'id': user.id, 'name': user.name} if user is not None else None}
+    if step is not None and step.status == 'running':
+        step.status, step.port, step.output, step.finished_at = 'succeeded', port, output, now
+        if step.started_at is not None:
+            step.duration_ms = int((now - step.started_at).total_seconds() * 1000)
+    p = gr.plan(version_graph(run.workflow_id, run.version) or {})
+    if waiting.get('node') not in p.nodes:
+        _end(run, 'failed', 'The node %s is not in the workflow.' % waiting.get('node'), waiting.get('node'))
+        return False
+    _record(run, p, waiting['node'], port, output, list(run.queue or []))
+    if run.status == 'waiting':
+        run.status, run.waiting_on, run.wait_until = 'queued', None, None
+    return run.status == 'queued'
+
+
+def settle_question(suggestion_id, answer=None, user=None, now=None):
+    """A question's answer (`user` answered; `answer` already checked against the form), or its time ran out (`user`
+    None). Commits, and wakes the run waiting for it. Returns the question's status afterwards, None when it was not
+    waiting for an answer any more (answered, expired), NO_LONGER_WAITING when it was open but no run waited for it
+    (it is expired then). A test run's question keeps the status `test`."""
+    now = now or utcnow()
+    run_id = db.session.scalar(select(AiSuggestion.run_id).where(AiSuggestion.id == suggestion_id))
+    run = None
+    if run_id is not None:                       # the run first, then the question: the engine's order
+        run = db.session.execute(select(AiWorkflowRun).where(AiWorkflowRun.id == run_id)
+                                 .with_for_update()).scalar()
+    question = db.session.execute(select(AiSuggestion).where(AiSuggestion.id == suggestion_id)
+                                  .with_for_update()).scalar()
+    if question is None or question.kind != 'question' or question.decided_at is not None \
+            or question.status not in ('open', 'test'):
+        db.session.rollback()
+        return None
+    waiting = run is not None and run.status == 'waiting' and (run.waiting_on or {}).get('kind') == 'question' \
+        and (run.waiting_on or {}).get('suggestion_id') == question.id
+    question.decided_at = now
+    if not waiting:
+        if question.status == 'open':
+            question.status = 'expired'
+        db.session.commit()
+        return NO_LONGER_WAITING
+    question.answer = answer
+    if user is not None:
+        question.decided_by_id = user.id
+    if question.status == 'open':
+        question.status = 'accepted' if user is not None else 'expired'
+    queued = _settle_locked(run, question, answer, user, now)
+    db.session.commit()
+    if queued:
+        wake([run.id])
+    return question.status
 
 
 def _ai_failed(run, p, node, step, error, queue, tokens):
@@ -528,7 +639,8 @@ def _recover_waiting(now):
     """AI steps a stopped AI worker (or a lost message) left: sent again once, then given up."""
     waiting = db.session.execute(select(AiWorkflowRun, AiWorkflowRunStep).join(
         AiWorkflowRunStep, AiWorkflowRunStep.id == AiWorkflowRun.waiting_on['step_id'].as_integer()
-    ).where(AiWorkflowRun.status == 'waiting', AiWorkflowRunStep.status == 'running',
+    ).where(AiWorkflowRun.status == 'waiting', AiWorkflowRun.waiting_on['kind'].as_string() == 'ai',
+            AiWorkflowRunStep.status == 'running',
             AiWorkflowRunStep.started_at < now - datetime.timedelta(seconds=aw.STALE_AI_SECONDS))).all()
     again, given_up = [], []
     for run, step in waiting:
@@ -541,11 +653,36 @@ def _recover_waiting(now):
     return again, given_up
 
 
+def _questions_due(now):
+    """Questions whose time ran out: those a run waits for (settled one by one: the run goes on by `timed_out`)."""
+    return db.session.execute(select(AiWorkflowRun.waiting_on['suggestion_id'].as_integer()).where(
+        AiWorkflowRun.status == 'waiting', AiWorkflowRun.waiting_on['kind'].as_string() == 'question',
+        AiWorkflowRun.wait_until < now).order_by(AiWorkflowRun.id).limit(500)).scalars().all()
+
+
+def _expire_orphans(now):
+    """Questions past their time that no run waits for (its run ended or is gone): expired; a test run's keeps
+    `test`."""
+    return db.session.execute(sa_text(
+        "UPDATE ai_suggestion SET status = CASE WHEN status = 'open' THEN 'expired' ELSE status END, decided_at = :now "
+        "WHERE kind = 'question' AND decided_at IS NULL AND status IN ('open', 'test') AND expires_at < :now "
+        "AND NOT EXISTS (SELECT 1 FROM ai_workflow_run r WHERE r.id = ai_suggestion.run_id AND r.status = 'waiting' "
+        "AND r.waiting_on->>'kind' = 'question' AND (r.waiting_on->>'suggestion_id')::bigint = ai_suggestion.id)"),
+        {'now': now}).rowcount
+
+
 def _prune(now):
     old = select(AiWorkflowRun.id).where(
         AiWorkflowRun.status.in_(aw.DONE_RUN_STATUSES),
         AiWorkflowRun.finished_at < now - datetime.timedelta(days=aw.KEEP_RUN_DAYS)).limit(PRUNE_BATCH)
-    return db.session.execute(delete(AiWorkflowRun).where(AiWorkflowRun.id.in_(old))).rowcount
+    pruned = db.session.execute(delete(AiWorkflowRun).where(AiWorkflowRun.id.in_(old))).rowcount
+    decided = select(AiSuggestion.id).where(
+        ((AiSuggestion.status.in_(aw.DECIDED_STATUSES))
+         & (AiSuggestion.decided_at < now - datetime.timedelta(days=aw.KEEP_DECIDED_SUGGESTION_DAYS)))
+        | ((AiSuggestion.status == 'test')
+           & (AiSuggestion.created_at < now - datetime.timedelta(days=aw.KEEP_RUN_DAYS)))).limit(PRUNE_BATCH)
+    db.session.execute(delete(AiSuggestion).where(AiSuggestion.id.in_(decided)))
+    return pruned
 
 
 def tick():
@@ -558,10 +695,15 @@ def tick():
         return []
     recovered = _recover_running(now)
     again, given_up = _recover_waiting(now)
+    due = _questions_due(now)
     _prune(now)
     queued = db.session.execute(select(AiWorkflowRun.id).where(
         AiWorkflowRun.status == 'queued', AiWorkflowRun.claimed_at.is_(None)).order_by(AiWorkflowRun.id)
         .limit(500)).scalars().all()
+    db.session.commit()
+    for suggestion_id in due:
+        settle_question(suggestion_id, None, None, now=now)
+    _expire_orphans(now)
     db.session.commit()
     for run_id, step_id in given_up:
         _finish_ai(run_id, step_id, error='The AI step was sent %d times and no worker finished it.'

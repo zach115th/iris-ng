@@ -43,6 +43,7 @@ from app.models import ai_workflow_vocab as aw
 from app.models import webhook_vocab as wv
 from app.models.alerts import Alert
 from app.models.cases import Cases
+from app.models.models import AiSuggestion
 from app.models.models import AiWorkflow
 from app.models.models import AiWorkflowRun
 from app.models.models import AiWorkflowRunStep
@@ -79,6 +80,14 @@ def vocab():
         'field_types': [{'key': k, 'label': label} for k, label in aw.FIELD_TYPES],
         'var_types': [{'key': k, 'label': label} for k, label in aw.VAR_TYPES],
         'stop_outcomes': list(aw.STOP_OUTCOMES),
+        'action_types': [{'name': a.name, 'label': a.label, 'entity': a.entity, 'args': [
+            {'name': s.name, 'label': s.label, 'kind': s.kind, 'required': s.required} for s in a.args]}
+            for a in aw.ACTION_TYPES],
+        'arg_kinds': list(aw.ARG_KINDS), 'user_keywords': list(aw.USER_KEYWORDS),
+        'one_arg_needed': list(aw.ONE_ARG_NEEDED),
+        'form_field_types': [{'key': k, 'label': label} for k, label in aw.FORM_FIELD_TYPES],
+        'suggestion_severities': list(aw.SUGGESTION_SEVERITIES),
+        'suggestion_statuses': list(aw.SUGGESTION_STATUSES),
         'run_statuses': list(aw.RUN_STATUSES),
         'skip_reasons': [{'key': k, 'label': label} for k, label in aw.SKIP_REASONS],
         'limits': {
@@ -95,6 +104,12 @@ def vocab():
             'daily_tokens': [0, aw.DAILY_TOKENS_DEFAULT, aw.DAILY_TOKENS_MAX],
             'run_nodes': aw.RUN_NODES_MAX, 'run_ai_steps': aw.RUN_AI_STEPS_MAX,
             'run_work_seconds': aw.RUN_WORK_SECONDS_MAX, 'keep_run_days': aw.KEEP_RUN_DAYS,
+            'title': aw.TITLE_MAX, 'rationale': aw.RATIONALE_MAX, 'actions': aw.ACTIONS_MAX,
+            'run_suggestions': aw.RUN_SUGGESTIONS_MAX, 'dismiss_reason': aw.DISMISS_REASON_MAX,
+            'dismissed_days': aw.DISMISSED_DAYS, 'arg_title': aw.ARG_TITLE_MAX, 'arg_text': aw.ARG_TEXT_MAX,
+            'arg_long_text': aw.ARG_LONG_TEXT_MAX, 'arg_texts': aw.ARG_TEXTS_MAX, 'arg_text_item': aw.ARG_TEXT_ITEM_MAX,
+            'form_fields': aw.FORM_FIELDS_MAX, 'form_label': aw.FORM_LABEL_MAX, 'answer_text': aw.ANSWER_TEXT_MAX,
+            'question_hours': [aw.QUESTION_HOURS_MIN, aw.QUESTION_HOURS_DEFAULT, aw.QUESTION_HOURS_MAX],
         },
     }
 
@@ -345,7 +360,10 @@ def switch(w, on, user_id):
 
 
 def remove(w):
-    """Its versions and runs go with it (ON DELETE CASCADE); a worker on one of its runs finds it gone."""
+    """Its versions and runs go with it (ON DELETE CASCADE); a worker on one of its runs finds it gone. Its open
+    suggestions stay (they no longer name it); its open questions expire; what its test runs left goes."""
+    _expire_questions(engine.utcnow(), workflow_id=w.id)
+    db.session.execute(delete(AiSuggestion).where(AiSuggestion.workflow_id == w.id, AiSuggestion.status == 'test'))
     db.session.delete(w)
     db.session.commit()
 
@@ -536,6 +554,11 @@ def run_detail(run, user_id):
         'input': s.input if visible else None, 'output': s.output if visible else None,
         'ai_request': s.ai_request if visible else None, 'ai_reply': s.ai_reply if visible else None,
     } for s in steps]
+    from app.business import ai_suggestions
+    left = db.session.scalars(select(AiSuggestion).where(AiSuggestion.run_id == run.id)
+                              .order_by(AiSuggestion.id)).all()
+    out['suggestions'] = [ai_suggestions.row(s) for s in left] if visible else []
+    out['suggestions_hidden'] = 0 if visible else len(left)
     return out
 
 
@@ -547,9 +570,22 @@ def cancel(run, user_id):
     if locked.status not in aw.ACTIVE_RUN_STATUSES:
         db.session.rollback()
         raise WorkflowError('The run has ended already.', 409)
+    now = engine.utcnow()
     db.session.execute(sa_text("UPDATE ai_workflow_run_step SET status = 'interrupted', error = :why, "
-                               "finished_at = :now WHERE run_id = :id AND status = 'running' AND node_type = 'ai'"),
-                       {'why': 'The run was cancelled.', 'now': engine.utcnow(), 'id': run.id})
+                               "finished_at = :now WHERE run_id = :id AND status = 'running' "
+                               "AND node_type IN ('ai', 'ask')"),
+                       {'why': 'The run was cancelled.', 'now': now, 'id': run.id})
+    _expire_questions(run_id=run.id, now=now)
     engine._end(locked, 'cancelled', 'Cancelled by user #%s.' % user_id)
     db.session.commit()
     return locked
+
+
+def _expire_questions(now, run_id=None, workflow_id=None):
+    """The questions nobody will wait for any more (their run was cancelled, their workflow deleted): expired; a test
+    run's keep `test`."""
+    where = 'run_id = :id' if run_id is not None else 'workflow_id = :id'
+    db.session.execute(sa_text(
+        "UPDATE ai_suggestion SET status = CASE WHEN status = 'open' THEN 'expired' ELSE status END, decided_at = :now "
+        "WHERE kind = 'question' AND decided_at IS NULL AND status IN ('open', 'test') AND " + where),
+        {'now': now, 'id': run_id if run_id is not None else workflow_id})

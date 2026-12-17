@@ -25,14 +25,17 @@ NODE_TYPES = (
     NodeType('ai', 'AI step', ('ok', 'error'), True),
     NodeType('condition', 'Condition', ('yes', 'no'), True),
     NodeType('set', 'Set variables', ('next',), True),
+    NodeType('suggest', 'Suggest', ('next',), True),
+    NodeType('ask', 'Ask an analyst', ('answered', 'timed_out'), True),
     NodeType('stop', 'Stop', (), True),
     NodeType('note', 'Note', (), False),
 )
 NODE_TYPE_NAMES = tuple(n.name for n in NODE_TYPES)
 NODE_BY_NAME = {n.name: n for n in NODE_TYPES}
 
-# Nodes that change nothing outside the run: after a worker stopped in the middle of one, it runs again.
-REPEATABLE_NODES = ('trigger', 'gather', 'ai', 'condition', 'set', 'stop')
+# Nodes a worker runs again after it stopped in the middle of one: they change nothing outside the run, or what they
+# write (a suggestion, a question) is written in the same commit as the node's end, so a stopped worker wrote none.
+REPEATABLE_NODES = ('trigger', 'gather', 'ai', 'condition', 'set', 'suggest', 'ask', 'stop')
 
 # ---------------------------------------------------------------- triggers
 # What a Trigger node can listen for (more come with later releases).
@@ -128,8 +131,134 @@ SKIP_REASON_NAMES = tuple(r for r, _l in SKIP_REASONS)
 
 # ---------------------------------------------------------------- suggestions (what a run leaves for an analyst)
 SUGGESTION_KINDS = ('action', 'question')
+# open: waiting for an analyst; accepted: every action done (a question: answered); failed: an action of the bundle
+# failed when accepted (those before it were done); dismissed; expired: a question nobody answered in time, or whose
+# run ended; test: left by a test run - shown only with the run, never accepted
 SUGGESTION_STATUSES = ('open', 'accepted', 'failed', 'dismissed', 'expired', 'test')
+DECIDED_STATUSES = ('accepted', 'failed', 'dismissed', 'expired')
 SUGGESTION_SEVERITIES = ('info', 'low', 'medium', 'high', 'critical')
+TITLE_MAX = 300                           # a suggestion's or a question's title, as rendered
+RATIONALE_MAX = 4000
+DISMISS_REASON_MAX = 500
+DISMISSED_DAYS = 30                       # a dismissed suggestion is not offered again for this long
+RUN_SUGGESTIONS_MAX = 5                   # suggestions and questions one run may leave
+
+# What a suggestion may cite (`refs`): somebody sees it only when they can open every one. An asset or an IOC is
+# opened through its case; a war room by its members (and who reads every room).
+REF_TYPES = ('case', 'alert', 'asset', 'ioc', 'war_room')
+
+# ---------------------------------------------------------------- the actions a suggestion proposes
+# An argument: name, label, kind, required. Kinds:
+#   title         one line of text (ARG_TITLE_MAX)        text      text (ARG_TEXT_MAX)
+#   long_text     text (ARG_LONG_TEXT_MAX)                texts     a list of short texts (tags; ARG_TEXTS_MAX items)
+#   boolean       true / false                            user      a user id, `owner` (the case's or alert's owner
+#                                                                   when accepted) or `accepter` (who accepts)
+#   case / asset / war_room   the id of one: cited by the suggestion (`refs`), and only those
+#   ioc_type, tlp, asset_type, case_state, outcome, alert_status, severity, asset_flag   a name from IRIS's lists
+# Every argument of a Suggest node is a template; an analyst's edits when accepting are values.
+ArgSpec = namedtuple('ArgSpec', 'name label kind required')
+ActionType = namedtuple('ActionType', 'name label entity args')
+
+ARG_KINDS = ('title', 'text', 'long_text', 'texts', 'boolean', 'user', 'case', 'asset', 'war_room', 'ioc_type',
+             'tlp', 'asset_type', 'case_state', 'outcome', 'alert_status', 'severity', 'asset_flag')
+REF_ARG_KINDS = ('case', 'asset', 'war_room')
+NAME_ARG_KINDS = ('ioc_type', 'tlp', 'asset_type', 'case_state', 'outcome', 'alert_status', 'severity', 'asset_flag')
+USER_KEYWORDS = ('owner', 'accepter')
+ARG_TITLE_MAX = 255
+ARG_TEXT_MAX = 4000
+ARG_LONG_TEXT_MAX = 20000
+ARG_TEXTS_MAX = 50
+ARG_TEXT_ITEM_MAX = 100
+ARG_NAME_MAX = 100
+NOTE_FOLDER_DEFAULT = 'AI suggestions'
+TASK_TAG = 'ai-suggested'
+
+_IMPORTS = (
+    ArgSpec('import_iocs', 'Import its IOCs', 'boolean', False),
+    ArgSpec('import_assets', 'Import its assets', 'boolean', False),
+    ArgSpec('import_as_event', 'Add it to the timeline', 'boolean', False),
+)
+
+ACTION_TYPES = (
+    ActionType('create_task', 'Create a task', 'case', (
+        ArgSpec('title', 'Title', 'title', True),
+        ArgSpec('description', 'Description', 'text', False),
+        ArgSpec('assignee', 'Assignee', 'user', False),
+    )),
+    ActionType('add_case_tags', 'Add case tags', 'case', (
+        ArgSpec('tags', 'Tags', 'texts', True),
+    )),
+    ActionType('add_note', 'Add a note', 'case', (
+        ArgSpec('title', 'Title', 'title', True),
+        ArgSpec('content', 'Content', 'long_text', False),
+        ArgSpec('folder', 'Folder', 'title', False),
+    )),
+    ActionType('add_ioc', 'Add an IOC', 'case', (
+        ArgSpec('value', 'Value', 'title', True),
+        ArgSpec('type', 'Type', 'ioc_type', True),
+        ArgSpec('tlp', 'TLP', 'tlp', False),
+        ArgSpec('description', 'Description', 'text', False),
+        ArgSpec('tags', 'Tags', 'texts', False),
+    )),
+    ActionType('add_asset', 'Add an asset', 'case', (
+        ArgSpec('name', 'Name', 'title', True),
+        ArgSpec('type', 'Type', 'asset_type', True),
+        ArgSpec('description', 'Description', 'text', False),
+        ArgSpec('ip', 'IP address', 'title', False),
+        ArgSpec('domain', 'Domain', 'title', False),
+        ArgSpec('tags', 'Tags', 'texts', False),
+    )),
+    ActionType('update_case', 'Change the case', 'case', (
+        ArgSpec('owner', 'Owner', 'user', False),
+        ArgSpec('state', 'State', 'case_state', False),
+        ArgSpec('outcome', 'Outcome', 'outcome', False),
+    )),
+    ActionType('set_asset_flag', 'Flag an asset', 'case', (
+        ArgSpec('asset', 'Asset', 'asset', True),
+        ArgSpec('flag', 'Flag', 'asset_flag', True),
+        ArgSpec('reason', 'Reason', 'text', False),
+    )),
+    ActionType('attach_war_room', 'Attach to a war room', 'case', (
+        ArgSpec('war_room', 'War room', 'war_room', True),
+    )),
+    ActionType('merge_alert', 'Merge into a case', 'alert', (
+        ArgSpec('case', 'Case', 'case', True),
+        ArgSpec('note', 'Note', 'text', False),
+    ) + _IMPORTS),
+    ActionType('escalate_alert', 'Escalate to a new case', 'alert', (
+        ArgSpec('case_title', 'Case title', 'title', False),
+        ArgSpec('note', 'Note', 'text', False),
+        ArgSpec('tags', 'Case tags', 'texts', False),
+    ) + _IMPORTS),
+    ActionType('update_alert', 'Change the alert', 'alert', (
+        ArgSpec('status', 'Status', 'alert_status', False),
+        ArgSpec('severity', 'Severity', 'severity', False),
+        ArgSpec('owner', 'Owner', 'user', False),
+        ArgSpec('tags', 'Add tags', 'texts', False),
+    )),
+    ActionType('comment_alert', 'Comment on the alert', 'alert', (
+        ArgSpec('text', 'Comment', 'long_text', True),
+    )),
+)
+ACTION_TYPE_NAMES = tuple(a.name for a in ACTION_TYPES)
+ACTION_BY_NAME = {a.name: a for a in ACTION_TYPES}
+# Actions whose arguments may all be left out, but not every one of them: at least one change.
+ONE_ARG_NEEDED = ('update_case', 'update_alert')
+ACTIONS_MAX = 10                          # in one suggestion
+ACTION_STATUSES = ('done', 'failed', 'not_run')
+
+# ---------------------------------------------------------------- Ask an analyst
+FORM_FIELD_TYPES = (
+    ('text', 'Text'),
+    ('choice', 'One of a list'),
+    ('boolean', 'Yes / no'),
+    ('number', 'Number'),
+)
+FORM_FIELD_TYPE_NAMES = tuple(t for t, _l in FORM_FIELD_TYPES)
+FORM_FIELDS_MAX = 30
+FORM_LABEL_MAX = 200
+ANSWER_TEXT_MAX = 4000
+QUESTION_HOURS_DEFAULT, QUESTION_HOURS_MIN, QUESTION_HOURS_MAX = 24, 1, 168
 
 # ---------------------------------------------------------------- limits
 NAME_MAX = 128

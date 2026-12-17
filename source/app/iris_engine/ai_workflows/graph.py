@@ -279,6 +279,147 @@ def _set(problems, node_id, config):
     return {'values': kept}
 
 
+def _choices(problems, node_id, where, choices):
+    if not isinstance(choices, list) or not choices:
+        problems.error('A "one of a list" field needs its choices.', node_id, where + '.choices')
+        return []
+    if len(choices) > aw.CHOICES_MAX:
+        problems.error('At most %d choices.' % aw.CHOICES_MAX, node_id, where + '.choices')
+        choices = choices[:aw.CHOICES_MAX]
+    clean = []
+    for c in choices:
+        if not isinstance(c, str) or not c.strip() or len(c) > aw.CHOICE_MAX:
+            problems.error('A choice is text of 1 to %d characters.' % aw.CHOICE_MAX, node_id, where + '.choices')
+        elif c.strip().lower() not in [x.lower() for x in clean]:
+            clean.append(c.strip())
+    return clean
+
+
+def _condition_or_none(problems, node_id, value, field, label):
+    if not value:
+        return None
+    for message in validate_tree(value):
+        problems.error('%s: %s' % (label, message), node_id, field)
+    return value
+
+
+def _suggest(problems, node_id, config):
+    title = _template(problems, config.get('title'), node_id, 'title', aw.VALUE_TEMPLATE_MAX, 'The title',
+                      required=True)
+    rationale = _template(problems, config.get('rationale'), node_id, 'rationale', aw.INSTRUCTIONS_MAX,
+                          'The rationale')
+    confidence = _template(problems, config.get('confidence'), node_id, 'confidence', aw.VALUE_TEMPLATE_MAX,
+                           'The confidence')
+    severity = config.get('severity') or None
+    if severity is not None and severity not in aw.SUGGESTION_SEVERITIES:
+        problems.error('The severity is one of %s.' % ', '.join(aw.SUGGESTION_SEVERITIES), node_id, 'severity')
+        severity = None
+    actions = config.get('actions') or []
+    if not isinstance(actions, list):
+        problems.error('The actions must be a list.', node_id, 'actions')
+        actions = []
+    if len(actions) > aw.ACTIONS_MAX:
+        problems.error('At most %d actions in one suggestion.' % aw.ACTIONS_MAX, node_id, 'actions')
+        actions = actions[:aw.ACTIONS_MAX]
+    kept = []
+    entities = set()
+    for i, action in enumerate(actions):
+        where = 'actions.%d' % i
+        if not isinstance(action, dict):
+            problems.error('An action must be an object.', node_id, where)
+            continue
+        spec = aw.ACTION_BY_NAME.get(action.get('type'))
+        if spec is None:
+            problems.error('Unknown action %s.' % json.dumps(action.get('type'))[:60], node_id, where + '.type')
+            continue
+        entities.add(spec.entity)
+        args = action.get('args') or {}
+        if not isinstance(args, dict):
+            problems.error('The arguments of an action are an object.', node_id, where + '.args')
+            args = {}
+        names = {a.name for a in spec.args}
+        for name in args:
+            if name not in names:
+                problems.error('%s takes no argument %s.' % (spec.label, json.dumps(name)[:40]), node_id,
+                               where + '.args')
+        clean_args = {}
+        for arg in spec.args:
+            value = _template(problems, args.get(arg.name), node_id, '%s.args.%s' % (where, arg.name),
+                              aw.INSTRUCTIONS_MAX, '%s: %s' % (spec.label, arg.label), required=arg.required)
+            if value.strip():
+                clean_args[arg.name] = value
+        if spec.name in aw.ONE_ARG_NEEDED and not clean_args:
+            problems.incomplete('%s: fill in at least one change.' % spec.label, node_id, where + '.args')
+        kept.append({'type': spec.name, 'args': clean_args})
+    if not kept:
+        problems.incomplete('Choose at least one action.', node_id, 'actions')
+    if len(entities) > 1:
+        problems.error('One suggestion holds actions on a case or actions on an alert, not both.', node_id, 'actions')
+    only_when = _condition_or_none(problems, node_id, config.get('only_when'), 'only_when', '"Only when"')
+    return {'title': title, 'rationale': rationale, 'confidence': confidence, 'severity': severity, 'actions': kept,
+            'only_when': only_when}
+
+
+def _form(problems, node_id, fields):
+    if fields is None:
+        fields = []
+    if not isinstance(fields, list):
+        problems.error('The form fields must be a list.', node_id, 'fields')
+        return []
+    if len(fields) > aw.FORM_FIELDS_MAX:
+        problems.error('At most %d form fields.' % aw.FORM_FIELDS_MAX, node_id, 'fields')
+        fields = fields[:aw.FORM_FIELDS_MAX]
+    kept, names = [], set()
+    for i, field in enumerate(fields):
+        where = 'fields.%d' % i
+        if not isinstance(field, dict):
+            problems.error('A form field must be an object.', node_id, where)
+            continue
+        name = field.get('name')
+        if not is_identifier(name):
+            problems.error('A form field name is a-z first, then a-z, 0-9 and _ (at most %d).' % aw.NODE_ID_MAX,
+                           node_id, where + '.name')
+            continue
+        if name in names:
+            problems.error('Two form fields are named %s.' % name, node_id, where + '.name')
+            continue
+        names.add(name)
+        kind = field.get('type', 'text')
+        if kind not in aw.FORM_FIELD_TYPE_NAMES:
+            problems.error('Unknown form field type %s.' % json.dumps(kind)[:40], node_id, where + '.type')
+            kind = 'text'
+        required = field.get('required', True)
+        if not isinstance(required, bool):
+            problems.error('"Required" must be true or false.', node_id, where + '.required')
+            required = True
+        label = _text(problems, field.get('label'), node_id, where + '.label', aw.FORM_LABEL_MAX, 'A field label')
+        out = {'name': name, 'type': kind, 'required': required, 'label': label or name,
+               'description': _text(problems, field.get('description'), node_id, where + '.description',
+                                    aw.FIELD_DESCRIPTION_MAX, 'A field description')}
+        if kind == 'choice':
+            out['choices'] = _choices(problems, node_id, where, field.get('choices'))
+        kept.append(out)
+    return kept
+
+
+def _ask(problems, node_id, config):
+    title = _template(problems, config.get('title'), node_id, 'title', aw.VALUE_TEMPLATE_MAX, 'The question',
+                      required=True)
+    rationale = _template(problems, config.get('rationale'), node_id, 'rationale', aw.INSTRUCTIONS_MAX,
+                          'The rationale')
+    fields = _form(problems, node_id, config.get('fields'))
+    if not fields:
+        problems.incomplete('Add at least one field the analyst answers.', node_id, 'fields')
+    hours = config.get('timeout_hours', aw.QUESTION_HOURS_DEFAULT)
+    if not isinstance(hours, int) or isinstance(hours, bool) \
+            or not aw.QUESTION_HOURS_MIN <= hours <= aw.QUESTION_HOURS_MAX:
+        problems.error('The wait is a whole number of hours from %d to %d.' % (aw.QUESTION_HOURS_MIN,
+                                                                                aw.QUESTION_HOURS_MAX),
+                       node_id, 'timeout_hours')
+        hours = aw.QUESTION_HOURS_DEFAULT
+    return {'title': title, 'rationale': rationale, 'fields': fields, 'timeout_hours': hours}
+
+
 def _stop(problems, node_id, config):
     outcome = config.get('outcome', 'succeeded')
     if outcome not in aw.STOP_OUTCOMES:
@@ -426,8 +567,8 @@ def check(graph):
     return {'format': aw.FORMAT, 'nodes': nodes, 'edges': edges}, problems.items
 
 
-_CONFIG = {'trigger': _trigger, 'gather': _gather, 'ai': _ai, 'condition': _condition, 'set': _set, 'stop': _stop,
-           'note': _note}
+_CONFIG = {'trigger': _trigger, 'gather': _gather, 'ai': _ai, 'condition': _condition, 'set': _set,
+           'suggest': _suggest, 'ask': _ask, 'stop': _stop, 'note': _note}
 
 
 def blocking(problems, level='error'):
