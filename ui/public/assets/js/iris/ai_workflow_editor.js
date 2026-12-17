@@ -47,6 +47,9 @@
     function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+    /* Each editor on the page numbers its element ids from its own base (the Versions tab shows a second editor beside
+       the first): a count, never a random number, so two editors can never share an id. */
+    var editorCount = 0;
     function create(host, opts) {
         opts = opts || {};
         var V = opts.vocab || {}, T = C.types(V), L = V.limits || {};
@@ -56,7 +59,8 @@
         function selfId() { return typeof opts.selfId === 'function' ? opts.selfId() : (opts.selfId || null); }
         var E = {graph: {nodes: [], edges: []}, sel: [], edge: null, problems: [], z: 1, px: 0, py: 0,
             hist: C.history(100), clip: null, drag: null, els: {}, panelFor: null, destroyed: false};
-        var uid = 'awfe' + Math.floor(Math.random() * 1e9).toString(36);
+        editorCount += 1;
+        var idBase = 'awfe' + editorCount;
 
         host.innerHTML =
             '<div class="iris-awf-ed' + (ro ? ' iris-awf-ro' : '') + '">' +
@@ -80,7 +84,7 @@
                 '<span class="iris-awf-sep"></span>' +
                 '<button type="button" class="btn btn-xs btn-outline-danger" data-tool="delete" title="Delete what is chosen (Delete)">Delete</button>') +
             '<span class="iris-awf-hint">' + (ro ? 'Read only.' : 'Drag an output onto a node to connect. Tab and the arrows work too.') + '</span></div>' +
-            '<div class="iris-awf-canvas" tabindex="-1" aria-label="Workflow canvas" id="' + uid + '-canvas">' +
+            '<div class="iris-awf-canvas" tabindex="-1" aria-label="Workflow canvas" id="' + idBase + '-canvas">' +
             '<div class="iris-awf-layer"><svg class="iris-awf-edges" aria-hidden="true"></svg><div class="iris-awf-nodes" role="list" aria-label="Nodes"></div></div>' +
             '<svg class="iris-awf-wire" aria-hidden="true"><path></path></svg>' +
             '<div class="iris-awf-empty" hidden>' + (ro ? 'This version holds no nodes.' : 'Add a Trigger from the list on the left to start.') + '</div>' +
@@ -912,7 +916,7 @@
                     '<p class="iris-awf-muted">' + (ro ? 'Choose a node to read its settings.' : 'Choose a node to change its settings. Shift-click chooses more than one.') + '</p>';
                 return;
             }
-            var pid = uid + '-' + n.id, c = isObj(n.config) ? n.config : {};
+            var pid = idBase + '-' + n.id, c = isObj(n.config) ? n.config : {};
             var probs = problemsOf(n.id).slice().sort(function (a, b) { return C.levelRank(a.level) - C.levelRank(b.level); });
             var html = '<h4 class="iris-awf-ph"><span class="iris-awf-ico t-' + esc(n.type) + '" aria-hidden="true">' + esc(ICONS[n.type] || '') + '</span>' +
                 esc(typeLabel(n.type)) + ' <span class="iris-awf-mono iris-awf-muted">' + esc(n.id) + '</span>' +
