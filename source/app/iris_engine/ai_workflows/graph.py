@@ -214,7 +214,7 @@ def _fields(problems, node_id, fields):
 
 def _ai(problems, node_id, config, gather_ids):
     instructions = _template(problems, config.get('instructions'), node_id, 'instructions', aw.INSTRUCTIONS_MAX,
-                             'The instructions', required=True)
+                             'The instruction text', required=True)
     fields = _fields(problems, node_id, config.get('fields'))
     if not fields:
         problems.incomplete('Name at least one field the reply must hold.', node_id, 'fields')
@@ -482,8 +482,8 @@ def check(graph):
             or not isinstance(graph.get('edges', []), list):
         raise GraphError('A workflow graph is an object with a list of nodes and a list of edges.')
     problems = _Problems()
-    try:
-        size = len(json.dumps(graph, ensure_ascii=False).encode('utf-8'))
+    try:            # allow_nan=False: NaN and Infinity are no JSON, and the database refuses them
+        size = len(json.dumps(graph, ensure_ascii=False, allow_nan=False).encode('utf-8'))
     except (TypeError, ValueError) as e:
         raise GraphError('The graph is not plain JSON.') from e
     if size > aw.GRAPH_BYTES_MAX:

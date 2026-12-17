@@ -23,6 +23,7 @@ Building them and reading their runs - *AI workflows manage* or server administr
   /api/v2/manage/ai-workflows/vocab                         GET     node types, events, domains, limits
   /api/v2/manage/ai-workflows/settings                      GET / PUT {enabled, daily_tokens} (PUT: administrators)
   /api/v2/manage/ai-workflows/check                         POST {graph}         the graph's problems, nothing saved
+  /api/v2/manage/ai-workflows/targets                       GET ?entity_type= &q=  what a test run can be pointed at
   /api/v2/manage/ai-workflows/<id>                          GET / PUT / DELETE
   /api/v2/manage/ai-workflows/<id>/switch                   PUT {is_enabled}
   /api/v2/manage/ai-workflows/<id>/versions                 GET
@@ -72,8 +73,16 @@ def _refused(e):
     return response_error(e.message, data=data or None, status=e.status)
 
 
+def _not_a_graph(e):
+    """A body whose `graph` is not an object with lists of nodes and edges: told, like any refusal."""
+    db.session.rollback()
+    return response_error(str(e), data={'field': 'graph'}, status=400)
+
+
 ai_workflows_manage_blueprint.register_error_handler(WorkflowError, _refused)
 ai_workflows_blueprint.register_error_handler(WorkflowError, _refused)
+ai_workflows_manage_blueprint.register_error_handler(gr.GraphError, _not_a_graph)
+ai_workflows_blueprint.register_error_handler(gr.GraphError, _not_a_graph)
 
 
 def _json():
@@ -135,6 +144,13 @@ def update_workflow_settings():
 def check_workflow():
     _graph, problems = gr.check(_json().get('graph'))
     return response_api_success({'problems': problems})
+
+
+@ai_workflows_manage_blueprint.get('/targets')
+@ac_api_requires(*_MANAGE)
+def workflow_targets():
+    return response_api_success({'targets': awf.targets(request.args.get('entity_type'), request.args.get('q'),
+                                                        current_user.id)})
 
 
 @ai_workflows_manage_blueprint.get('/<int:workflow_id>')

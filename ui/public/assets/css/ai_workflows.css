@@ -1,0 +1,233 @@
+/* Settings -> AI workflows (manage.ai_workflows.js, ai_workflow_editor.js; iris-ng 2026-12-16) */
+#iris-awf { color: #e8e8ee; }
+.iris-awf-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.iris-awf-h { margin: 0; font-size: 1.15rem; word-break: break-word; }
+.iris-awf-h2 { margin: 0; font-size: 1rem; }
+.iris-awf-h3 { margin: 14px 0 6px; color: #b9b9c4; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.iris-awf-lead { max-width: 760px; margin: 4px 0 0; font-size: 13px; }
+.iris-awf-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.iris-awf-muted { color: #9a9aa5; }
+.iris-awf-small { font-size: 12px; }
+.iris-awf-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; }
+.iris-awf-pad { padding: 8px 14px; margin: 0; }
+.iris-awf-link { color: #c4b5fd; }
+.iris-awf-panel { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; background: #14141b; }
+.iris-awf-none { padding: 34px 20px; text-align: center; }
+.iris-awf-note { margin: 8px 0; padding: 8px 12px; border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; background: rgba(245, 158, 11, 0.08);
+    color: #fcd38d; font-size: 12.5px; }
+.iris-awf-err { margin: 8px 0; padding: 8px 12px; border: 1px solid rgba(239, 68, 68, 0.45); border-radius: 8px; background: rgba(239, 68, 68, 0.1);
+    color: #fca5a5; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
+.iris-awf-err[hidden] { display: none; }
+
+.iris-awf-global { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 14px; padding: 10px 14px; }
+.iris-awf-global.off { border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.07); }
+.iris-awf-gl { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
+.iris-awf-gl2 { display: inline-flex; align-items: center; gap: 6px; }
+.iris-awf-num { width: 130px; }
+.iris-awf-inline { display: inline-block; width: auto; }
+
+.iris-awf-table { width: 100%; margin: 0; }
+.iris-awf-table th { padding: 10px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); color: #9a9aa5; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.iris-awf-table td { padding: 10px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); vertical-align: middle; font-size: 13px; }
+.iris-awf-table tr:last-child td { border-bottom: 0; }
+.iris-awf-table tbody tr.iris-awf-row:hover, .iris-awf-table tbody tr.is-open { background: rgba(139, 92, 246, 0.07); }
+.iris-awf-rowacts { white-space: nowrap; text-align: right; }
+.iris-awf-rowacts .btn { margin-left: 4px; }
+.iris-awf-name { padding: 0; border: 0; background: none; color: #e8e8ee; font-size: 13.5px; font-weight: 600; text-align: left; }
+.iris-awf-name:hover { color: #c4b5fd; text-decoration: underline; }
+
+.iris-awf-chip { display: inline-block; padding: 1px 7px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 5px; color: #b9b9c4;
+    font-size: 11px; white-space: nowrap; }
+.iris-awf-chip.ok { border-color: rgba(34, 197, 94, 0.4); background: rgba(34, 197, 94, 0.12); color: #a7f3c4; }
+.iris-awf-chip.bad { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
+.iris-awf-chip.wait { border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.12); color: #fcd38d; }
+#iris-awf .btn-outline-secondary { border-color: rgba(255, 255, 255, 0.22); color: #c9c9d3; }
+#iris-awf .btn-outline-secondary:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+
+/* on / off (dark-theme.css paints every input: `body input { background: ... !important }`) */
+input.iris-awf-switch[type="checkbox"] { appearance: none; position: relative; flex: 0 0 auto; width: 34px; height: 19px; margin: 0; border: 0;
+    border-radius: 10px; background: #4a4a58 none !important; cursor: pointer; transition: background 0.12s; vertical-align: middle; }
+input.iris-awf-switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%;
+    background: #d5d5de; transition: transform 0.12s; }
+input.iris-awf-switch[type="checkbox"]:checked { background: #7c3aed none !important; }
+input.iris-awf-switch:checked::before { transform: translateX(15px); background: #fff; }
+input.iris-awf-switch:focus-visible { outline: 2px solid rgba(139, 92, 246, 0.9); outline-offset: 2px; }
+input.iris-awf-switch:disabled { opacity: 0.5; cursor: default; }
+
+/* the editor's head and tabs */
+.iris-awf-edhead { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.iris-awf-edhead .iris-awf-note { flex: 1 1 100%; }
+.iris-awf-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.iris-awf-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.iris-awf-tabs button { margin-bottom: -1px; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: #a9a9b5;
+    font-size: 13px; font-weight: 600; }
+.iris-awf-tabs button:hover { color: #e8e8ee; }
+.iris-awf-tabs button[aria-selected="true"] { border-bottom-color: #8b5cf6; color: #fff; }
+.iris-awf-tabs button.has-error::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%;
+    background: #ef4444; vertical-align: middle; }
+.iris-awf-pane[hidden] { display: none; }
+
+/* the problems strip: a fixed height, so the canvas under it never moves while the check's answer comes and goes
+   (the list scrolls inside it) */
+.iris-awf-problems { display: flex; flex-direction: column; height: 104px; margin-bottom: 8px; }
+.iris-awf-probhead { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px; }
+.iris-awf-problist { flex: 1 1 auto; min-height: 0; margin: 6px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.iris-awf-problist li { margin: 0; border-left: 3px solid #6b7280; }
+.iris-awf-problist li.error { border-left-color: #ef4444; }
+.iris-awf-problist li.incomplete { border-left-color: #f59e0b; }
+.iris-awf-goto { width: 100%; padding: 3px 10px; border: 0; background: none; color: #d6d6de; font-size: 12.5px; text-align: left; }
+.iris-awf-goto:not([disabled]):hover { background: rgba(255, 255, 255, 0.05); }
+.iris-awf-goto[disabled] { color: #b9b9c4; cursor: default; }
+.iris-awf-where { color: #fff; font-weight: 600; }
+
+/* the canvas */
+.iris-awf-ed { display: grid; grid-template-columns: 150px minmax(0, 1fr) 340px; gap: 10px; height: max(520px, calc(100vh - 330px)); }
+.iris-awf-ed.iris-awf-ro { grid-template-columns: minmax(0, 1fr) 300px; height: 460px; }
+.iris-awf-palette { display: flex; flex-direction: column; gap: 4px; padding: 8px; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px; background: #14141b; }
+.iris-awf-palette-h { padding: 2px 4px 4px; color: #9a9aa5; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.iris-awf-pal { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 7px;
+    background: #1b1b24; color: #e0e0e8; font-size: 12.5px; text-align: left; }
+.iris-awf-pal:hover:not([disabled]) { border-color: rgba(139, 92, 246, 0.6); }
+.iris-awf-pal[disabled] { opacity: 0.45; cursor: default; }
+.iris-awf-ico { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 3px;
+    border-radius: 5px; background: #3b3b4a; color: #fff; font-size: 10px; font-weight: 700; }
+.iris-awf-ico.t-trigger { background: #7c3aed; }
+.iris-awf-ico.t-gather { background: #0e7490; }
+.iris-awf-ico.t-ai { background: #a21caf; }
+.iris-awf-ico.t-condition { background: #b45309; }
+.iris-awf-ico.t-set { background: #475569; }
+.iris-awf-ico.t-suggest { background: #15803d; }
+.iris-awf-ico.t-ask { background: #1d4ed8; }
+.iris-awf-ico.t-stop { background: #b91c1c; }
+.iris-awf-ico.t-note { background: #57534e; }
+.iris-awf-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.iris-awf-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
+.iris-awf-sep { width: 1px; height: 18px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
+.iris-awf-zoom { min-width: 44px; color: #b9b9c4; font-size: 12px; text-align: center; }
+.iris-awf-hint { margin-left: auto; color: #8a8a96; font-size: 11.5px; }
+.iris-awf-canvas { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px;
+    background-color: #0f0f15; background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px); background-size: 16px 16px;
+    cursor: grab; touch-action: none; user-select: none; }
+.iris-awf-canvas:focus-visible { outline: 2px solid rgba(139, 92, 246, 0.7); outline-offset: -2px; }
+.iris-awf-layer { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.iris-awf-edges, .iris-awf-wire { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; transform-origin: 0 0; }
+.iris-awf-wire { display: none; }
+.iris-awf-wire.on { display: block; }
+.iris-awf-wire path { fill: none; stroke: #c4b5fd; stroke-width: 2; stroke-dasharray: 6 4; }
+.iris-awf-edge path { fill: none; }
+.iris-awf-edge .hit { stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+.iris-awf-edge .line { stroke: #7d7d8f; stroke-width: 2; }
+.iris-awf-edge.p-error .line, .iris-awf-edge.p-no .line, .iris-awf-edge.p-timed_out .line { stroke: #b45353; }
+.iris-awf-edge.p-yes .line, .iris-awf-edge.p-ok .line, .iris-awf-edge.p-answered .line { stroke: #3f9a63; }
+.iris-awf-edge:hover .line { stroke: #c4b5fd; }
+.iris-awf-edge.is-sel .line { stroke: #a78bfa; stroke-width: 3; }
+.iris-awf-nodes { position: absolute; top: 0; left: 0; }
+.iris-awf-node { position: absolute; width: 216px; padding: 8px 10px 6px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 9px; background: #1c1c26;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); color: #e8e8ee; cursor: move; }
+.iris-awf-node.t-note { border-style: dashed; background: #24221c; color: #e5ddc5; }
+.iris-awf-node:focus { outline: none; }
+.iris-awf-node:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+.iris-awf-node.is-sel { border-color: #8b5cf6; box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.45); }
+.iris-awf-node.has-error { border-color: rgba(239, 68, 68, 0.8); }
+.iris-awf-node.has-incomplete { border-color: rgba(245, 158, 11, 0.7); }
+.iris-awf-node.is-target { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.6); }
+.iris-awf-node.is-refused { box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.6); }
+.iris-awf-in { position: absolute; top: 11px; left: -7px; width: 12px; height: 12px; border: 2px solid #9ca3af; border-radius: 50%; background: #0f0f15; }
+.iris-awf-nh { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.iris-awf-nt { overflow: hidden; flex: 1 1 auto; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.iris-awf-mark { flex: 0 0 auto; font-size: 12px; font-weight: 700; cursor: help; }
+.iris-awf-mark.error { color: #f87171; }
+.iris-awf-mark.incomplete { color: #fbbf24; }
+.iris-awf-mark.warning { color: #9ca3af; }
+.iris-awf-ns { margin-top: 4px; color: #b9b9c4; font-size: 11.5px; line-height: 1.35; word-break: break-word; }
+.iris-awf-nid { margin-top: 2px; color: #7c7c88; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; }
+.iris-awf-outs { margin: 4px -10px 0 0; }
+.iris-awf-out { display: flex; justify-content: flex-end; align-items: center; gap: 6px; height: 20px; color: #a9a9b5; font-size: 11px; }
+.iris-awf-port { width: 14px; height: 14px; margin-right: -7px; padding: 0; border: 2px solid #8b5cf6; border-radius: 50%; background: #0f0f15; cursor: crosshair; }
+.iris-awf-port.p-error, .iris-awf-port.p-no, .iris-awf-port.p-timed_out { border-color: #d46a6a; }
+.iris-awf-port.p-yes, .iris-awf-port.p-ok, .iris-awf-port.p-answered { border-color: #4caf7a; }
+.iris-awf-port:hover { background: #8b5cf6; }
+.iris-awf-empty { position: absolute; top: 40%; left: 0; right: 0; color: #8a8a96; text-align: center; pointer-events: none; }
+.iris-awf-empty[hidden] { display: none; }
+
+/* the panel */
+.iris-awf-panel.iris-awf-form, .iris-awf-ed > .iris-awf-panel { padding: 12px; }
+.iris-awf-ed > aside.iris-awf-panel { overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; background: #14141b; }
+.iris-awf-ph { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; }
+.iris-awf-probs { margin: 0 0 10px; padding: 0; list-style: none; font-size: 12px; }
+.iris-awf-probs li { margin-bottom: 3px; padding: 3px 8px; border-left: 3px solid #6b7280; background: rgba(255, 255, 255, 0.03); }
+.iris-awf-probs li.error { border-left-color: #ef4444; color: #fca5a5; }
+.iris-awf-probs li.incomplete { border-left-color: #f59e0b; color: #fcd38d; }
+.iris-awf-fld { margin-bottom: 12px; }
+.iris-awf-fld > label, .iris-awf-lbl { display: block; margin-bottom: 3px; color: #b9b9c4; font-size: 12px; font-weight: 600; }
+.iris-awf-hint2 { margin-top: 3px; color: #8a8a96; font-size: 11.5px; }
+.iris-awf-count { margin-left: 6px; color: #8a8a96; font-weight: 400; }
+.iris-awf-check { display: flex; align-items: center; gap: 6px; margin: 2px 0; color: #d6d6de; font-size: 12.5px; font-weight: 400; }
+.iris-awf-check[hidden] { display: none; }
+.iris-awf-events { max-height: 220px; margin-top: 4px; padding: 4px 6px; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; }
+.iris-awf-evg[hidden] { display: none; }
+.iris-awf-evgh { margin: 6px 0 2px; color: #9a9aa5; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.iris-awf-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.iris-awf-cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .iris-awf-cols3 { grid-template-columns: 1fr; } }
+.iris-awf-indent { margin-left: 22px; }
+.iris-awf-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.iris-awf-rowbox { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 7px; }
+.iris-awf-rowbox.is-invalid { border-color: rgba(239, 68, 68, 0.7); }
+.iris-awf-rowline { display: flex; align-items: center; gap: 4px; }
+.iris-awf-rowline > input[type="text"] { flex: 1 1 40%; min-width: 0; }
+.iris-awf-rowline > select { flex: 1 1 40%; min-width: 0; }
+.iris-awf-rowline .iris-awf-check { flex: 0 0 auto; margin: 0; }
+.iris-awf-arg label { display: block; margin: 2px 0 1px; color: #9a9aa5; font-size: 11.5px; }
+.iris-awf-fld.is-invalid > .iris-awf-lbl, .iris-awf-fld.is-invalid > label { color: #fca5a5; }
+.iris-awf-cond.is-invalid, .iris-awf-events.is-invalid { border-color: rgba(239, 68, 68, 0.7); }
+.iris-awf-conn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; font-size: 12px; }
+.iris-awf-portname { padding: 0 6px; border-radius: 4px; background: rgba(139, 92, 246, 0.2); color: #ddd6fe; font-size: 11px; }
+.iris-awf-portname.p-error, .iris-awf-portname.p-no, .iris-awf-portname.p-timed_out { background: rgba(239, 68, 68, 0.18); color: #fecaca; }
+.iris-awf-portname.p-yes, .iris-awf-portname.p-ok, .iris-awf-portname.p-answered { background: rgba(34, 197, 94, 0.16); color: #bbf7d0; }
+.iris-awf-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 5px; }
+.iris-awf-x { padding: 0 3px; border: 0; background: none; color: #f87171; font-size: 14px; line-height: 1; }
+.iris-awf-connsel { display: inline-block; width: auto; max-width: 180px; }
+.iris-awf-small.iris-awf-muted { color: #8a8a96; }
+
+/* versions */
+.iris-awf-verview { margin-top: 12px; }
+.iris-awf-verhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px 12px; }
+
+/* runs */
+.iris-awf-runbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.iris-awf-runs { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 10px; align-items: start; }
+@media (max-width: 1100px) { .iris-awf-runs { grid-template-columns: 1fr; } }
+.iris-awf-runlist { max-height: 70vh; overflow-y: auto; }
+.iris-awf-inspector { padding: 12px 14px; }
+.iris-awf-insphead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.iris-awf-dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 10px 0; font-size: 12.5px; }
+.iris-awf-dl dt { color: #9a9aa5; font-weight: 600; }
+.iris-awf-dl dd { margin: 0; word-break: break-word; }
+.iris-awf-steps { margin: 0; padding-left: 22px; }
+.iris-awf-steps li { margin-bottom: 4px; }
+.iris-awf-steps summary { cursor: pointer; font-size: 12.5px; }
+.iris-awf-sec { margin: 6px 0; }
+.iris-awf-pre { max-height: 300px; margin: 2px 0 0; padding: 8px; overflow: auto; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 6px;
+    background: #0d0d12; color: #d6d6de; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; white-space: pre-wrap;
+    word-break: break-word; }
+.iris-awf-sgs .iris-sg-card { margin-bottom: 8px; }
+
+/* the test run dialog (below the fixed header's dropdowns: 1001) */
+.iris-awf-modal { position: fixed; inset: 0; z-index: 1050; display: flex; align-items: flex-start; justify-content: center; padding-top: 10vh;
+    background: rgba(0, 0, 0, 0.5); }
+.iris-awf-dialog { width: min(94vw, 520px); max-height: 80vh; padding: 16px 18px; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px; background: #15151d; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); color: #e8e8ee; }
+.iris-awf-targets { display: flex; flex-direction: column; gap: 3px; max-height: 260px; margin-bottom: 8px; overflow-y: auto; }
+.iris-awf-target { padding: 5px 8px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; background: #1b1b24; color: #e8e8ee;
+    font-size: 12.5px; text-align: left; }
+.iris-awf-target:hover { border-color: rgba(139, 92, 246, 0.5); }
+.iris-awf-target.is-on { border-color: #8b5cf6; background: rgba(139, 92, 246, 0.18); }
+
+@media (max-width: 1200px) {
+    .iris-awf-ed { grid-template-columns: 130px minmax(0, 1fr); grid-template-rows: minmax(420px, 1fr) auto; height: auto; }
+    .iris-awf-ed > aside.iris-awf-panel { grid-column: 1 / -1; max-height: none; }
+    .iris-awf-main { height: 520px; }
+}

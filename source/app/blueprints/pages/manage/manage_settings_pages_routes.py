@@ -28,6 +28,7 @@ from typing import Union
 from flask import Blueprint
 from flask import redirect
 from flask import render_template
+from flask import request
 from flask import url_for
 from flask_wtf import FlaskForm
 from werkzeug import Response
@@ -157,6 +158,31 @@ def manage_webhooks_view_route(caseid, url_redir) -> Union[str, Response]:
         return redirect(url_for('manage_settings_pages.manage_webhooks_view_route', cid=caseid))
 
     return render_template('manage_webhooks.html', form=FlaskForm())
+
+
+@manage_settings_pages_blueprint.route('/manage/ai-workflows', methods=['GET'])
+@ac_requires(Permissions.ai_workflows_manage, Permissions.server_administrator, no_cid_required=True)
+def manage_ai_workflows_view_route(caseid, url_redir) -> Union[str, Response]:
+    """iris-ng 2026-12-16: AI workflows - the list, the graph editor, versions, test runs and the runs' inspector,
+    drawn by manage.ai_workflows.js from /api/v2/manage/ai-workflows. The vocabulary, the switch of every workflow
+    and whether the viewer may change it are in the page. `?workflow=<id>|new&tab=<tab>&run=<id>` opens the editor
+    (a failed run's webhook links there)."""
+    if url_redir:
+        keep = {}
+        for key in ('workflow', 'run'):
+            value = request.args.get(key)
+            if isinstance(value, str) and ((value.isdecimal() and len(value) <= 18) or (key == 'workflow' and value == 'new')):
+                keep[key] = value
+        tab = request.args.get('tab')
+        if tab in ('graph', 'settings', 'versions', 'runs'):
+            keep['tab'] = tab
+        return redirect(url_for('manage_settings_pages.manage_ai_workflows_view_route', cid=caseid, **keep))
+
+    from app.business import ai_workflows as awf
+    from app.iris_engine.access_control.utils import ac_current_user_has_permission
+    page = {'vocab': awf.vocab(), 'settings': awf.settings(),
+            'can_admin': bool(ac_current_user_has_permission(Permissions.server_administrator))}
+    return render_template('manage_ai_workflows.html', form=FlaskForm(), page=page)
 
 
 @manage_settings_pages_blueprint.route('/manage/war-room-teams', methods=['GET'])

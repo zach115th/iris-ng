@@ -50,6 +50,8 @@ from app.models.models import AiWorkflowRunStep
 from app.models.models import AiWorkflowVersion
 
 PAGE_MAX = 100
+TARGETS_MAX = 20                          # a test run's picker
+TARGETS_SCANNED = 600
 
 
 class WorkflowError(Exception):
@@ -63,6 +65,11 @@ class WorkflowError(Exception):
 def _iso(value):
     """Stored datetimes are naive UTC: say so."""
     return value.replace(microsecond=0).isoformat() + 'Z' if value is not None else None
+
+
+def _presets():
+    from app.iris_engine.webhooks import presets
+    return presets
 
 
 def vocab():
@@ -94,6 +101,11 @@ def vocab():
         'suggestion_statuses': list(aw.SUGGESTION_STATUSES),
         'run_statuses': list(aw.RUN_STATUSES),
         'skip_reasons': [{'key': k, 'label': label} for k, label in aw.SKIP_REASONS],
+        # what a condition names: the trigger's condition reads the event (as a webhook's does), a Condition node
+        # or an "only when" the run (`nodes.<id>.output.<field>` and `vars.<name>` are added by the editor)
+        'trigger_condition_fields': list(_presets().CONDITION_FIELDS),
+        'context_fields': ['entity.type', 'entity.id', 'entity.name', 'trigger.event', 'trigger.object_type',
+                           'trigger.case.name', 'trigger.customer.name', 'run.trigger', 'run.test', 'vars.', 'nodes.'],
         'limits': {
             'name': aw.NAME_MAX, 'description': aw.DESCRIPTION_MAX, 'label': aw.LABEL_MAX, 'node_id': aw.NODE_ID_MAX,
             'note': aw.NOTE_TEXT_MAX, 'workflows': aw.WORKFLOWS_MAX, 'nodes': aw.GRAPH_NODES_MAX,
@@ -149,11 +161,16 @@ def save_settings(body, user_id):
 # ------------------------------------------------------------------------------ reading
 
 def _stats(ids):
-    """{workflow id: {runs_24h, failed_24h, last_run}} in two queries."""
+    """{workflow id: {runs_24h, failed_24h, last_run, suggestions_open}} in three queries."""
     if not ids:
         return {}
     since = engine.utcnow() - datetime.timedelta(hours=24)
-    out = {i: {'runs_24h': 0, 'failed_24h': 0, 'last_run': None} for i in ids}
+    out = {i: {'runs_24h': 0, 'failed_24h': 0, 'last_run': None, 'suggestions_open': 0} for i in ids}
+    for wf_id, n in db.session.execute(
+            select(AiSuggestion.workflow_id, func.count()).where(AiSuggestion.workflow_id.in_(ids),
+                                                                AiSuggestion.status == 'open')
+            .group_by(AiSuggestion.workflow_id)):
+        out[wf_id]['suggestions_open'] = n
     for wf_id, status, n in db.session.execute(
             select(AiWorkflowRun.workflow_id, AiWorkflowRun.status, func.count())
             .where(AiWorkflowRun.workflow_id.in_(ids), AiWorkflowRun.created_at >= since, AiWorkflowRun.is_test.is_(False))
@@ -179,7 +196,7 @@ def row(w, stats=None):
         'last_skip_reason': w.last_skip_reason, 'last_skipped_at': _iso(w.last_skipped_at),
         'created_at': _iso(w.created_at), 'updated_at': _iso(w.updated_at),
         'runs_24h': stats.get('runs_24h', 0), 'failed_24h': stats.get('failed_24h', 0),
-        'last_run': stats.get('last_run'),
+        'last_run': stats.get('last_run'), 'suggestions_open': stats.get('suggestions_open', 0),
     }
 
 
@@ -372,11 +389,21 @@ def remove(w):
     db.session.commit()
 
 
+def _user_names(ids):
+    """{user id: display name} of the ids given (None and unknown ids left out)."""
+    from app.models.authorization import User
+    ids = {i for i in ids if i is not None}
+    if not ids:
+        return {}
+    return dict(db.session.execute(select(User.id, User.name).where(User.id.in_(ids))).all())
+
+
 def versions(w):
     rows = db.session.scalars(select(AiWorkflowVersion).where(AiWorkflowVersion.workflow_id == w.id)
                               .order_by(AiWorkflowVersion.version.desc())).all()
+    names = _user_names(v.saved_by_id for v in rows)
     return [{'version': v.version, 'name': v.name, 'saved_at': _iso(v.saved_at), 'saved_by_id': v.saved_by_id,
-             'current': v.version == w.version} for v in rows]
+             'saved_by': names.get(v.saved_by_id), 'current': v.version == w.version} for v in rows]
 
 
 def version(w, number):
@@ -390,7 +417,8 @@ def version(w, number):
 def version_detail(w, number):
     v = version(w, number)
     return {'version': v.version, 'name': v.name, 'description': v.description, 'graph': v.graph,
-            'saved_at': _iso(v.saved_at), 'saved_by_id': v.saved_by_id, 'current': v.version == w.version}
+            'saved_at': _iso(v.saved_at), 'saved_by_id': v.saved_by_id,
+            'saved_by': _user_names([v.saved_by_id]).get(v.saved_by_id), 'current': v.version == w.version}
 
 
 def restore(w, number, user_id):
@@ -543,6 +571,40 @@ def run_from_menu(module_name, menu, objects, user_id):
     return name, started, refused
 
 
+def _like(text):
+    return '%' + text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+
+
+def targets(entity_type, q, user_id):
+    """What a test run can be pointed at: up to TARGETS_MAX cases or alerts the user can open (as start_test
+    decides), newest first, whose name holds `q` (any case) or whose number is `q`. At most TARGETS_SCANNED rows are
+    looked at, so a user who can open few of many gets what is found among the newest."""
+    if entity_type not in aw.ENTITY_TYPES:
+        raise WorkflowError('entity_type is case or alert.', field='entity_type')
+    q = (q or '').strip()[:100] if isinstance(q, str) else ''
+    if entity_type == 'case':
+        key, name, extra = Cases.case_id, Cases.name, Cases.client_id
+    else:
+        key, name, extra = Alert.alert_id, Alert.alert_title, Alert.alert_customer_id
+    stmt = select(key, name, extra)
+    if q:
+        cond = name.ilike(_like(q), escape='\\')
+        if q.isdecimal() and len(q) <= 18:
+            cond = cond | (key == int(q))
+        stmt = stmt.where(cond)
+    out, cache = [], {}
+    for row_id, row_name, owner in db.session.execute(stmt.order_by(key.desc()).limit(TARGETS_SCANNED)):
+        # an alert is opened through its customer: one check per customer, not per alert
+        ck = ('alert', owner) if entity_type == 'alert' else ('case', row_id)
+        if ck not in cache:
+            cache[ck] = can_open(entity_type, row_id, user_id)
+        if cache[ck]:
+            out.append({'id': row_id, 'name': row_name})
+            if len(out) >= TARGETS_MAX:
+                break
+    return out
+
+
 def start_test(w, body, user_id):
     """A test run by the workflow's builder, on a case or an alert they can open: switched off or not, unfinished or
     not (a node left unfinished fails the run there); the limits of the hour do not count it, the day's budget does."""
@@ -566,7 +628,8 @@ def _run_row(run, names=None, visible=True):
         'tokens': run.tokens, 'ai_steps': run.ai_steps, 'nodes_run': run.nodes_run,
         'work_seconds': round(run.work_seconds or 0.0, 3), 'error': run.error if visible else (
             None if run.error is None else 'The run failed.'), 'error_node': run.error_node,
-        'started_by_id': run.started_by_id, 'created_at': _iso(run.created_at), 'started_at': _iso(run.started_at),
+        'started_by_id': run.started_by_id, 'started_by': (names or {}).get(run.started_by_id),
+        'created_at': _iso(run.created_at), 'started_at': _iso(run.started_at),
         'finished_at': _iso(run.finished_at), 'visible': visible,
     }
 
@@ -588,7 +651,8 @@ def runs(w, user_id, status=None, before=None, limit=50):
         q = q.where(AiWorkflowRun.id < before)
     rows = db.session.scalars(q.order_by(AiWorkflowRun.id.desc()).limit(max(1, min(limit, PAGE_MAX)))).all()
     cache = {}
-    return [_run_row(r, visible=_visible(r, user_id, cache)) for r in rows]
+    names = _user_names(r.started_by_id for r in rows)
+    return [_run_row(r, names, visible=_visible(r, user_id, cache)) for r in rows]
 
 
 def get_run(run_id):
@@ -602,7 +666,7 @@ def run_detail(run, user_id):
     """The run and its steps. Where the viewer cannot open the run's case or alert, what the nodes read, sent and
     said is left out (`visible` false)."""
     visible = can_open(run.entity_type, run.entity_id, user_id)
-    out = _run_row(run, visible=visible)
+    out = _run_row(run, _user_names([run.started_by_id]), visible=visible)
     out['queue'] = list(run.queue or [])
     out['waiting_on'] = run.waiting_on
     if visible:
