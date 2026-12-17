@@ -11,6 +11,86 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.49.0] — 2026-12-17
+
+AI workflows and Suggestions: workflows built as a graph of nodes run on a case or an alert - started by an event, a
+schedule, by hand or by another workflow - and leave suggestions and questions that an analyst accepts, edits,
+dismisses or answers. Nothing changes a case or an alert until someone accepts a suggestion, and then only with that
+person's own access. **One migration**, `f2c7a9e4b6d1` (additive: five tables and two server settings). Only the app
+image changes (Python code, templates, static scripts, prompts, workflow templates and help texts); the nginx and
+database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Added
+- **AI workflows** (Settings -> AI -> AI workflows, `/manage/ai-workflows`; a new group permission, *AI workflows
+  manage*, beside server administrator). A canvas editor: a palette of node types, connections dragged from an output
+  port onto a node, keyboard control (Tab, arrows, Enter, Delete, copy / paste, undo / redo), a settings panel per
+  node, problems listed while you work, versions with Restore, Export / Import (`iris-ng-ai-workflow/1`, imported
+  switched off), a test run on a case or an alert you pick (its suggestions kept with the run; HTTP requests and
+  notifications only when ticked), and a run inspector with each node's input, output, AI request and reply, tokens
+  and duration. New starts blank or from five built-in templates, each created switched off: Alert triage, Case
+  kickoff, Closure review, Stale case nudge and IOC enrichment over HTTP.
+- **Nodes:** Trigger, Gather data, Find related (open cases and recent alerts sharing an IOC value or an asset name),
+  AI step (instructions and up to 20 typed reply fields; one JSON reply per step), Condition, Set variables, Suggest,
+  Ask an analyst (a form; the run waits up to 7 days), HTTP request (the webhooks' sender, secrets sealed), Notify,
+  Delay (1 minute to 7 days), Run workflow (at most two deep), Stop and Note. A graph has no cycles, so every run
+  ends. There is no code node.
+- **Starts:** an event (any of the webhooks' events, only once the change is committed; a condition, a dedup window
+  per case or alert, one active run per object and an hourly cap), a schedule (every 15 minutes to 12 hours, or daily
+  at a UTC time, on the open cases or alerts a condition matches, at most 50 a time), by hand (Run workflow… in the
+  Suggestions panel, the item menus of cases and alerts) or from another workflow.
+- **Limits:** per run 50 nodes, 10 AI steps, a token budget (50,000 by default) and one hour of work; a daily token
+  budget for every workflow together (1,000,000 by default) and a switch for all of them, at the top of the list.
+  AI steps run on the AI worker's queue after analysts' own AI requests. Runs are kept 90 days, decided suggestions
+  365.
+- **Suggestions:** up to 10 actions each. On a case: create a task, add tags, add a note, add an IOC, add an asset,
+  change the owner, state or outcome, flag an asset, attach to a war room. On an alert: merge into a case, escalate to
+  a new case, change its status, severity, owner or tags, comment. Accepting runs each action as the analyst, through
+  the same code the page uses for that change (module hooks, webhooks, activity, history and notifications follow),
+  with the access its route needs; Edit and accept changes the arguments first, and the server checks them again; the
+  first action that fails stops the rest. A dismissed suggestion is not offered again for 30 days. A suggestion is
+  seen by whoever can open its case or alert and every object it cites - never by guests.
+- **Where analysts see them:** a *Suggestions · N* chip in the case header and in the alert's detail pane, opening a
+  panel (Accept, Edit and accept, Dismiss, Answer, History, Run workflow…), and the *AI Suggestions* page
+  (`/suggestions`, in the sidebar).
+- **Notifications:** two bell events, "An AI workflow suggests something or asks you" and "A message from an AI
+  workflow" (the Notify node), email off by default. **Webhooks:** five events in a new group, AI workflows
+  (`ai_suggestion.created`, `ai_suggestion.accepted`, `ai_suggestion.dismissed`, `ai_suggestion.answered`,
+  `ai_workflow_run.failed`), 161 events in all; none of them starts a workflow.
+- **AI Prompts:** the AI step's system prompt (`ai_workflow_step`) is editable in Settings -> AI Prompts, and *AI
+  workflows* is a feature an AI backend can be pinned to.
+- **Conditions** gain number comparisons (`gt`, `gte`, `lt`, `lte`), in cluster rules, investigation flows and webhook
+  conditions too.
+- **API:** `/api/v2/manage/ai-workflows` (workflows, versions, checks, test runs, runs, templates, the vocabulary and
+  the two server settings), `/api/v2/ai-workflows` (manual starts) and `/api/v2/ai-suggestions` (list, count,
+  accept, dismiss, answer); `GET /api/v2/cases/<id>/header` gains `suggestions_open` and `ai_workflows_active`.
+
+### Fixed
+- The case header's Unlink (2.48.0) was refused on the visual timeline page, which carried no form token; it carries
+  one now.
+
+### Notes
+- Three code scanning findings on the new editor were fixed before this release, none reachable from what a user
+  types: a settings path naming `__proto__` or `constructor` writes nothing; the editor's element ids come from a count,
+  not `Math.random()`; the vocabulary's limits reach the page's markup only as whole numbers.
+
+### Compatibility
+- **Database:** one migration, `f2c7a9e4b6d1`, additive - `ai_workflow`, `ai_workflow_version`, `ai_workflow_run`,
+  `ai_workflow_run_step`, `ai_suggestion`, and `server_settings.ai_workflows_enabled` / `ai_workflows_daily_tokens`.
+  2.48.0 does not start on the migrated database: going back needs the dump taken before.
+- **API:** new routes and fields only; every existing call answers as before. The alerts' update, escalate, merge and
+  comment logic moved into one place that the routes and the suggestions both call; the routes answer as before.
+- **Permission:** *AI workflows manage* is in the Administrators group's permissions; give it to another group in
+  Manage -> Groups if wanted.
+- Nothing runs until someone makes and switches on a workflow; an AI step needs an AI backend (Server settings ->
+  AI).
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.49.0`, the 2.49.0 images, or chart 1.49.0. **One migration** at the first start:
+  `update.sh` dumps the database first; with the images or the chart, take a dump yourself. An install on 2.45.x or
+  earlier also takes 2.46.0's migration `d5b9e3f7a1c4` (its entry below).
+
+---
+
 ## [IRIS-NG-v2.48.0] — 2026-12-16
 
 Three access checks corrected, the case page's header showing the case's outcome, linked alerts, war rooms and your
