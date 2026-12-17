@@ -75,7 +75,18 @@
             .then(function (yes) { return yes === true; });
     }
     function eventLabel(name) { return S.byEvent.hasOwnProperty(name) ? S.byEvent[name] : name; }
-    function limits(key) { return (S.V.limits || {})[key]; }
+    /* A limit of the vocabulary (a range as [lowest, default, highest]) as whole numbers. The vocabulary is JSON the page
+       carries in a script element, and its limits are written into markup (maxlength, min, max, the hints): each one is
+       read back through num() first, and a limit that is not whole numbers counts as absent (null, or a range left out),
+       so the caller's own default applies whatever the page held. */
+    function limits(key) {
+        var v = (S.V.limits || {})[key];
+        if (Array.isArray(v)) {
+            var w = v.map(function (x) { return num(x); });
+            return w.length && w.every(function (x) { return x !== null; }) ? w : undefined;
+        }
+        return v == null ? undefined : num(v);
+    }
     function download(name, text) {
         var url = URL.createObjectURL(new Blob([text], {type: 'application/json'}));
         var a = document.createElement('a');

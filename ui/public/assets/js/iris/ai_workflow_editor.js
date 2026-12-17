@@ -46,6 +46,13 @@
     }
     function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    /* A number written into an attribute (maxlength, min, max). The limits come from the vocabulary, JSON the page carries
+       in a script element: each one is read back as digits through parseInt before it reaches markup, and anything else
+       counts as absent (the fallback), so what is written is a whole number or the fallback, whatever the page held. */
+    function whole(v, fallback) {
+        var s = String(v == null ? '' : v);
+        return /^\d{1,15}$/.test(s) ? parseInt(s, 10) : fallback;
+    }
 
     /* Each editor on the page numbers its element ids from its own base (the Versions tab shows a second editor beside
        the first): a count, never a random number, so two editors can never share an id. */
@@ -509,7 +516,7 @@
         }
         function numHtml(id, f, p, value, lo, hi) {
             return '<input type="number" class="form-control form-control-sm iris-awf-num" id="' + id + '" data-f="' + esc(f) + '" data-p="' + esc(p) +
-                '" data-kind="int" min="' + lo + '" max="' + hi + '" step="1" value="' + esc(value == null ? '' : value) + '"' + dis() + '>';
+                '" data-kind="int" min="' + whole(lo, '') + '" max="' + whole(hi, '') + '" step="1" value="' + esc(value == null ? '' : value) + '"' + dis() + '>';
         }
         function checkHtml(id, f, p, on, label, extra) {
             return '<label class="iris-awf-check" for="' + id + '"><input type="checkbox" id="' + id + '" data-f="' + esc(f) + '" data-p="' + esc(p) +
@@ -618,7 +625,7 @@
                 row('Method', pid + '-me', selectHtml(pid + '-me', 'config.method', 'method', c.method || 'GET',
                     (H.methods || ['POST', 'PUT', 'PATCH', 'GET', 'DELETE']).map(function (m) { return [m, m]; }), ' data-redraw="1"')) +
                 row('Wait (seconds)', pid + '-to', numHtml(pid + '-to', 'config.timeout', 'timeout', c.timeout, t[0], t[2])) + '</div>';
-            html += row('Address', pid + '-url', inputHtml(pid + '-url', 'config.url', 'url', c.url, ' maxlength="' + (H.url || 2048) + '" placeholder="https://lookup.example.org/api/{{ trigger.object_name }}"'),
+            html += row('Address', pid + '-url', inputHtml(pid + '-url', 'config.url', 'url', c.url, ' maxlength="' + whole(H.url, 2048) + '" placeholder="https://lookup.example.org/api/{{ trigger.object_name }}"'),
                 'A template. Redirects are not followed; link-local and cloud metadata addresses are refused.');
             var hs = Array.isArray(c.headers) ? c.headers : [];
             html += '<div class="iris-awf-fld" data-p="headers"><div class="iris-awf-lbl">Headers</div><div class="iris-awf-rows">';
@@ -636,7 +643,7 @@
             html += '</div>' + (ro || hs.length >= (H.headers || 20) ? '' : '<button type="button" class="btn btn-xs btn-outline-secondary" data-add-row="config.headers">+ Header</button>') +
                 '<div class="iris-awf-hint2">A secret value is stored sealed and never shown again; left as it is, the saved value is kept.</div></div>';
             if (!bodyless) {
-                html += row('Body', pid + '-bo', areaHtml(pid + '-bo', 'config.body', 'body', c.body, 5, ' maxlength="' + (H.body || 65536) + '"'), TEMPLATE_HINT);
+                html += row('Body', pid + '-bo', areaHtml(pid + '-bo', 'config.body', 'body', c.body, 5, ' maxlength="' + whole(H.body, 65536) + '"'), TEMPLATE_HINT);
                 html += row('Content type', pid + '-ct', inputHtml(pid + '-ct', 'config.content_type', 'content_type', c.content_type, ' maxlength="200" placeholder="' + esc(H.content_type || 'application/json') + '"'));
             }
             html += row('Sign-in', pid + '-au', selectHtml(pid + '-au', 'config.auth', 'auth', c.auth || 'none',
@@ -672,7 +679,7 @@
                 list.filter(function (p) { return us.indexOf(p.id) < 0; }).map(function (p) { return opt(p.id, p.name + (p.login ? ' (' + p.login + ')' : ''), false); }).join('') +
                 '</select>')) + '<div class="iris-awf-hint2">Only people who can open the run\'s case or alert are told: on the bell, and by email as each chose.</div></div>';
             html += row('Title', pid + '-ti', inputHtml(pid + '-ti', 'config.title', 'title', c.title, ' maxlength="4000"'), TEMPLATE_HINT);
-            html += row('Message', pid + '-bo', areaHtml(pid + '-bo', 'config.body', 'body', c.body, 4, ' maxlength="' + (L.instructions || 20000) + '"'),
+            html += row('Message', pid + '-bo', areaHtml(pid + '-bo', 'config.body', 'body', c.body, 4, ' maxlength="' + whole(L.instructions, 20000) + '"'),
                 'A template. At most ' + (L.message_body || 2000) + ' characters reach the message.');
             return html;
         }
@@ -744,7 +751,7 @@
             var gathers = E.graph.nodes.filter(function (x) { return DATA_TYPES[x.type] === true; });
             var from = Array.isArray(c.data_from) ? c.data_from : null;
             var html = row('Instructions', pid + '-ins', areaHtml(pid + '-ins', 'config.instructions', 'instructions', c.instructions, 6,
-                ' maxlength="' + (L.instructions || 20000) + '"'), TEMPLATE_HINT + ' What Gather, Find related and HTTP request nodes read is sent with them.');
+                ' maxlength="' + whole(L.instructions, 20000) + '"'), TEMPLATE_HINT + ' What Gather, Find related and HTTP request nodes read is sent with them.');
             html += fieldRows(c, pid, false);
             html += '<div class="iris-awf-fld" data-p="data_from"><div class="iris-awf-lbl">Data sent with it</div>' +
                 '<label class="iris-awf-check"><input type="radio" name="' + pid + '-df" data-df="all"' + (from === null ? ' checked' : '') + dis() + '> Everything the nodes that read data read</label>' +
@@ -858,7 +865,7 @@
                 row('Reason', pid + '-re', inputHtml(pid + '-re', 'config.reason', 'reason', c.reason, ' maxlength="400"'), 'A template, shown with the run.');
         }
         function noteForm(n, c, pid) {
-            return row('Note', pid + '-tx', areaHtml(pid + '-tx', 'config.text', 'text', c.text, 6, ' maxlength="' + (L.note || 2000) + '"'),
+            return row('Note', pid + '-tx', areaHtml(pid + '-tx', 'config.text', 'text', c.text, 6, ' maxlength="' + whole(L.note, 2000) + '"'),
                 'A comment on the canvas; it never runs.');
         }
         var FORMS = {trigger: triggerForm, gather: gatherForm, find_related: relatedForm, ai: aiForm, condition: condForm, set: setForm,
@@ -925,7 +932,7 @@
                 (probs.length ? '<ul class="iris-awf-probs">' + probs.map(function (p) {
                     return '<li class="' + esc(p.level) + '">' + esc(p.message) + '</li>';
                 }).join('') + '</ul>' : '') +
-                row('Label', pid + '-label', inputHtml(pid + '-label', 'label', 'label', n.label, ' maxlength="' + (L.label || 80) + '" placeholder="' +
+                row('Label', pid + '-label', inputHtml(pid + '-label', 'label', 'label', n.label, ' maxlength="' + whole(L.label, 80) + '" placeholder="' +
                     esc(typeLabel(n.type)) + '" data-kind="nullable"')) +
                 (FORMS[n.type] ? FORMS[n.type](n, c, pid) : '') + connectionsHtml(n, pid);
             panel.innerHTML = html;
