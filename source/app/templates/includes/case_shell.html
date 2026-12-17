@@ -76,6 +76,10 @@
                 <div id="iris-cshell-roomsmenu-items"></div>
             </div>
         </div>
+        <div class="iris-cshell-menuwrap" id="iris-cshell-sgwrap" style="display:none;">
+            <button type="button" class="iris-cshell-iconbtn iris-cshell-cntbtn iris-cshell-sgbtn" id="iris-cshell-sg" title="AI suggestions" aria-haspopup="dialog">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg><span>Suggestions</span><span id="iris-cshell-sg-n"></span></button>
+        </div>
         <button type="button" class="iris-cshell-btn iris-follow-btn" title="Follow this case"
                 data-object-type="case" data-object-id="{{ _cs_cid }}"><span class="iris-fb-star">&#9734;</span>
             <span class="iris-fb-cnt">&ndash;</span> <span class="iris-fb-lbl">Follow</span></button>
@@ -377,4 +381,6 @@
         border-bottom: 2px solid #ffffff;
     }
 </style>
+<link rel="stylesheet" href="/static/assets/css/ai_suggestions.css">
+<script src="/static/assets/js/iris/ai_suggestions.js"></script>
 <script src="/static/assets/js/iris/case_shell.js"></script>

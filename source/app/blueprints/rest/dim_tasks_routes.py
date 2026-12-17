@@ -44,8 +44,10 @@ from app.blueprints.access_controls import ac_requires_case_identifier
 from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.responses import response_error
 from app.blueprints.responses import response_success
+from app.business import ai_workflows
 from app.business import webhooks
 from app.iris_engine.utils.tracker import track_activity
+from app.models import ai_workflow_vocab
 from app.models import webhook_vocab
 from iris_interface.IrisInterfaceStatus import IIStatus
 
@@ -162,6 +164,8 @@ def dim_hooks_call(caseid):
 
     if isinstance(module_name, str) and module_name.startswith(webhook_vocab.MANUAL_MODULE_PREFIX):
         return _send_to_webhook(module_name, data_type, obj_targets, logs, caseid)
+    if isinstance(module_name, str) and module_name.startswith(ai_workflow_vocab.MENU_MODULE_PREFIX):
+        return _run_ai_workflow(module_name, data_type, obj_targets, logs)
 
     if len(obj_targets) > 0:
         call_modules_hook(hook_name=hook_name, hook_ui_name=hook_ui_name, data=obj_targets,
@@ -190,6 +194,24 @@ def _send_to_webhook(module_name, data_type, targets, logs, caseid):
     return response_success(f'Sent {what} to {name}')
 
 
+def _run_ai_workflow(module_name, data_type, targets, logs):
+    """The menu entry of an AI workflow that runs by hand: no module is involved, the runs start here (each run's
+    activity line is written where it starts)."""
+    if not targets:
+        return response_error('Nothing was started', data=logs)
+    try:
+        name, started, refused = ai_workflows.run_from_menu(module_name, data_type, targets, current_user.id)
+    except ai_workflows.WorkflowError as e:
+        return response_error(e.message, status=e.status)
+    logs = logs + refused
+    what = '%d run%s' % (len(started), '' if len(started) == 1 else 's')
+    if not started:
+        return response_error(f'No run of {name} started', data=logs)
+    if logs:
+        return response_error(f'Started {what} of {name}, not the others', data=logs)
+    return response_success(f'Started {what} of {name}')
+
+
 @dim_tasks_rest_blueprint.route('/dim/hooks/options/<hook_type>/list', methods=['GET'])
 @ac_api_requires()
 def list_dim_hook_options_ioc(hook_type):
@@ -207,6 +229,7 @@ def list_dim_hook_options_ioc(hook_type):
 
     data = [options._asdict() for options in mods_options]
     data += webhooks.menu_entries(hook_type, [entry['manual_hook_ui_name'] for entry in data])
+    data += ai_workflows.menu_entries(hook_type, [entry['manual_hook_ui_name'] for entry in data])
 
     return response_success("", data=data)
 

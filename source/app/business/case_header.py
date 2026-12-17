@@ -100,6 +100,29 @@ def case_war_rooms(case_id, user_id, sees_all):
                        'archived': r.archived_on is not None} for r in visible]}
 
 
+def suggestions_open(case_id, user_id):
+    """iris-ng 2026-12-16: the open AI suggestions and questions on the case that the viewer sees (the Suggestions
+    chip); None when they could not be read - the chip then stays hidden, never shows a 0 it did not count."""
+    from app import db
+    from app.business import ai_suggestions
+    try:
+        return ai_suggestions.count_open(ai_suggestions.Viewer(user_id), 'case', case_id)['open']
+    except Exception:  # noqa: BLE001 - the header shows the rest
+        db.session.rollback()
+        return None
+
+
+def ai_workflows_active():
+    """Whether the Suggestions chip shows while nothing is open (False when it could not be read)."""
+    from app import db
+    from app.business import ai_suggestions
+    try:
+        return ai_suggestions.workflows_active()
+    except Exception:  # noqa: BLE001 - the header shows the rest
+        db.session.rollback()
+        return False
+
+
 def linked_alerts(case_id, user_id, limit=LINKED_ALERTS_SHOWN):
     """{total, hidden, alerts}: `total` counts every alert linked to the case; `alerts` (newest first, at most
     `limit`) are those of customers the viewer can open; `hidden` = the linked alerts of other customers."""

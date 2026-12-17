@@ -115,6 +115,36 @@ function iris_cshell_render_counts(h, cid) {
             'In ' + iris_cshell_plural(nr, 'war room', 'war rooms');
         rw.style.display = nr ? '' : 'none';
     }
+    /* None = the header could not count them: the chip stays hidden rather than show a 0 it did not count. */
+    if (h.suggestions_open === null || h.suggestions_open === undefined) return;
+    var sc = {open: iris_cshell_int(h.suggestions_open), active: h.ai_workflows_active === true};
+    if (window.IrisSuggestions && !IRIS_CSHELL.sgWatch) {
+        IRIS_CSHELL.sgWatch = window.IrisSuggestions.watch('case', cid, iris_cshell_render_suggestions,
+            {anchor: document.getElementById('iris-cshell-sgwrap'), initial: sc});
+    } else {
+        iris_cshell_render_suggestions(sc);
+    }
+}
+
+/* "Suggestions · N" (iris-ng 2026-12-16): the open AI suggestions and questions on the case that the viewer sees,
+   refreshed every minute. Shown while one is open or AI workflows are in use, so the panel's Run workflow and its
+   history stay reachable. */
+function iris_cshell_render_suggestions(c) {
+    var w = document.getElementById('iris-cshell-sgwrap');
+    if (!w || !c) return;
+    var n = iris_cshell_int(c.open);
+    document.getElementById('iris-cshell-sg-n').textContent = n ? '\u00b7 ' + n : '';
+    var b = document.getElementById('iris-cshell-sg');
+    b.title = n ? iris_cshell_plural(n, 'open AI suggestion or question', 'open AI suggestions and questions')
+                : 'AI suggestions';
+    b.classList.toggle('iris-sg-none', !n);
+    w.style.display = (n || c.active) ? '' : 'none';
+}
+
+function iris_cshell_open_suggestions(cid, focus) {
+    if (!window.IrisSuggestions || !cid) return;
+    var h = IRIS_CSHELL.h || {};
+    window.IrisSuggestions.open({entity_type: 'case', entity_id: cid, name: h.name, focus: focus || 0});
 }
 
 /* "N tasks for you" - the case's open tasks assigned to the viewer (Summary tab, row 2). */
@@ -382,6 +412,12 @@ function iris_cshell_hydrate() {
             st.style.display = '';
             iris_cshell_render_outcome(h);
             iris_cshell_render_counts(h, cid);
+            /* A notification's link: /case?cid=N&suggestion=M opens the panel on that suggestion. */
+            var sgLink = /[?&]suggestion=(\d{1,18})(?:&|$)/.exec(window.location.search);
+            if (sgLink && !IRIS_CSHELL.sgLinked && h.suggestions_open !== null && h.suggestions_open !== undefined) {
+                IRIS_CSHELL.sgLinked = true;
+                iris_cshell_open_suggestions(cid, parseInt(sgLink[1], 10));
+            }
             /* Row 2 renders on the Summary tab only (v3) — guard every
                fill so the compact header on working tabs stays quiet. */
             ['assets', 'iocs', 'tasks', 'evidence'].forEach(function (k) {
@@ -594,6 +630,14 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             e.stopPropagation();
             iris_cshell_unlink(b, cid);
+        });
+    }
+    var sgBtn = document.getElementById('iris-cshell-sg');
+    if (sgBtn) {
+        sgBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            iris_cshell_close_menus();
+            iris_cshell_open_suggestions(cid, 0);
         });
     }
     var roomsBtn = document.getElementById('iris-cshell-rooms');

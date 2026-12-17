@@ -48,6 +48,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from app import app
 from app import db
 from app.iris_engine.ai_workflows import graph as gr
+from app.iris_engine.ai_workflows import notify as nt
 from app.iris_engine.ai_workflows import steps as st
 from app.iris_engine.ai_workflows import suggest as sg
 from app.models import ai_workflow_vocab as aw
@@ -297,8 +298,11 @@ def _run_node(run, p, node, step, queue):
         _interrupt(step, 'The run was cancelled while this step ran.')
         db.session.commit()
         return
+    made = None
     if not error and node['type'] == 'suggest':
+        fresh = isinstance(output, dict) and output.get('suggestion') is not None
         output = sg.store_suggestion(run, node['id'], output)   # with the node's end: one commit
+        made = output.get('suggestion_id') if fresh else None
     step.status = 'failed' if error else 'succeeded'
     step.port, step.output, step.error = port, output, error
     step.finished_at = utcnow()
@@ -314,6 +318,13 @@ def _run_node(run, p, node, step, queue):
     else:
         _record(run, p, node['id'], port, output, queue)
     db.session.commit()
+    if made is not None and not run.is_test:
+        _tell(made, node)
+
+
+def _tell(suggestion_id, node):
+    """After the commit that made it: the people the node names hear of a new suggestion or question."""
+    nt.suggestion_made(suggestion_id, (node.get('config') or {}).get('notify', aw.NOTIFY_DEFAULT))
 
 
 def _start_ai(run, workflow, p, node, step, queue):
@@ -343,6 +354,7 @@ def _start_ask(run, node, step):
         return
     started = time.monotonic()
     try:
+        fresh = sg.mine(run.id, node['id']) is None             # not asked before a worker stopped
         question = sg.ask(node, run, run.context or {})
     except st.StepError as e:
         db.session.rollback()
@@ -361,6 +373,8 @@ def _start_ask(run, node, step):
     run.waiting_on = {'kind': 'question', 'step_id': step.id, 'node': node['id'], 'suggestion_id': question.id}
     run.wait_until = question.expires_at
     db.session.commit()
+    if fresh and not run.is_test:
+        _tell(question.id, node)
 
 
 def _ask_failed(run, node, step, error):

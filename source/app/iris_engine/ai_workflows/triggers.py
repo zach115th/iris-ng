@@ -38,6 +38,7 @@ from app.business.condition_eval import evaluate_tree
 from app.iris_engine.ai_workflows import engine
 from app.iris_engine.ai_workflows import graph as gr
 from app.models import ai_workflow_vocab as aw
+from app.models import webhook_vocab as wv
 from app.models.models import AiWorkflowRun
 
 log = app.logger
@@ -89,13 +90,16 @@ _NEXT_ID = sa_text("SELECT nextval(pg_get_serial_sequence('ai_workflow_run', 'id
 # ------------------------------------------------------------------------------ who listens
 
 def listening(conn, event):
-    """The switched-on workflows whose trigger listens to `event` (none while Server settings switch them off)."""
+    """The switched-on workflows whose trigger listens to `event` (none while Server settings switch them off, none
+    for what the workflows do themselves - a workflow saved before the check refused such an event)."""
+    if event in wv.NOT_WORKFLOW_TRIGGERS:
+        return []
     return conn.execute(_LISTENING, {'event': json.dumps([event])}).all()
 
 
 def wanted_events(conn):
     """Every event a switched-on workflow listens to."""
-    return {row[0] for row in conn.execute(_WANTED)}
+    return {row[0] for row in conn.execute(_WANTED)} - set(wv.NOT_WORKFLOW_TRIGGERS)
 
 
 def entity_of(payload):

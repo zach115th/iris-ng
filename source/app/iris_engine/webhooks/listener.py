@@ -47,6 +47,8 @@ from app.models import webhook_vocab as wv
 from app.models.alerts import AlertCluster
 from app.models.alerts import AlertClusterComment
 from app.models.alerts import AlertClusterMember
+from app.models.models import AiSuggestion
+from app.models.models import AiWorkflowRun
 from app.models.models import CaseAssetFlagChange
 from app.models.models import DataStoreFile
 from app.models.models import Vulnerability
@@ -200,6 +202,22 @@ def _decision(obj, op, changed):
     return [Note('war_room_decision.deleted', 'war_room_decision', obj)] if op == 'delete' else []
 
 
+def _suggestion(obj, op, changed):
+    """A suggestion or question an AI workflow made (never a test run's), and a question answered. Accepting and
+    dismissing claim the row with one UPDATE the listener does not see: `suggestion_decided()` notes those."""
+    if op == 'insert':
+        return [Note('ai_suggestion.created', 'ai_suggestion', obj)] if obj.status == 'open' else []
+    if op == 'update' and 'status' in changed and obj.kind == 'question' and obj.status == 'accepted':
+        return [Note('ai_suggestion.answered', 'ai_suggestion', obj)]
+    return []
+
+
+def _workflow_run(obj, op, changed):
+    if op == 'update' and 'status' in changed and obj.status == 'failed' and not obj.is_test:
+        return [Note('ai_workflow_run.failed', 'ai_workflow_run', obj)]
+    return []
+
+
 HANDLERS = {
     AlertCluster: _cluster,
     AlertClusterMember: _cluster_member,
@@ -212,6 +230,8 @@ HANDLERS = {
     WarRoomMessage: _message,
     WarRoomDecisionEvent: _decision_event,
     WarRoomDecision: _decision,
+    AiSuggestion: _suggestion,
+    AiWorkflowRun: _workflow_run,
 }
 
 
@@ -314,6 +334,17 @@ def room_deleted(room):
         _wait(session, [note])
     except Exception:  # noqa: BLE001
         log.exception('webhooks: the deletion of a war room could not be noted')
+
+
+def suggestion_decided(suggestion, accepted):
+    """Called by `ai_suggestions.accept()` / `dismiss()` before the commit that ends the decision: sent with it, or
+    not at all when it is rolled back."""
+    try:
+        note = Note('ai_suggestion.accepted' if accepted else 'ai_suggestion.dismissed', 'ai_suggestion',
+                    suggestion.id, actor=wa.current_actor())
+        _wait(db.session(), [note])
+    except Exception:  # noqa: BLE001
+        log.exception('webhooks: a decided AI suggestion could not be noted')
 
 
 def _after_commit(session):

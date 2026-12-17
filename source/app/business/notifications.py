@@ -79,6 +79,8 @@ EVENT_CATALOG = {
     'war_room_thread_reply': 'A reply in a war-room thread you follow',
     # iris-ng 2026-12-14: one of IRIS's own webhooks stopped working, or works again (server administrators).
     'webhook_failing': 'A webhook starts failing or works again (administrators)',
+    # iris-ng 2026-12-16: an AI workflow left a suggestion or a question on a case or alert you own or work on.
+    'ai_suggestion': 'An AI workflow suggests something or asks you',
     'custom_module_notification': 'Custom module notification',
 }
 

@@ -29,6 +29,7 @@ GROUPS = (
     ('report', 'Reports'),
     ('war_room', 'War rooms'),
     ('war_room_decision', 'War-room decisions'),
+    ('ai_workflow', 'AI workflows'),
 )
 
 # One object type: its label in a sentence.
@@ -37,7 +38,8 @@ OBJECT_LABELS = {
     'note': 'note', 'timeline_event': 'timeline event', 'task': 'task', 'global_task': 'global task',
     'evidence': 'evidence', 'case_file': 'case file', 'vulnerability': 'vulnerability',
     'vulnerability_finding': 'vulnerability finding', 'report': 'report', 'activities_report': 'activities report',
-    'war_room': 'war room', 'war_room_decision': 'decision',
+    'war_room': 'war room', 'war_room_decision': 'decision', 'ai_suggestion': 'AI suggestion',
+    'ai_workflow_run': 'AI workflow run',
 }
 
 
@@ -230,12 +232,26 @@ NEW_EVENTS = (
              'war_room_decision', 'changed the state of decision {name}', None),
        Event('war_room_decision.deleted', 'Decision deleted', 'war_room_decision', 'war_room_decision',
              'deleted decision {name}', None))
+    # iris-ng 2026-12-16: what AI workflows leave for analysts, and a run that failed (never a test run's)
+    + (Event('ai_suggestion.created', 'AI suggestion or question made', 'ai_workflow', 'ai_suggestion',
+             'made the AI suggestion {name}', None),
+       Event('ai_suggestion.accepted', 'AI suggestion accepted', 'ai_workflow', 'ai_suggestion',
+             'accepted the AI suggestion {name}', None),
+       Event('ai_suggestion.dismissed', 'AI suggestion dismissed', 'ai_workflow', 'ai_suggestion',
+             'dismissed the AI suggestion {name}', None),
+       Event('ai_suggestion.answered', 'AI question answered', 'ai_workflow', 'ai_suggestion',
+             'answered the AI question {name}', None),
+       Event('ai_workflow_run.failed', 'AI workflow run failed', 'ai_workflow', 'ai_workflow_run',
+             'reports that the AI workflow run {name} failed', None))
 )
 
 EVENTS = HOOK_EVENTS + NEW_EVENTS
 EVENT_BY_NAME = {e.name: e for e in EVENTS}
 EVENT_BY_HOOK = {e.hook: e for e in HOOK_EVENTS}
 HOOK_EVENT_NAMES = tuple(e.name for e in HOOK_EVENTS)
+# Events an AI workflow cannot be started by: they are what workflows do, and a workflow on them could start itself
+# again and again.
+NOT_WORKFLOW_TRIGGERS = tuple(e.name for e in EVENTS if e.group == 'ai_workflow')
 
 # ---------------------------------------------------------------- "run on this" entries of the item menus
 # menu type (the word of the module hooks `on_manual_trigger_<type>`) -> (object type, label on the page)

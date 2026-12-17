@@ -26,6 +26,7 @@ Each function takes the session to read with: the events are described after the
 """
 
 from app.iris_engine.webhooks import payload as pl
+from app.models import ai_workflow_vocab as aw
 from app.models import alert_queue_vocab as av
 from app.models import webhook_vocab as wv
 from app.models.alerts import Alert
@@ -34,6 +35,9 @@ from app.models.alerts import AlertClusterComment
 from app.models.alerts import AlertClusterMember
 from app.models.alerts import Severity
 from app.models.authorization import User
+from app.models.models import AiSuggestion
+from app.models.models import AiWorkflow
+from app.models.models import AiWorkflowRun
 from app.models.models import CaseAssets
 from app.models.models import CaseAssetFlagChange
 from app.models.models import DataStoreFile
@@ -64,6 +68,7 @@ from app.models.models import WarRoomVulnerability
 MODELS = {
     'alert_cluster': AlertCluster, 'case_file': DataStoreFile, 'asset': CaseAssets, 'vulnerability': Vulnerability,
     'vulnerability_finding': VulnerabilityFinding, 'war_room': WarRoom, 'war_room_decision': WarRoomDecision,
+    'ai_suggestion': AiSuggestion, 'ai_workflow_run': AiWorkflowRun,
 }
 
 
@@ -296,9 +301,64 @@ def war_room_decision(session, d):
                   war_room={'id': d.room_id, 'name': _name(room)})
 
 
+# ------------------------------------------------------------------------------ AI workflows
+
+def _workflow(session, workflow_id):
+    if workflow_id is None:
+        return None
+    w = session.get(AiWorkflow, workflow_id)
+    return {'id': workflow_id, 'name': w.name if w is not None else None}
+
+
+def _case_or_alert(session, entity_type, entity_id):
+    """(case, customer) of the case or the alert an AI workflow worked on."""
+    if entity_type == 'case':
+        return pl.case_and_customer(entity_id, session)
+    alert = session.get(Alert, entity_id) if entity_id is not None else None
+    return None, (pl.customer_of(alert.alert_customer_id, session) if alert is not None else None)
+
+
+def suggestion_path(s):
+    """Where a suggestion is shown: its case's page opens the Suggestions panel on it; an alert's is in the inbox."""
+    if s.case_id is not None:
+        return '/case?cid=%s&suggestion=%s' % (s.case_id, s.id)
+    return '/suggestions?suggestion=%s' % s.id
+
+
+def ai_suggestion(session, s):
+    entity_type, entity_id = ('case', s.case_id) if s.case_id is not None else ('alert', s.alert_id)
+    case, customer = _case_or_alert(session, entity_type, entity_id)
+    decided_by = session.get(User, s.decided_by_id) if s.decided_by_id is not None else None
+    data = _fields(s, ('id', 'kind', 'status', 'title', 'rationale', 'confidence', 'severity', 'refs', 'form',
+                       'answer', 'results', 'dismiss_reason', 'run_id', 'node_id', 'decided_at', 'expires_at',
+                       'created_at'))
+    actions = []
+    for a in s.actions or []:
+        if isinstance(a, dict):
+            spec = aw.ACTION_BY_NAME.get(a.get('type'))
+            actions.append({'type': a.get('type'), 'label': spec.label if spec is not None else a.get('type'),
+                            'args': a.get('args') or {}})
+    data.update(entity_type=entity_type, entity_id=entity_id, workflow=_workflow(session, s.workflow_id),
+                actions=actions, decided_by=_name(decided_by))
+    return _about(s.id, s.title, data, suggestion_path(s), case=case, customer=customer, severity=s.severity)
+
+
+def ai_workflow_run(session, r):
+    case, customer = _case_or_alert(session, r.entity_type, r.entity_id)
+    workflow = _workflow(session, r.workflow_id)
+    data = _fields(r, ('id', 'version', 'trigger', 'trigger_event', 'entity_type', 'entity_id', 'status', 'error',
+                       'error_node', 'tokens', 'ai_steps', 'nodes_run', 'suggestions', 'created_at', 'started_at',
+                       'finished_at'))
+    data['workflow'] = workflow
+    name = '%s, run #%s' % (workflow['name'], r.id) if workflow and workflow['name'] else 'run #%s' % r.id
+    return _about(r.id, name, data, '/manage/ai-workflows?workflow=%s&run=%s' % (r.workflow_id, r.id), case=case,
+                  customer=customer)
+
+
 DESCRIBE = {'alert_cluster': alert_cluster, 'case_file': case_file, 'asset': asset, 'vulnerability': vulnerability,
             'vulnerability_finding': vulnerability_finding, 'war_room': war_room,
-            'war_room_decision': war_room_decision}
+            'war_room_decision': war_room_decision, 'ai_suggestion': ai_suggestion,
+            'ai_workflow_run': ai_workflow_run}
 
 
 def describe(session, object_type, ref):
@@ -346,6 +406,19 @@ def newest(session, event, object_type):
     if object_type == 'asset':
         change = session.query(CaseAssetFlagChange).order_by(CaseAssetFlagChange.id.desc()).first()
         return session.get(CaseAssets, change.asset_id) if change is not None else None
+    if object_type == 'ai_suggestion':                     # never a test run's: no event is sent for one
+        query = session.query(AiSuggestion).filter(AiSuggestion.status != 'test')
+        what = event.split('.', 1)[1]
+        if what in ('accepted', 'dismissed', 'answered'):
+            query = query.filter(AiSuggestion.kind == ('question' if what == 'answered' else 'action'),
+                                 AiSuggestion.status.in_(('accepted', 'failed') if what == 'accepted'
+                                                         else ('dismissed',) if what == 'dismissed'
+                                                         else ('accepted',)))
+        return query.order_by(AiSuggestion.id.desc()).first()
+    if object_type == 'ai_workflow_run':
+        return session.query(AiWorkflowRun).filter(AiWorkflowRun.status == 'failed',
+                                                   AiWorkflowRun.is_test.is_(False)).order_by(
+            AiWorkflowRun.id.desc()).first()
     model = MODELS[object_type]
     return session.query(model).order_by(list(model.__table__.primary_key.columns)[0].desc()).first()
 
@@ -388,5 +461,18 @@ def example(object_type):
         'war_room': ('id', 'name', 'description', 'status', 'severity', 'category', 'created_at', 'created_by'),
         'war_room_decision': ('id', 'ref', 'title', 'rationale', 'status', 'owner', 'target_at', 'decided_at',
                               'approvers'),
+        'ai_suggestion': ('id', 'kind', 'status', 'title', 'rationale', 'confidence', 'severity', 'entity_type',
+                          'entity_id', 'workflow', 'actions', 'refs', 'answer', 'results', 'dismiss_reason',
+                          'decided_by', 'decided_at', 'created_at'),
+        'ai_workflow_run': ('id', 'workflow', 'version', 'trigger', 'trigger_event', 'entity_type', 'entity_id',
+                            'status', 'error', 'error_node', 'tokens', 'created_at', 'finished_at'),
     }.get(object_type, ())
-    return {name: _example_value(name) for name in fields}
+    out = {name: _example_value(name) for name in fields}
+    if object_type == 'ai_suggestion':
+        out.update(kind='action', entity_type='case', workflow={'id': 1, 'name': 'Example workflow'},
+                   actions=[{'type': 'create_task', 'label': 'Create a task', 'args': {'title': 'Example title'}}],
+                   refs=[{'type': 'case', 'id': 1}])
+    elif object_type == 'ai_workflow_run':
+        out.update(workflow={'id': 1, 'name': 'Example workflow'}, trigger='event', entity_type='case',
+                   status='failed', error='Example error')
+    return out

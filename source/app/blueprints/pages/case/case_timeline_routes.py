@@ -67,7 +67,8 @@ def case_getgraph_page(caseid, url_redir):
     if url_redir:
         return redirect(url_for('case_timeline.case_getgraph_page', cid=caseid, redirect=True))
 
-    return render_template("case_graph_timeline.html")
+    # iris-ng 2026-12-16: the case header's writes (Unlink, the Suggestions panel) need the page's CSRF token
+    return render_template("case_graph_timeline.html", form=FlaskForm())
 
 
 @case_timeline_blueprint.route('/case/timeline/events/<int:cur_id>/comments/modal', methods=['GET'])

@@ -260,6 +260,21 @@ FORM_LABEL_MAX = 200
 ANSWER_TEXT_MAX = 4000
 QUESTION_HOURS_DEFAULT, QUESTION_HOURS_MIN, QUESTION_HOURS_MAX = 24, 1, 168
 
+# Who a Suggest or Ask node tells (the bell, and email where the person chose it), among those who can see what it
+# left: a case's owner and its Team tab analysts, an alert's owner. A test run tells nobody.
+NOTIFY_CHOICES = (
+    ('owner', 'The owner'),
+    ('assignees', 'The owner and the assigned analysts'),
+    ('nobody', 'Nobody'),
+)
+NOTIFY_NAMES = tuple(k for k, _l in NOTIFY_CHOICES)
+NOTIFY_DEFAULT = 'owner'
+
+# The item menus of cases and alerts (the modules' "run on this" entries): an AI workflow that runs by hand is offered
+# there with this `module_name` prefix, as the webhooks are with `webhook:`.
+MENU_MODULE_PREFIX = 'aiwf:'
+MENU_RUNS_MAX = 50                         # cases or alerts started with one click
+
 # ---------------------------------------------------------------- limits
 NAME_MAX = 128
 DESCRIPTION_MAX = 2000

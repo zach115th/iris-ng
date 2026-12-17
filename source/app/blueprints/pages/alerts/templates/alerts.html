@@ -5,6 +5,7 @@
 {% block stylesheets %}
     <link rel="stylesheet" href="/static/assets/css/suggestags.css">
     <link rel="stylesheet" href="/static/assets/css/alerts.css">
+    <link rel="stylesheet" href="/static/assets/css/ai_suggestions.css">
 {% include 'alert_queue_styles.html' %}
 {% endblock stylesheets %}
 
@@ -106,6 +107,7 @@
 
     {# Drawn while the page parses from the first frame embedded here (None = the read failed: the page fetches it). #}
     <script src="/static/assets/js/iris/alert_query_bar.js"></script>
+    <script src="/static/assets/js/iris/ai_suggestions.js"></script>
     <script src="/static/assets/js/iris/alert_detail.js"></script>
     <script src="/static/assets/js/iris/alert_queue.js"></script>
     <script>

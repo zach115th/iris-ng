@@ -35,7 +35,9 @@
     var ICONS = {
         pen: [['path', {d: 'M12 20h9'}], ['path', {d: 'M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z'}]],
         link: [['path', {d: 'M9 17H7A5 5 0 0 1 7 7h2'}], ['path', {d: 'M15 7h2a5 5 0 1 1 0 10h-2'}], ['line', {x1: '8', x2: '16', y1: '12', y2: '12'}]],
-        more: [['circle', {cx: '12', cy: '12', r: '1'}], ['circle', {cx: '19', cy: '12', r: '1'}], ['circle', {cx: '5', cy: '12', r: '1'}]]
+        more: [['circle', {cx: '12', cy: '12', r: '1'}], ['circle', {cx: '19', cy: '12', r: '1'}], ['circle', {cx: '5', cy: '12', r: '1'}]],
+        sparkles: [['path', {d: 'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z'}],
+                   ['path', {d: 'M20 2v4'}], ['path', {d: 'M22 4h-4'}], ['circle', {cx: '4', cy: '20', r: '2'}]]
     };
 
     function svg(name) {
@@ -164,6 +166,17 @@
             menuButton(svg('more'), 'ad-btn--icon', moreItems, 'ad-more', 'More actions')
         ]);
 
+        /* AI suggestions (iris-ng 2026-12-16): a chip beside the cluster and a rail block, both hidden until the count
+           says something is open or AI workflows are in use; they open the shared panel. */
+        var SG = window.IrisSuggestions || null;
+        function openSuggestions() {
+            if (SG) { SG.open({entity_type: 'alert', entity_id: id, name: alert.alert_title}); }
+        }
+        var sgCount = el('span', {id: 'ad-sg-n'});
+        var sgChip = SG ? el('button', {type: 'button', cls: 'ad-chip-sg', id: 'ad-sg', hidden: true, 'aria-haspopup': 'dialog', title: 'AI suggestions',
+                                       on: {click: openSuggestions}}, [svg('sparkles'), 'Suggestions', sgCount]) : null;
+        var sgBlock = SG ? el('div', {cls: 'ad-rail-block', id: 'ad-sg-block', hidden: true}) : null;
+
         var head = el('header', {cls: 'ad-head'}, [
             el('button', {type: 'button', cls: 'ad-back', id: 'ad-back', text: '‹ Back to queue', on: {click: function () { ctx.back(); }}}),
             el('div', {cls: 'ad-head-row'}, [
@@ -175,6 +188,7 @@
             ]),
             el('h2', {cls: 'ad-title', id: 'ad-title', text: alert.alert_title}),
             el('div', {cls: 'ad-chips'}, [
+                sgChip,
                 alert.cluster ? el('a', {cls: 'ad-chip-cluster', href: '/alert-clusters/' + num(alert.cluster.id) + (ctx.cid ? '?cid=' + ctx.cid : ''), title: 'Open the cluster'}, [
                     el('span', {cls: 'ad-badge', text: 'CLUSTER'}), alert.cluster.title + ' · ' + num(alert.cluster.count) + ' alerts']) : null,
                 alert.classification ? el('span', {cls: 'ad-tag ad-tag--mono', text: alert.classification.name_expanded || alert.classification.name}) : null,
@@ -406,6 +420,7 @@
                     row('Severity', severity),
                     row('Age', ctx.when(alert.created)),
                     row('Resolution', (alert.resolution_status || {}).resolution_status_name || 'Unset')]),
+                sgBlock,
                 el('div', {cls: 'ad-rail-block'}, [
                     el('h3', {cls: 'ad-section-title', text: 'Seen before'}),
                     c ? el('p', {cls: 'ad-rail-text', text: 'Clustered with ' + (num(c.count) - 1) + ' other alert' + (num(c.count) === 2 ? '' : 's') + (c.rule ? ' by ' + c.rule : '') + '.'}) : el('p', {cls: 'ad-rail-text', text: 'Not part of a cluster.'}),
@@ -435,6 +450,40 @@
                 open('overview');
             }
         }).catch(function () { /* no checklist */ });
+
+        if (SG) {
+            var sgShown = -1;
+            SG.watch('alert', id, function (c) {
+                var n = num(c.open);
+                sgCount.textContent = n ? ' \u00b7 ' + n : '';
+                sgChip.title = n ? n + (n === 1 ? ' open AI suggestion or question' : ' open AI suggestions and questions') : 'AI suggestions';
+                sgChip.classList.toggle('iris-sg-none', !n);
+                sgChip.hidden = !(n || c.active);
+                sgBlock.hidden = !(n || c.active);
+                if (n === sgShown) { return; }
+                sgShown = n;
+                drawSuggestions(n);
+            }, {anchor: sgChip});
+        }
+
+        function drawSuggestions(n) {
+            sgBlock.textContent = '';
+            sgBlock.appendChild(el('h3', {cls: 'ad-section-title', text: 'AI suggestions'}));
+            if (!n) {
+                sgBlock.appendChild(el('p', {cls: 'ad-rail-text', text: 'Nothing open.'}));
+                sgBlock.appendChild(el('button', {type: 'button', cls: 'ad-link-btn', id: 'ad-sg-open', text: 'Run a workflow or see the history →', on: {click: openSuggestions}}));
+                return;
+            }
+            var items = el('div', {id: 'ad-sg-items'});
+            sgBlock.appendChild(items);
+            sgBlock.appendChild(el('button', {type: 'button', cls: 'ad-link-btn', id: 'ad-sg-open', text: 'Review ' + n + (n === 1 ? ' suggestion' : ' suggestions') + ' →', on: {click: openSuggestions}}));
+            SG.preview('alert', id, 3).then(function (rows) {
+                (rows || []).forEach(function (r) {
+                    items.appendChild(el('span', {cls: 'ad-sg-item', title: String(r.title || ''),
+                                                  text: (r.kind === 'question' ? 'Question: ' : '') + String(r.title || '')}));
+                });
+            });
+        }
 
         var star = pane.querySelector('.iris-follow-star');
         if (star && window.irisFollowSetStar) {

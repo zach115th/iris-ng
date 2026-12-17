@@ -383,6 +383,9 @@ def get_case_header(case_identifier):
         'my_tasks': case_header.my_open_tasks(case_identifier, current_user.id),
         'war_rooms': case_header.case_war_rooms(case_identifier, current_user.id,
                                                 case_header.viewer_sees_every_room()),
+        # iris-ng 2026-12-16: the Suggestions chip (null = could not be read)
+        'suggestions_open': case_header.suggestions_open(case_identifier, current_user.id),
+        'ai_workflows_active': case_header.ai_workflows_active(),
     })
 
 

@@ -72,9 +72,13 @@ def vocab():
         'node_types': [{'name': n.name, 'label': n.label, 'ports': list(n.ports), 'executed': n.executed}
                        for n in aw.NODE_TYPES],
         'trigger_kinds': [{'key': k, 'label': label} for k, label in aw.TRIGGER_KINDS],
-        'event_groups': [{'key': key, 'label': label, 'events': [
-            {'name': e.name, 'label': e.label} for e in wv.EVENTS if e.group == key]} for key, label in wv.GROUPS],
+        'event_groups': [g for g in ({'key': key, 'label': label, 'events': [
+            {'name': e.name, 'label': e.label} for e in wv.EVENTS
+            if e.group == key and e.name not in wv.NOT_WORKFLOW_TRIGGERS]} for key, label in wv.GROUPS)
+            if g['events']],
         'entity_types': list(aw.ENTITY_TYPES),
+        'notify_choices': [{'key': k, 'label': label} for k, label in aw.NOTIFY_CHOICES],
+        'notify_default': aw.NOTIFY_DEFAULT,
         'domains': {'case': [{'key': k, 'label': label} for k, label in aw.CASE_DOMAINS],
                     'alert': [{'key': k, 'label': label} for k, label in aw.ALERT_DOMAINS]},
         'field_types': [{'key': k, 'label': label} for k, label in aw.FIELD_TYPES],
@@ -476,7 +480,67 @@ def start_manual(workflow_id, body, user_id):
     w = db.session.get(AiWorkflow, workflow_id)
     if w is None or not w.is_enabled or not w.manual_enabled:
         raise WorkflowError('No such workflow.', 404)
-    return _started(triggers.start_run(w.id, 'manual', entity_type, entity_id, user_id=user_id), entity_type)
+    name = w.name
+    run_id = _started(triggers.start_run(w.id, 'manual', entity_type, entity_id, user_id=user_id), entity_type)
+    _record_manual(name, entity_type, entity_id)
+    return run_id
+
+
+def _record_manual(name, entity_type, entity_id):
+    """The activity line of a run started by hand (on the case, or IRIS-wide for an alert)."""
+    from app.iris_engine.utils.tracker import track_activity
+    try:
+        if entity_type == 'case':
+            track_activity('ran AI workflow "%s" by hand' % name, caseid=entity_id)
+        else:
+            track_activity('ran AI workflow "%s" by hand on alert #%d' % (name, entity_id), ctx_less=True)
+    except Exception:  # noqa: BLE001 - the run started; a lost line must not hide that
+        db.session.rollback()
+
+
+def menu_entries(menu, taken=()):
+    """The switched-on workflows that run by hand, as entries of the item menus of cases and alerts, in the shape
+    the menus know from the modules. `taken` = the entries already there: a menu finds an entry by its text."""
+    out, texts = [], set(taken)
+    if menu not in aw.ENTITY_TYPES:
+        return out
+    try:
+        if not engine.switched_on():
+            return out
+        rows = db.session.scalars(select(AiWorkflow).where(AiWorkflow.is_enabled.is_(True),
+                                                           AiWorkflow.manual_enabled.is_(True))
+                                  .order_by(func.lower(AiWorkflow.name))).all()
+    except Exception:  # noqa: BLE001 - the menu still opens with the modules' entries
+        db.session.rollback()
+        return out
+    for w in rows:
+        _events, _condition, _manual, label = gr.trigger_of(w.graph or {})
+        text = label or w.name
+        if text in texts:
+            text = '%s (%s)' % (text, w.name)
+        texts.add(text)
+        out.append({'manual_hook_ui_name': text, 'hook_name': 'on_manual_trigger_%s' % menu,
+                    'module_name': '%s%d' % (aw.MENU_MODULE_PREFIX, w.id)})
+    return out
+
+
+def run_from_menu(module_name, menu, objects, user_id):
+    """An entry of `menu_entries()` was clicked on these cases or alerts: one run each, every one checked as Run
+    workflow checks it. Returns (the workflow's name, the runs started, what was refused)."""
+    number = module_name[len(aw.MENU_MODULE_PREFIX):]
+    w = db.session.get(AiWorkflow, int(number)) if number.isdecimal() and len(number) < 19 else None
+    if w is None or not w.is_enabled or not w.manual_enabled or menu not in aw.ENTITY_TYPES:
+        raise WorkflowError('This workflow is not in this menu any more. Reload the page.', 404)
+    if len(objects) > aw.MENU_RUNS_MAX:
+        raise WorkflowError('At most %d at once.' % aw.MENU_RUNS_MAX)
+    name, workflow_id, started, refused = w.name, w.id, [], []
+    for obj in objects:
+        entity_id = obj.case_id if menu == 'case' else obj.alert_id
+        try:
+            started.append(start_manual(workflow_id, {'entity_type': menu, 'entity_id': entity_id}, user_id))
+        except WorkflowError as e:
+            refused.append('%s #%s: %s' % (menu.capitalize(), entity_id, e.message))
+    return name, started, refused
 
 
 def start_test(w, body, user_id):

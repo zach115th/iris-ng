@@ -116,6 +116,9 @@ def _trigger(problems, node_id, config):
     for name in events:
         if not isinstance(name, str) or name not in wv.EVENT_BY_NAME:
             problems.error('Unknown event %s.' % json.dumps(name)[:80], node_id, 'events')
+        elif name in wv.NOT_WORKFLOW_TRIGGERS:
+            problems.error('%s cannot start a workflow: it is what workflows do.' % wv.EVENT_BY_NAME[name].label,
+                           node_id, 'events')
         elif name not in kept:
             kept.append(name)
     condition = config.get('condition') or None
@@ -357,7 +360,15 @@ def _suggest(problems, node_id, config):
         problems.error('One suggestion holds actions on a case or actions on an alert, not both.', node_id, 'actions')
     only_when = _condition_or_none(problems, node_id, config.get('only_when'), 'only_when', '"Only when"')
     return {'title': title, 'rationale': rationale, 'confidence': confidence, 'severity': severity, 'actions': kept,
-            'only_when': only_when}
+            'only_when': only_when, 'notify': _notify(problems, node_id, config)}
+
+
+def _notify(problems, node_id, config):
+    who = config.get('notify', aw.NOTIFY_DEFAULT)
+    if who not in aw.NOTIFY_NAMES:
+        problems.error('Who is told is one of %s.' % ', '.join(aw.NOTIFY_NAMES), node_id, 'notify')
+        return aw.NOTIFY_DEFAULT
+    return who
 
 
 def _form(problems, node_id, fields):
@@ -417,7 +428,8 @@ def _ask(problems, node_id, config):
                                                                                 aw.QUESTION_HOURS_MAX),
                        node_id, 'timeout_hours')
         hours = aw.QUESTION_HOURS_DEFAULT
-    return {'title': title, 'rationale': rationale, 'fields': fields, 'timeout_hours': hours}
+    return {'title': title, 'rationale': rationale, 'fields': fields, 'timeout_hours': hours,
+            'notify': _notify(problems, node_id, config)}
 
 
 def _stop(problems, node_id, config):

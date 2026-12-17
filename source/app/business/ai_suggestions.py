@@ -38,7 +38,9 @@ from app import db
 from app.business import ai_suggestion_actions as sa
 from app.iris_engine.ai_workflows import engine
 from app.iris_engine.ai_workflows import suggest as sg
+from app.iris_engine.webhooks import listener
 from app.iris_engine.access_control.utils import ac_current_user_has_permission
+from app.iris_engine.access_control.utils import ac_flag_match_mask
 from app.models import ai_workflow_vocab as aw
 from app.models.authorization import Permissions
 from app.models.models import AiSuggestion
@@ -64,15 +66,33 @@ def _iso(value):
 # ------------------------------------------------------------------------------ who sees what
 
 class Viewer:
-    """The person asking, in their own request (the session's permissions), with what they can open cached."""
+    """The person asking, in their own request (the session's permissions), with what they can open cached.
 
-    def __init__(self, user_id):
+    `permissions` = another user's permission mask (`of_user()`): who is told of a suggestion is asked the same
+    questions without a session of their own."""
+
+    def __init__(self, user_id, permissions=None):
         self.user_id = user_id
-        self.admin = ac_current_user_has_permission(Permissions.server_administrator)
-        self.alerts_read = ac_current_user_has_permission(Permissions.alerts_read)
-        self.read_all_rooms = ac_current_user_has_permission(Permissions.war_rooms_read_all)
-        self.manager = self.admin or ac_current_user_has_permission(Permissions.ai_workflows_manage)
+
+        def has(p):
+            if permissions is None:
+                return ac_current_user_has_permission(p)
+            return ac_flag_match_mask(permissions, p.value)
+        self.admin = has(Permissions.server_administrator)
+        self.alerts_read = has(Permissions.alerts_read)
+        self.read_all_rooms = has(Permissions.war_rooms_read_all)
+        self.manager = self.admin or has(Permissions.ai_workflows_manage)
         self._cache = {}
+
+    @classmethod
+    def of_user(cls, user_id):
+        """Another user's viewer, from their groups' permissions; None for a user who is gone or switched off."""
+        from app.iris_engine.access_control.utils import ac_get_effective_permissions_of_user
+        from app.models.authorization import User
+        user = db.session.get(User, user_id) if isinstance(user_id, int) else None
+        if user is None or not user.active:
+            return None
+        return cls(user.id, ac_get_effective_permissions_of_user(user))
 
     def can_open(self, ref_type, ref_id):
         key = (ref_type, ref_id)
@@ -81,9 +101,9 @@ class Viewer:
         return self._cache[key]
 
     def _opens(self, ref_type, ref_id):
-        from app.datamgmt.manage.manage_access_control_db import user_has_client_access
         from app.iris_engine.access_control.utils import ac_fast_check_user_has_case_access
         from app.models.authorization import CaseAccessLevel
+        from app.models.authorization import UserClient
         row = sg.ref_row(ref_type, ref_id) if isinstance(ref_id, int) else None
         if row is None:
             return False
@@ -93,7 +113,8 @@ class Viewer:
             return ac_fast_check_user_has_case_access(
                 self.user_id, ref_id, [CaseAccessLevel.read_only, CaseAccessLevel.full_access]) is not None
         if ref_type == 'alert':
-            return self.alerts_read and user_has_client_access(self.user_id, row.alert_customer_id)
+            return self.alerts_read and db.session.query(UserClient.id).filter(
+                UserClient.user_id == self.user_id, UserClient.client_id == row.alert_customer_id).first() is not None
         if ref_type in ('asset', 'ioc'):
             return row.case_id is not None and self.can_open('case', row.case_id)
         if ref_type == 'war_room':
@@ -117,25 +138,41 @@ def entity_of(s):
 # ------------------------------------------------------------------------------ rows
 
 def _names(rows):
+    """The names a page of rows shows: workflows, who decided, and the cases and alerts (each row is one the viewer
+    sees, so its case's or alert's name is theirs to read)."""
+    from app.models.alerts import Alert
     from app.models.authorization import User
+    from app.models.cases import Cases
     workflows = {w_id for w_id in (r.workflow_id for r in rows) if w_id is not None}
     users = {u for u in (r.decided_by_id for r in rows) if u is not None}
+    cases = {r.case_id for r in rows if r.case_id is not None}
+    alerts = {r.alert_id for r in rows if r.alert_id is not None}
     wf = dict(db.session.execute(select(AiWorkflow.id, AiWorkflow.name).where(AiWorkflow.id.in_(workflows))).all()) \
         if workflows else {}
     us = dict(db.session.execute(select(User.id, User.name).where(User.id.in_(users))).all()) if users else {}
-    return wf, us
+    entities = {}
+    if cases:
+        entities.update((('case', i), n) for i, n in db.session.execute(
+            select(Cases.case_id, Cases.name).where(Cases.case_id.in_(cases))).all())
+    if alerts:
+        entities.update((('alert', i), n) for i, n in db.session.execute(
+            select(Alert.alert_id, Alert.alert_title).where(Alert.alert_id.in_(alerts))).all())
+    return wf, us, entities
 
 
 def row(s, names=None):
-    wf, us = names if names is not None else _names([s])
+    wf, us, entities = names if names is not None else _names([s])
     entity_type, entity_id = entity_of(s)
     actions = []
     for a in s.actions or []:
         spec = aw.ACTION_BY_NAME.get(a.get('type'))
         actions.append({'type': a.get('type'), 'label': spec.label if spec else a.get('type'),
-                        'args': a.get('args') or {}})
+                        'args': a.get('args') or {},
+                        'fields': [{'name': f.name, 'label': f.label, 'kind': f.kind, 'required': f.required}
+                                   for f in spec.args] if spec else []})
     return {
         'id': s.id, 'kind': s.kind, 'status': s.status, 'entity_type': entity_type, 'entity_id': entity_id,
+        'entity_name': entities.get((entity_type, entity_id)),
         'workflow_id': s.workflow_id, 'workflow_name': wf.get(s.workflow_id), 'run_id': s.run_id,
         'node_id': s.node_id, 'title': s.title, 'rationale': s.rationale, 'confidence': s.confidence,
         'severity': s.severity, 'actions': actions, 'refs': s.refs or [], 'form': s.form, 'answer': s.answer,
@@ -218,7 +255,16 @@ def count_open(viewer, entity_type, entity_id):
                               .order_by(AiSuggestion.id.desc()).limit(500)).all()
     seen = [s for s in rows if viewer.sees(s)]
     return {'open': len(seen), 'actions': sum(1 for s in seen if s.kind == 'action'),
-            'questions': sum(1 for s in seen if s.kind == 'question')}
+            'questions': sum(1 for s in seen if s.kind == 'question'), 'workflows_active': workflows_active()}
+
+
+def workflows_active():
+    """AI workflows are in use: switched on, with at least one workflow on (a panel then offers Run workflow and its
+    history even while nothing is open)."""
+    if not engine.switched_on():
+        return False
+    return db.session.execute(select(AiWorkflow.id).where(AiWorkflow.is_enabled.is_(True)).limit(1)).first() \
+        is not None
 
 
 def _get(viewer, suggestion_id, test_ok=False):
@@ -341,6 +387,7 @@ def accept(viewer, suggestion_id, body):
     s = db.session.get(AiSuggestion, suggestion_id)
     s.status = 'failed' if failed else 'accepted'
     s.results = results
+    listener.suggestion_decided(s, accepted=True)
     db.session.commit()
     done = sum(1 for r in results if r['status'] == 'done')
     _record(s, 'accepted AI suggestion', '' if not failed else ' (%d of %d actions done)' % (done, len(results)))
@@ -361,6 +408,8 @@ def dismiss(viewer, suggestion_id, body):
         raise SuggestionError('This suggestion was decided already.', 409)
     s = db.session.get(AiSuggestion, suggestion_id)
     db.session.refresh(s)
+    listener.suggestion_decided(s, accepted=False)
+    db.session.commit()
     _record(s, 'dismissed AI suggestion')
     return row(s)
 

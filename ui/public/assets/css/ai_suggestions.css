@@ -1,0 +1,138 @@
+/* AI suggestions: the panel (a drawer), its cards and the /suggestions page (iris-ng, 2026-12-16). */
+
+.iris-sg-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+    z-index: 1060; display: none;
+}
+.iris-sg-backdrop.iris-sg-show { display: block; }
+.iris-sg-drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(94vw, 480px);
+    background: #101017; border-left: 1px solid rgba(255,255,255,0.08);
+    box-shadow: -8px 0 28px rgba(0,0,0,0.5);
+    z-index: 1061; display: none; flex-direction: column; outline: none;
+}
+.iris-sg-drawer.iris-sg-show { display: flex; }
+.iris-sg-dhead {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 14px 16px 10px; border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.iris-sg-dtitles { flex: 1 1 auto; min-width: 0; }
+.iris-sg-eyebrow {
+    font-size: 9.5px; letter-spacing: .7px; text-transform: uppercase;
+    color: #8b8b9e; font-weight: 600;
+}
+.iris-sg-dtitle { font-size: 15px; font-weight: 600; color: #e8e6f0; }
+.iris-sg-dsub {
+    font-size: 11.5px; color: #8b8b9e; margin-top: 2px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.iris-sg-x {
+    background: none; border: 0; color: #8b8b9e; cursor: pointer;
+    font-size: 20px; line-height: 1; padding: 2px 6px; border-radius: 6px;
+}
+.iris-sg-x:hover { color: #e8e8ee; background: rgba(255,255,255,0.06); }
+.iris-sg-runwrap { position: relative; }
+.iris-sg-runmenu {
+    position: absolute; right: 0; top: calc(100% + 4px); width: 280px; max-height: 320px; overflow-y: auto;
+    background: #17171f; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.5); padding: 4px; z-index: 2;
+}
+.iris-sg-runitem {
+    display: block; width: 100%; text-align: left; background: none; border: 0;
+    color: #e8e6f0; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 12.5px;
+}
+.iris-sg-runitem small { display: block; color: #8b8b9e; font-size: 11px; margin-top: 2px; }
+.iris-sg-runitem:hover, .iris-sg-runitem:focus-visible { background: rgba(139,92,246,0.16); }
+.iris-sg-tabs { display: flex; gap: 6px; padding: 10px 16px 0; }
+.iris-sg-tab {
+    font-size: 11px; padding: 3px 12px; border-radius: 999px; cursor: pointer;
+    background: rgba(255,255,255,0.05); color: #a9a9bd; border: 1px solid rgba(255,255,255,0.08);
+}
+.iris-sg-tab.iris-sg-tab-on {
+    background: rgba(139,92,246,0.18); border-color: rgba(139,92,246,0.45); color: #e2d8ff;
+}
+.iris-sg-scroll { flex: 1 1 auto; overflow-y: auto; padding: 10px 16px 18px; }
+.iris-sg-empty { color: #7a7a8c; font-size: 12px; margin: 8px 0; }
+.iris-sg-more { display: block; margin: 10px auto 0; }
+
+.iris-sg-card {
+    background: #17171f; border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 10px; color: #d6d4e0; font-size: 12.5px;
+}
+.iris-sg-card.iris-sg-done { opacity: 0.88; }
+.iris-sg-card.iris-sg-focus { border-color: rgba(139,92,246,0.7); box-shadow: 0 0 0 1px rgba(139,92,246,0.35); }
+.iris-sg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.iris-sg-kind, .iris-sg-sev, .iris-sg-conf, .iris-sg-st {
+    font-size: 9.5px; letter-spacing: .4px; text-transform: uppercase;
+    padding: 1px 7px; border-radius: 4px; font-weight: 600;
+    background: rgba(255,255,255,0.06); color: #a9a9bd;
+}
+.iris-sg-kind { background: rgba(139,92,246,0.18); color: #d4c4ff; }
+.iris-sg-question .iris-sg-kind { background: rgba(96,165,250,0.15); color: #93c5fd; }
+.iris-sg-sev-high, .iris-sg-sev-critical { background: rgba(242,89,97,0.16); color: #f58a90; }
+.iris-sg-sev-medium { background: rgba(244,196,48,0.14); color: #f4c430; }
+.iris-sg-st-accepted { background: rgba(45,206,137,0.14); color: #2dce89; }
+.iris-sg-st-failed { background: rgba(242,89,97,0.16); color: #f58a90; }
+.iris-sg-title { font-size: 13.5px; font-weight: 600; color: #ece9f5; margin: 0 0 4px; line-height: 1.35; }
+.iris-sg-meta { display: flex; flex-wrap: wrap; gap: 5px; font-size: 11px; color: #7f7f93; margin-bottom: 6px; }
+.iris-sg-meta a { color: #b9a6ff; }
+.iris-sg-dot { color: #55556a; }
+.iris-sg-why { white-space: pre-wrap; margin: 6px 0; color: #c9c7d6; line-height: 1.45; }
+.iris-sg-actions { margin: 6px 0; padding-left: 18px; }
+.iris-sg-action { margin-bottom: 6px; }
+.iris-sg-alabel { font-weight: 600; color: #e1def0; }
+.iris-sg-args { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 3px 0 0; font-size: 12px; }
+.iris-sg-args dt { color: #8b8b9e; font-weight: 400; }
+.iris-sg-args dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.iris-sg-result { font-size: 11.5px; margin-top: 3px; }
+.iris-sg-result-done { color: #2dce89; }
+.iris-sg-result-failed { color: #f58a90; }
+.iris-sg-result-not_run { color: #8b8b9e; }
+.iris-sg-refs { font-size: 11px; color: #8b8b9e; margin: 6px 0 0; }
+.iris-sg-decided { font-size: 11.5px; color: #a9a9bd; margin: 8px 0 0; }
+.iris-sg-err { color: #f58a90; font-size: 12px; margin: 8px 0 0; }
+.iris-sg-field { margin: 6px 0; }
+.iris-sg-field label { display: block; font-size: 11px; color: #a9a9bd; margin-bottom: 2px; }
+.iris-sg-field input, .iris-sg-field select, .iris-sg-field textarea, .iris-sg-dismiss input {
+    width: 100%; background: #0f0f15; color: #e8e6f0; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px; padding: 5px 8px; font-size: 12.5px;
+}
+.iris-sg-hint { display: block; color: #6f6f83; font-size: 10.5px; margin-top: 2px; }
+.iris-sg-dismiss { margin-top: 8px; }
+.iris-sg-dismiss label { display: block; font-size: 11px; color: #a9a9bd; margin-bottom: 2px; }
+.iris-sg-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.iris-sg-btn {
+    font-size: 12px; padding: 4px 12px; border-radius: 6px; cursor: pointer;
+    background: rgba(255,255,255,0.05); color: #d6d4e0; border: 1px solid rgba(255,255,255,0.12);
+}
+.iris-sg-btn:hover { border-color: rgba(139,92,246,0.55); color: #fff; }
+.iris-sg-btn:disabled { opacity: 0.55; cursor: default; }
+.iris-sg-btn-primary { background: rgba(139,92,246,0.28); border-color: rgba(139,92,246,0.6); color: #f1ecff; }
+.iris-sg-btn-danger { background: rgba(242,89,97,0.18); border-color: rgba(242,89,97,0.55); color: #ffd9db; }
+
+/* the /suggestions page */
+.iris-sg-page { max-width: 920px; }
+.iris-sg-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 10px 0 14px; }
+.iris-sg-filters label { display: block; font-size: 11px; color: #a9a9bd; margin-bottom: 2px; }
+.iris-sg-filters select {
+    background: #0f0f15; color: #e8e6f0; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px; padding: 4px 8px; font-size: 12.5px;
+}
+.iris-sg-linkedhead { font-size: 10px; letter-spacing: .6px; text-transform: uppercase; color: #8b8b9e; margin-bottom: 4px; }
+#iris-sg-inbox-linked { margin-bottom: 16px; }
+
+/* the chips that open the panel: the case header's and the alert pane's */
+.iris-cshell-iconbtn.iris-cshell-sgbtn { color: #b9a6ff; border-color: rgba(139,92,246,0.4); }
+.iris-cshell-iconbtn.iris-cshell-sgbtn:hover { border-color: rgba(139,92,246,0.85); }
+.iris-cshell-iconbtn.iris-cshell-sgbtn.iris-sg-none { color: #8b8b9e; border-color: rgba(255,255,255,0.12); }
+.ad-chip-sg {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
+    background: rgba(139,92,246,0.14); color: #d4c4ff; border: 1px solid rgba(139,92,246,0.45); cursor: pointer;
+}
+.ad-chip-sg.iris-sg-none { background: transparent; color: #8b8b9e; border-color: rgba(255,255,255,0.14); }
+.ad-chip-sg:hover { border-color: rgba(139,92,246,0.85); }
+.ad-sg-item { display: block; font-size: 12px; color: #d6d4e0; margin: 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the hidden attribute wins over the display rules above */
+.ad-chip-sg[hidden], #ad-sg-block[hidden], .iris-sg-more[hidden], .iris-sg-runmenu[hidden], .iris-sg-err[hidden],
+#iris-sg-inbox-linked[hidden], #iris-sg-inbox-more[hidden] { display: none !important; }
