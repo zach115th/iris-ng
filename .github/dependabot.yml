@@ -224,7 +224,7 @@ updates:
       - dependency-name: "python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # The devcontainer must run the interpreter the app image ships
-      # (docker/webApp: python:3.14.10); the header of .devcontainer/Dockerfile
+      # (docker/webApp's python 3.14); the header of .devcontainer/Dockerfile
       # says why. The "python" rule above does not match this image's name, so
       # Dependabot proposed 3.13 (#46) and 3.15 (#157) anyway. Move it by hand,
       # together with docker/webApp's python.
