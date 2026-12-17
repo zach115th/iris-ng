@@ -91,6 +91,10 @@ class Permissions(enum.Enum):
     # iris-ng 2026-12-03: Settings -> Graph relations, the relation types drawn on the case Graph tab.
     graph_relations_manage = 0x4000000
 
+    # iris-ng 2026-12-16: Settings -> AI workflows - build, test, switch on and inspect the AI workflows. Nobody could
+    # before, so no group is granted it but the administrators (whose mask is every permission).
+    ai_workflows_manage = 0x8000000
+
 
 class Organisation(db.Model):
     __tablename__ = 'organisations'

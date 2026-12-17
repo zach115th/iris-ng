@@ -2342,6 +2342,12 @@ class ServerSettings(db.Model):
     # webhook's links are empty, an e-mail's stay relative.
     instance_url = Column(Text, nullable=True)
 
+    # iris-ng 2026-12-16: AI workflows. `ai_workflows_enabled` NULL = on (the switch that stops every workflow at once);
+    # `ai_workflows_daily_tokens` = the AI tokens all workflow runs of one UTC day may spend, NULL = the default of
+    # `models/ai_workflow_vocab.py`, 0 = no AI step runs.
+    ai_workflows_enabled = Column(Boolean, nullable=True)
+    ai_workflows_daily_tokens = Column(BigInteger, nullable=True)
+
     # iris-next: physical evidence-drive retention policy. NULL = no policy.
     # Drives with status='in_use' and date_assigned older than (retention_months × 30)
     # days receive an 'overdue' flag on the Inventory tab to prompt wipe-and-rotate.
@@ -3617,4 +3623,189 @@ class WebhookDelivery(db.Model):
               postgresql_where=text("status IN ('pending', 'sending', 'retrying')")),
         Index('ix_webhook_delivery_case', 'case_id', postgresql_where=text('case_id IS NOT NULL')),
         Index('ix_webhook_delivery_created', 'created_at'),
+    )
+
+
+# ---------------------------------------------------------------------------- AI workflows (iris-ng 2026-12-16)
+from app.models import ai_workflow_vocab as _aw  # noqa: E402
+
+
+def _ai_workflow_checks(table):
+    return tuple(CheckConstraint(condition, name=name) for name, condition in _aw.CHECKS[table])
+
+
+class AiWorkflow(db.Model):
+    """An AI workflow (Settings -> AI workflows): a graph of nodes a run walks through, started by an event or by
+    somebody on a case or an alert. It never changes anything by itself: what it proposes is an `ai_suggestion` an
+    analyst accepts or dismisses.
+
+    `graph` is the current version's graph (`models/ai_workflow_vocab.py` describes it); every save is also an
+    `ai_workflow_version` row. `trigger_events`, `trigger_condition` and `manual_enabled` are copied from the graph's
+    Trigger node when it is saved, so an event finds its workflows with one small query. `skip_counts` = {reason: n}:
+    events and clicks a limit refused, counted instead of stored."""
+    __tablename__ = 'ai_workflow'
+
+    id = Column(BigInteger, primary_key=True)
+    name = Column(String(_aw.NAME_MAX), nullable=False)
+    description = Column(Text, nullable=True)
+    is_enabled = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    graph = Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    version = Column(Integer, nullable=False, default=1, server_default=text('1'))
+    trigger_events = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    trigger_condition = Column(JSONB(none_as_null=True), nullable=True)
+    manual_enabled = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    runs_per_hour = Column(Integer, nullable=False, default=_aw.RUNS_PER_HOUR_DEFAULT,
+                           server_default=text(str(_aw.RUNS_PER_HOUR_DEFAULT)))
+    tokens_per_run = Column(Integer, nullable=False, default=_aw.TOKENS_PER_RUN_DEFAULT,
+                            server_default=text(str(_aw.TOKENS_PER_RUN_DEFAULT)))
+    dedup_minutes = Column(Integer, nullable=False, default=_aw.DEDUP_MINUTES_DEFAULT,
+                           server_default=text(str(_aw.DEDUP_MINUTES_DEFAULT)))
+    skip_while_active = Column(Boolean, nullable=False, default=True, server_default=text('true'))
+    skip_counts = Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    last_skip_reason = Column(String(32), nullable=True)
+    last_skipped_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    __table_args__ = _ai_workflow_checks('ai_workflow') + (
+        Index('uq_ai_workflow_name', func.lower(name), unique=True),
+        Index('ix_ai_workflow_listening', 'id', postgresql_where=text('is_enabled')),
+    )
+
+
+class AiWorkflowVersion(db.Model):
+    """One saved version of a workflow's graph. The newest VERSIONS_KEPT stay, and any version a run that has not
+    ended still walks."""
+    __tablename__ = 'ai_workflow_version'
+
+    id = Column(BigInteger, primary_key=True)
+    workflow_id = Column(BigInteger, ForeignKey('ai_workflow.id', ondelete='CASCADE'), nullable=False)
+    version = Column(Integer, nullable=False)
+    name = Column(String(_aw.NAME_MAX), nullable=False)
+    description = Column(Text, nullable=True)
+    graph = Column(JSONB, nullable=False)
+    saved_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    saved_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    __table_args__ = (
+        Index('uq_ai_workflow_version', 'workflow_id', 'version', unique=True),
+    )
+
+
+class AiWorkflowRun(db.Model):
+    """One run of a workflow version on one case or alert. The row is the queue: `queue` = the node ids ready to run,
+    `state` = {fired, dead, done} (edge indexes and node ids), `context` = {trigger, entity, nodes: {id: {output}},
+    vars}. `entity_id` and `parent_run_id` have no foreign key: a run outlives its case or alert, and is pruned after
+    KEEP_RUN_DAYS. `waiting_on` = what a `waiting` run waits for ({kind: 'ai', step_id, node})."""
+    __tablename__ = 'ai_workflow_run'
+
+    id = Column(BigInteger, primary_key=True)
+    workflow_id = Column(BigInteger, ForeignKey('ai_workflow.id', ondelete='CASCADE'), nullable=False)
+    version = Column(Integer, nullable=False)
+    trigger = Column(String(16), nullable=False)
+    trigger_event = Column(String(64), nullable=True)
+    trigger_payload = Column(JSONB(none_as_null=True), nullable=True)
+    entity_type = Column(String(16), nullable=False)
+    entity_id = Column(BigInteger, nullable=False)
+    status = Column(String(16), nullable=False, default='queued', server_default=text("'queued'"))
+    queue = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    state = Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    context = Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    tokens = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    ai_steps = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    nodes_run = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    suggestions = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    chain_depth = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    is_test = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    parent_run_id = Column(BigInteger, nullable=True)
+    started_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    claimed_at = Column(DateTime, nullable=True)
+    waiting_on = Column(JSONB(none_as_null=True), nullable=True)
+    wait_until = Column(DateTime, nullable=True)
+    work_seconds = Column(Float, nullable=False, default=0.0, server_default=text('0'))
+    error = Column(Text, nullable=True)
+    error_node = Column(String(_aw.NODE_ID_MAX), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+
+    __table_args__ = _ai_workflow_checks('ai_workflow_run') + (
+        Index('ix_ai_workflow_run_workflow', 'workflow_id', 'id'),
+        Index('ix_ai_workflow_run_recent', 'workflow_id', 'created_at'),
+        Index('ix_ai_workflow_run_entity', 'workflow_id', 'entity_type', 'entity_id', 'created_at'),
+        Index('ix_ai_workflow_run_created', 'created_at'),
+        Index('ix_ai_workflow_run_active', 'status', postgresql_where=text(
+            "status IN ('queued', 'running', 'waiting')")),
+    )
+
+
+class AiWorkflowRunStep(db.Model):
+    """One node a run executed: what it read, what it gave, how long it took; for an AI step the request and reply
+    as sent and received (cut at SNAPSHOT_MAX), the model and the tokens. `port` = the output it left by."""
+    __tablename__ = 'ai_workflow_run_step'
+
+    id = Column(BigInteger, primary_key=True)
+    run_id = Column(BigInteger, ForeignKey('ai_workflow_run.id', ondelete='CASCADE'), nullable=False)
+    seq = Column(Integer, nullable=False)
+    node_id = Column(String(_aw.NODE_ID_MAX), nullable=False)
+    node_type = Column(String(16), nullable=False)
+    status = Column(String(16), nullable=False, default='running', server_default=text("'running'"))
+    port = Column(String(16), nullable=True)
+    input = Column(JSONB(none_as_null=True), nullable=True)
+    output = Column(JSONB(none_as_null=True), nullable=True)
+    error = Column(Text, nullable=True)
+    ai_request = Column(JSONB(none_as_null=True), nullable=True)
+    ai_reply = Column(JSONB(none_as_null=True), nullable=True)
+    model = Column(Text, nullable=True)
+    prompt_id = Column(Text, nullable=True)
+    tokens = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    attempts = Column(Integer, nullable=False, default=1, server_default=text('1'))
+    started_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    finished_at = Column(DateTime, nullable=True)
+    duration_ms = Column(Integer, nullable=True)
+
+    __table_args__ = _ai_workflow_checks('ai_workflow_run_step') + (
+        Index('ix_ai_workflow_run_step_run', 'run_id', 'seq'),
+    )
+
+
+class AiSuggestion(db.Model):
+    """What a workflow run proposes on a case or an alert (exactly one of the two; deleting it deletes this). `action`:
+    up to 10 actions `[{type, args}]` an analyst accepts as themselves; `question`: a form an analyst answers.
+    `refs` = every object it cites ([{type, id}]): only somebody who can open all of them sees it. `dedup_key`: a
+    dismissed one is not offered again for a while."""
+    __tablename__ = 'ai_suggestion'
+
+    id = Column(BigInteger, primary_key=True)
+    workflow_id = Column(BigInteger, ForeignKey('ai_workflow.id', ondelete='SET NULL'), nullable=True)
+    run_id = Column(BigInteger, ForeignKey('ai_workflow_run.id', ondelete='SET NULL'), nullable=True)
+    node_id = Column(String(_aw.NODE_ID_MAX), nullable=True)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'), nullable=True)
+    alert_id = Column(BigInteger, ForeignKey('alerts.alert_id', ondelete='CASCADE'), nullable=True)
+    kind = Column(String(16), nullable=False)
+    title = Column(Text, nullable=False)
+    rationale = Column(Text, nullable=True)
+    confidence = Column(Integer, nullable=True)
+    severity = Column(String(16), nullable=True)
+    actions = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    refs = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    form = Column(JSONB(none_as_null=True), nullable=True)
+    answer = Column(JSONB(none_as_null=True), nullable=True)
+    status = Column(String(16), nullable=False, default='open', server_default=text("'open'"))
+    results = Column(JSONB(none_as_null=True), nullable=True)
+    dedup_key = Column(String(64), nullable=True)
+    dismiss_reason = Column(Text, nullable=True)
+    decided_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    decided_at = Column(DateTime, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+
+    __table_args__ = _ai_workflow_checks('ai_suggestion') + (
+        Index('ix_ai_suggestion_case', 'case_id', 'status', postgresql_where=text('case_id IS NOT NULL')),
+        Index('ix_ai_suggestion_alert', 'alert_id', 'status', postgresql_where=text('alert_id IS NOT NULL')),
+        Index('ix_ai_suggestion_dedup', 'dedup_key', postgresql_where=text('dedup_key IS NOT NULL')),
+        Index('ix_ai_suggestion_run', 'run_id', postgresql_where=text('run_id IS NOT NULL')),
+        Index('ix_ai_suggestion_open', 'created_at', postgresql_where=text("status = 'open'")),
     )

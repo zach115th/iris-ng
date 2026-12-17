@@ -29,7 +29,8 @@ Grammar (JSON):
   group  := {"and": [node, ...]} | {"or": [node, ...]} | {"not": node}
   tree   := leaf | group | {} | null          ({} / null match everything)
 
-Operators: eq, not, in, not_in, like (SQL % wildcards), regex, exists.
+Operators: eq, not, in, not_in, like (SQL % wildcards), regex, exists, and
+the number comparisons gt, gte, lt, lte (since 2026-12-16).
 String comparisons are case-insensitive (rule authors think in display
 values). When the resolved field is a LIST (asset_names, ioc_values, tags),
 a leaf matches if ANY element satisfies it — except ``exists``, which tests
@@ -58,6 +59,7 @@ there, mapped to '' for fingerprint stability.
 """
 
 import logging
+import math
 import re
 
 log = logging.getLogger(__name__)
@@ -74,7 +76,13 @@ MAX_PATTERN_LEN = 512
 # Sentinel distinguishing "path not present" from a stored None/null.
 MISSING = object()
 
-_VALID_OPS = ('eq', 'not', 'in', 'not_in', 'like', 'regex', 'exists')
+_VALID_OPS = ('eq', 'not', 'in', 'not_in', 'like', 'regex', 'exists', 'gt', 'gte', 'lt', 'lte')
+
+# iris-ng 2026-12-16 (AI workflows: "confidence at least 70"): number comparisons. The field's value must be a number,
+# or a text that is one (alert_context values often are); anything else does not match. The rule's value must be a
+# number.
+NUMERIC_OPS = ('gt', 'gte', 'lt', 'lte')
+_NUMBER_TEXT_MAX = 40
 
 # {m} / {m,} / {m,n} — group 2 is the comma, group 3 the (possibly empty)
 # upper bound; {m,} (comma present, empty upper) is an UNBOUNDED repeat.
@@ -250,7 +258,40 @@ def _norm(value):
     return value
 
 
+def as_number(value):
+    """A finite int or float from a number or a text holding one; None otherwise (a bool is no number)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return value if math.isfinite(value) else None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text or len(text) > _NUMBER_TEXT_MAX:
+            return None
+        try:
+            number = float(text)
+        except ValueError:
+            return None
+        return number if math.isfinite(number) else None
+    return None
+
+
+def _compare(op: str, actual, expected) -> bool:
+    left, right = as_number(actual), as_number(expected)
+    if left is None or right is None or isinstance(expected, str):
+        return False
+    if op == 'gt':
+        return left > right
+    if op == 'gte':
+        return left >= right
+    if op == 'lt':
+        return left < right
+    return left <= right
+
+
 def _leaf_matches_scalar(op: str, actual, expected) -> bool:
+    if op in NUMERIC_OPS:
+        return _compare(op, actual, expected)
     if op == 'eq':
         return _norm(actual) == _norm(expected)
     if op == 'not':
@@ -387,6 +428,8 @@ def validate_tree(tree, _depth: int = 0):
         problems.append('leaf is missing a "field" string')
     if op in ('in', 'not_in') and not isinstance(tree.get('value'), list):
         problems.append(f'operator {op!r} needs a list value')
+    if op in NUMERIC_OPS and (isinstance(tree.get('value'), str) or as_number(tree.get('value')) is None):
+        problems.append(f'operator {op!r} needs a number value')
     if op == 'regex':
         pattern = tree.get('value')
         if not isinstance(pattern, str):

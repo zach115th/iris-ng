@@ -1,0 +1,573 @@
+#  IRIS Source Code
+#  Copyright (C) 2026 - iris-ng
+#
+#  This program is free software; you can redistribute it and/or
+#  modify it under the terms of the GNU Lesser General Public
+#  License as published by the Free Software Foundation; either
+#  version 3 of the License, or (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+#  Lesser General Public License for more details.
+#
+#  You should have received a copy of the GNU Lesser General Public License
+#  along with this program; if not, write to the Free Software Foundation,
+#  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+
+"""The runner of AI workflow runs (iris-ng 2026-12-16).
+
+A run is its row: what is ready to run (`queue`), which edges fired (`state`), what the nodes gave (`context`). A
+worker CLAIMS a queued run with one UPDATE, then takes its nodes one by one: each is taken off the queue and its step
+row written before it runs, and its result is written before the next one starts. So a stopped worker leaves a run in
+`running` with one step in `running`; the one-minute task puts that node back at the head of the queue (every node of
+this release changes nothing outside the run, so running it again is safe).
+
+An AI step does not run here: the run goes to `waiting`, the AI worker (`ai_queue`, at the lowest priority - analysts'
+own AI requests go first) asks the model and writes the step, and the run is queued again.
+
+Caps, checked before every node: RUN_NODES_MAX nodes, RUN_AI_STEPS_MAX AI steps, the workflow's tokens per run, the
+day's token budget of all workflows, RUN_WORK_SECONDS_MAX of work. The switch on Server settings and the workflow's own
+switch cancel a run at its next node (a test run ignores the workflow's switch).
+"""
+
+import datetime
+import json
+import time
+
+from sqlalchemy import delete
+from sqlalchemy import func
+from sqlalchemy import select
+from sqlalchemy import text as sa_text
+from sqlalchemy.orm.attributes import flag_modified
+
+from app import app
+from app import db
+from app.iris_engine.ai_workflows import graph as gr
+from app.iris_engine.ai_workflows import steps as st
+from app.models import ai_workflow_vocab as aw
+from app.models.models import AiWorkflow
+from app.models.models import AiWorkflowRun
+from app.models.models import AiWorkflowRunStep
+from app.models.models import AiWorkflowVersion
+
+log = app.logger
+
+_LOCK_SPACE = 871_231_147                 # pg advisory locks: (this, 0) = the one-minute task
+_BROKER_PAUSE = 30.0
+_broker_down_until = 0.0
+AI_PRIORITY = 1                           # the lowest the AI queue uses: analysts' AI requests go first
+PRUNE_BATCH = 2000
+
+CANCELLED_SWITCH = 'AI workflows were switched off on Server settings.'
+CANCELLED_DISABLED = 'The workflow was switched off.'
+STOPPED_WORKER = 'The worker stopped while this step ran; it ran again.'
+
+
+def utcnow():
+    return datetime.datetime.utcnow()
+
+
+# ------------------------------------------------------------------------------ settings and budgets
+
+def switched_on(conn=None):
+    """The switch on Server settings (NULL = on)."""
+    q = sa_text('SELECT ai_workflows_enabled FROM server_settings ORDER BY id LIMIT 1')
+    value = (conn.execute(q) if conn is not None else db.session.execute(q)).scalar()
+    return value is not False
+
+
+def daily_limit(conn=None):
+    q = sa_text('SELECT ai_workflows_daily_tokens FROM server_settings ORDER BY id LIMIT 1')
+    value = (conn.execute(q) if conn is not None else db.session.execute(q)).scalar()
+    return aw.DAILY_TOKENS_DEFAULT if value is None else int(value)
+
+
+def day_start(now=None):
+    now = now or utcnow()
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def tokens_today(conn=None):
+    q = sa_text('SELECT COALESCE(SUM(tokens), 0) FROM ai_workflow_run WHERE created_at >= :since')
+    params = {'since': day_start()}
+    return int((conn.execute(q, params) if conn is not None else db.session.execute(q, params)).scalar())
+
+
+# ------------------------------------------------------------------------------ waking workers
+
+def wake(run_ids):
+    """Ask a worker to take these runs now. Never raises: the one-minute task takes up what a lost message left."""
+    global _broker_down_until
+    if not run_ids or time.monotonic() < _broker_down_until:
+        return
+    from app.iris_engine.ai_workflows.tasks import task_run_workflow
+    for run_id in run_ids:
+        try:
+            task_run_workflow.apply_async(args=[run_id], retry=False)
+        except Exception as e:  # noqa: BLE001
+            _broker_down_until = time.monotonic() + _BROKER_PAUSE
+            log.warning(f'ai workflows: no worker could be reached ({e.__class__.__name__}); runs wait')
+            return
+
+
+def _send_ai(run_id, step_id):
+    """Hand an AI step to the AI worker. False when the broker cannot be reached (the one-minute task retries)."""
+    from app.iris_engine.ai_workflows.tasks import task_workflow_ai_step
+    try:
+        task_workflow_ai_step.apply_async(args=[run_id, step_id], retry=False, priority=AI_PRIORITY)
+        return True
+    except Exception as e:  # noqa: BLE001
+        log.warning(f'ai workflows: the AI step of run {run_id} waits for a worker ({e.__class__.__name__})')
+        return False
+
+
+# ------------------------------------------------------------------------------ the run's graph
+
+def version_graph(workflow_id, version):
+    graph = db.session.scalar(select(AiWorkflowVersion.graph).where(
+        AiWorkflowVersion.workflow_id == workflow_id, AiWorkflowVersion.version == version))
+    if graph is None:
+        graph = db.session.scalar(select(AiWorkflow.graph).where(AiWorkflow.id == workflow_id,
+                                                                 AiWorkflow.version == version))
+    return graph
+
+
+def _end(run, status, error=None, node=None):
+    run.status = status
+    run.error = error
+    run.error_node = node
+    run.finished_at = utcnow()
+    run.claimed_at = None
+    run.waiting_on = None
+    run.queue = []
+
+
+def _context_size(context):
+    return len(json.dumps(context, ensure_ascii=False, default=str).encode('utf-8'))
+
+
+def _record(run, p, node_id, port, output, queued):
+    """A node ended: its output into the context, the edges settled, what became ready queued."""
+    node = p.nodes[node_id]
+    context = dict(run.context or {})
+    nodes = dict(context.get('nodes') or {})
+    nodes[node_id] = {'type': node['type'], 'output': output}
+    context['nodes'] = nodes
+    if node['type'] == 'set' and isinstance(output, dict):
+        context['vars'] = dict(context.get('vars') or {}, **output)
+    state = dict(run.state or {})
+    ready = gr.settle(p, state, node_id, port, queued=queued)
+    run.state = state
+    run.context = context
+    run.queue = list(queued) + ready
+    flag_modified(run, 'state')
+    flag_modified(run, 'context')
+    flag_modified(run, 'queue')
+    if _context_size(context) > aw.CONTEXT_MAX:
+        _end(run, 'failed', 'What the nodes gave is larger than %d MB.' % (aw.CONTEXT_MAX // 1048576), node_id)
+
+
+def _error_port_used(p, node_id):
+    return any(p.edges[i]['port'] == 'error' for i in p.out_edges.get(node_id, ()))
+
+
+def _next_step_seq(run_id):
+    return (db.session.scalar(select(func.max(AiWorkflowRunStep.seq)).where(AiWorkflowRunStep.run_id == run_id))
+            or 0) + 1
+
+
+def _before_node(run, workflow):
+    """Why the run must stop before its next node, or None."""
+    if not switched_on():
+        return 'cancelled', CANCELLED_SWITCH
+    if workflow is None or (not workflow.is_enabled and not run.is_test):
+        return 'cancelled', CANCELLED_DISABLED
+    if run.nodes_run >= aw.RUN_NODES_MAX:
+        return 'failed', 'The run reached %d nodes.' % aw.RUN_NODES_MAX
+    if run.work_seconds >= aw.RUN_WORK_SECONDS_MAX:
+        return 'failed', 'The run worked for more than %d minutes.' % (aw.RUN_WORK_SECONDS_MAX // 60)
+    return None
+
+
+def _ai_refusal(run, workflow):
+    """Why an AI step may not start, or None."""
+    if run.ai_steps >= aw.RUN_AI_STEPS_MAX:
+        return 'The run reached %d AI steps.' % aw.RUN_AI_STEPS_MAX
+    if workflow is not None and run.tokens >= workflow.tokens_per_run:
+        return 'The run used its %d tokens.' % workflow.tokens_per_run
+    limit = daily_limit()
+    if tokens_today() >= limit:
+        return "The day's AI token budget of all workflows (%d) is used up." % limit
+    return None
+
+
+# ------------------------------------------------------------------------------ running
+
+def claim(run_id):
+    """The run, marked `running` by this worker; None when it is not queued (taken, waiting, ended, gone)."""
+    now = utcnow()
+    claimed = db.session.execute(
+        sa_text("UPDATE ai_workflow_run SET status = 'running', claimed_at = :now, "
+                "started_at = COALESCE(started_at, :now) WHERE id = :id AND status = 'queued' RETURNING id"),
+        {'id': run_id, 'now': now}).scalar()
+    db.session.commit()
+    return db.session.get(AiWorkflowRun, run_id) if claimed else None
+
+
+def _still_running(run):
+    """The run's row read again, locked until the next commit: False when somebody cancelled it meanwhile."""
+    db.session.refresh(run, with_for_update=True)
+    return run.status == 'running'
+
+
+def _interrupt(step, why):
+    step.status, step.error, step.finished_at = 'interrupted', why, utcnow()
+
+
+def drive(run_id):
+    """Run a queued run until it ends or waits. Returns its status."""
+    run = claim(run_id)
+    if run is None:
+        return None
+    workflow = db.session.get(AiWorkflow, run.workflow_id)
+    graph = version_graph(run.workflow_id, run.version)
+    if graph is None:
+        _end(run, 'failed', 'The version %d of the workflow is gone.' % run.version)
+        db.session.commit()
+        return run.status
+    p = gr.plan(graph)
+    while _still_running(run):
+        stop = _before_node(run, workflow)
+        if stop is not None:
+            _end(run, *stop)
+            db.session.commit()
+            break
+        queue = list(run.queue or [])
+        if not queue:
+            _end(run, 'succeeded')
+            db.session.commit()
+            break
+        node_id = queue.pop(0)
+        node = p.nodes.get(node_id)
+        if node is None:
+            _end(run, 'failed', 'The node %s is not in the workflow.' % node_id, node_id)
+            db.session.commit()
+            break
+        step = AiWorkflowRunStep(run_id=run.id, seq=_next_step_seq(run.id), node_id=node_id, node_type=node['type'],
+                                 status='running', started_at=utcnow())
+        db.session.add(step)
+        run.queue = queue
+        run.nodes_run += 1
+        run.claimed_at = utcnow()
+        flag_modified(run, 'queue')
+        db.session.commit()
+        if node['type'] == 'ai':
+            _start_ai(run, workflow, p, node, step, queue)      # `waiting`, unless refused and left by its error port
+            continue
+        _run_node(run, p, node, step, queue)
+    return run.status
+
+
+def _run_node(run, p, node, step, queue):
+    started = time.monotonic()
+    error = None
+    try:
+        port, output = st.RUNNERS[node['type']](node, run, run.context or {})
+    except st.StepError as e:
+        port, output, error = None, None, str(e)
+    except Exception as e:  # noqa: BLE001 - a node's own failure ends the run, never the worker
+        db.session.rollback()
+        log.exception(f'ai workflows: node {node["id"]} of run {run.id} failed')
+        port, output, error = None, None, 'The node failed (%s).' % e.__class__.__name__
+    elapsed = time.monotonic() - started
+    if not _still_running(run):
+        _interrupt(step, 'The run was cancelled while this step ran.')
+        db.session.commit()
+        return
+    step.status = 'failed' if error else 'succeeded'
+    step.port, step.output, step.error = port, output, error
+    step.finished_at = utcnow()
+    step.duration_ms = int(elapsed * 1000)
+    run.work_seconds = (run.work_seconds or 0) + elapsed
+    if error:
+        _end(run, 'failed', error, node['id'])
+    elif node['type'] == 'stop':
+        _record(run, p, node['id'], None, output, queue)
+        if run.status == 'running':
+            _end(run, output['outcome'], output.get('reason') if output['outcome'] == 'failed' else None,
+                 node['id'] if output['outcome'] == 'failed' else None)
+    else:
+        _record(run, p, node['id'], port, output, queue)
+    db.session.commit()
+
+
+def _start_ai(run, workflow, p, node, step, queue):
+    if not _still_running(run):
+        _interrupt(step, 'The run was cancelled.')
+        db.session.commit()
+        return
+    refusal = _ai_refusal(run, workflow)
+    if refusal is not None:
+        _ai_failed(run, p, node, step, refusal, queue, tokens=0)
+        db.session.commit()
+        return
+    run.ai_steps += 1
+    run.status = 'waiting'
+    run.claimed_at = None
+    run.waiting_on = {'kind': 'ai', 'step_id': step.id, 'node': node['id']}
+    db.session.commit()
+    _send_ai(run.id, step.id)
+
+
+def _ai_failed(run, p, node, step, error, queue, tokens):
+    """An AI step that gave no usable reply: by its error port when one is connected, else the run fails."""
+    step.status, step.error, step.port = 'failed', error, 'error'
+    step.finished_at = utcnow()
+    step.tokens = tokens
+    if _error_port_used(p, node['id']):
+        _record(run, p, node['id'], 'error', {'error': error}, queue)
+        if run.status in ('running', 'waiting'):
+            run.status = 'running' if run.claimed_at is not None else 'queued'
+            run.waiting_on = None
+    else:
+        _end(run, 'failed', error, node['id'])
+
+
+class _Metered:
+    """The client, counting what every call costs (ask_json may call twice)."""
+
+    def __init__(self, client):
+        self._client = client
+        self.used = 0
+        self.model = client.model
+
+    def chat(self, messages, **kwargs):
+        from app.iris_engine.ai.openai_client import OpenAIClient
+        response = self._client.chat(messages, **kwargs)
+        raw = ''
+        try:
+            raw = OpenAIClient.extract_content(response) or ''      # the envelope is the same for every client
+        except Exception:  # noqa: BLE001
+            pass
+        self.used += st.tokens_of(response) or st.estimate_tokens(messages, raw)
+        return response
+
+
+def _system_prompt():
+    from app.iris_engine.ai.prompt_store import load_prompt
+    return load_prompt(aw.PROMPT_KEY)
+
+
+def run_ai_step(run_id, step_id):
+    """The AI worker's half: ask the model, check the reply, write the step, queue the run again."""
+    from app.iris_engine.ai.json_reply import ask_json
+    from app.iris_engine.ai.json_reply import truncation_hint
+    from app.iris_engine.ai.openai_client import AIClientError
+    from app.iris_engine.ai.openai_client import build_default_client
+    from app.iris_engine.ai.prompt_store import prompt_stamp
+
+    run = db.session.get(AiWorkflowRun, run_id)
+    step = db.session.get(AiWorkflowRunStep, step_id)
+    if run is None or step is None or step.status != 'running' or run.status != 'waiting' \
+            or (run.waiting_on or {}).get('step_id') != step_id:
+        return None
+    if not switched_on():
+        return _cancel_waiting(run_id, step_id, CANCELLED_SWITCH)
+    workflow = db.session.get(AiWorkflow, run.workflow_id)
+    if workflow is None or (not workflow.is_enabled and not run.is_test):
+        return _cancel_waiting(run_id, step_id, CANCELLED_DISABLED)
+    graph = version_graph(run.workflow_id, run.version)
+    p = gr.plan(graph or {})
+    node = p.nodes.get(step.node_id)
+    if node is None:
+        return _finish_ai(run_id, step_id, error='The node %s is not in the workflow.' % step.node_id)
+    started = time.monotonic()
+    if tokens_today() >= daily_limit():
+        return _finish_ai(run_id, step_id, error="The day's AI token budget of all workflows is used up.")
+    max_tokens = node['config'].get('max_tokens') or aw.AI_TOKENS_DEFAULT
+    client = build_default_client(timeout=600.0, default_max_tokens=max_tokens, feature=aw.FEATURE)
+    if client is None:
+        return _finish_ai(run_id, step_id, error='No AI backend is configured (Server settings -> AI backends).')
+    system_prompt = _system_prompt()
+    try:
+        messages, _size = st.ai_messages(node, run.context or {}, system_prompt)
+    except st.StepError as e:
+        return _finish_ai(run_id, step_id, error=str(e))
+    step.ai_request = st.snapshot(messages)
+    step.model = client.model
+    step.prompt_id = prompt_stamp(aw.PROMPT_ID, system_prompt, aw.PROMPT_KEY)
+    step.input = {'data_from': node['config'].get('data_from'), 'fields': [f['name'] for f in
+                                                                            node['config'].get('fields') or []]}
+    db.session.commit()
+
+    metered = _Metered(client)
+    try:
+        reply = ask_json(metered, messages, max_tokens=max_tokens, compact_suffix=st.COMPACT_SUFFIX,
+                         parse=st.parse_json, log=log, label=f'ai workflows: run {run_id} node {node["id"]}')
+    except AIClientError as e:
+        return _finish_ai(run_id, step_id, error='The AI backend call failed: %s' % str(e)[:500],
+                          tokens=metered.used, elapsed=time.monotonic() - started)
+    except Exception as e:  # noqa: BLE001
+        log.exception(f'ai workflows: the AI step of run {run_id} failed')
+        return _finish_ai(run_id, step_id, error='The AI step failed (%s).' % e.__class__.__name__,
+                          tokens=metered.used, elapsed=time.monotonic() - started)
+    reply_view = dict(st.snapshot(reply.raw), finish=reply.finish, retried=reply.retried)
+    if not reply.raw:
+        return _finish_ai(run_id, step_id, error='The AI backend returned an empty reply (finish_reason=%s).'
+                          % reply.finish, tokens=metered.used, reply=reply_view, elapsed=time.monotonic() - started)
+    if reply.parsed is None:
+        return _finish_ai(run_id, step_id, error='The AI backend did not return JSON%s.'
+                          % truncation_hint('AI workflows', reply), tokens=metered.used, reply=reply_view,
+                          elapsed=time.monotonic() - started)
+    try:
+        values = st.check_reply(reply.parsed, node['config'].get('fields') or [])
+    except st.StepError as e:
+        return _finish_ai(run_id, step_id, error=str(e), tokens=metered.used, reply=reply_view,
+                          elapsed=time.monotonic() - started)
+    return _finish_ai(run_id, step_id, output=values, tokens=metered.used, reply=reply_view,
+                      elapsed=time.monotonic() - started)
+
+
+def _cancel_waiting(run_id, step_id, reason):
+    """A switch went off while the run waited for this AI step: the step is not asked, the run is cancelled."""
+    db.session.rollback()
+    run = db.session.execute(select(AiWorkflowRun).where(AiWorkflowRun.id == run_id).with_for_update()).scalar()
+    step = db.session.get(AiWorkflowRunStep, step_id)
+    if run is None or step is None:
+        db.session.rollback()
+        return None
+    if step.status == 'running':
+        step.status, step.error, step.finished_at = 'interrupted', reason, utcnow()
+    if run.status == 'waiting' and (run.waiting_on or {}).get('step_id') == step_id:
+        _end(run, 'cancelled', reason)
+    db.session.commit()
+    return run.status
+
+
+def _finish_ai(run_id, step_id, output=None, error=None, tokens=0, reply=None, elapsed=0.0):
+    """Write an AI step's end and queue its run again. A run no longer waiting for this step (cancelled, recovered)
+    keeps the step's record only."""
+    db.session.rollback()
+    run = db.session.execute(select(AiWorkflowRun).where(AiWorkflowRun.id == run_id).with_for_update()).scalar()
+    step = db.session.get(AiWorkflowRunStep, step_id)
+    if run is None or step is None:
+        db.session.rollback()
+        return None
+    step.tokens = (step.tokens or 0) + tokens               # a step sent twice costs both sends
+    run.tokens = (run.tokens or 0) + tokens
+    if run.status != 'waiting' or (run.waiting_on or {}).get('step_id') != step_id or step.status != 'running':
+        if step.status == 'running':
+            step.status, step.error, step.finished_at = 'interrupted', error or 'The run did not wait any more.', \
+                utcnow()
+            step.ai_reply = reply
+        db.session.commit()
+        return run.status
+    if reply is not None:
+        step.ai_reply = reply
+    step.duration_ms = int(elapsed * 1000)
+    run.work_seconds = (run.work_seconds or 0) + elapsed
+    graph = version_graph(run.workflow_id, run.version)
+    p = gr.plan(graph or {})
+    node = p.nodes.get(step.node_id) or {'id': step.node_id, 'type': 'ai'}
+    queue = list(run.queue or [])
+    if error is not None:
+        _ai_failed(run, p, node, step, error, queue, tokens)
+    else:
+        step.status, step.port, step.output = 'succeeded', 'ok', output
+        step.finished_at = utcnow()
+        _record(run, p, node['id'], 'ok', output, queue)
+    if run.status == 'waiting':
+        run.status = 'queued'
+        run.waiting_on = None
+    db.session.commit()
+    if run.status == 'queued':
+        wake([run.id])
+    return run.status
+
+
+# ------------------------------------------------------------------------------ once a minute
+
+def _interrupted(run_id, node_id):
+    return db.session.scalar(select(func.count()).select_from(AiWorkflowRunStep).where(
+        AiWorkflowRunStep.run_id == run_id, AiWorkflowRunStep.node_id == node_id,
+        AiWorkflowRunStep.status == 'interrupted'))
+
+
+def _recover_running(now):
+    """Runs a stopped worker left in `running`: the step it was on goes back to the head of the queue."""
+    stale = db.session.execute(select(AiWorkflowRun).where(
+        AiWorkflowRun.status == 'running',
+        AiWorkflowRun.claimed_at < now - datetime.timedelta(seconds=aw.STALE_RUNNING_SECONDS)
+    ).with_for_update(skip_locked=True)).scalars().all()
+    requeued = []
+    for run in stale:
+        steps = db.session.execute(select(AiWorkflowRunStep).where(
+            AiWorkflowRunStep.run_id == run.id, AiWorkflowRunStep.status == 'running')).scalars().all()
+        queue = list(run.queue or [])
+        lost = None
+        for step in sorted(steps, key=lambda s: -s.seq):
+            step.status, step.error, step.finished_at = 'interrupted', STOPPED_WORKER, now
+            if step.node_type not in aw.REPEATABLE_NODES or _interrupted(run.id, step.node_id) >= aw.NODE_ATTEMPTS:
+                step.error = 'The worker stopped while this step ran; it was not run again.'
+                lost = step.node_id
+            elif step.node_id not in queue:
+                queue.insert(0, step.node_id)
+                run.nodes_run = max(0, run.nodes_run - 1)
+        if lost is not None:
+            _end(run, 'failed', 'The worker stopped while the node %s ran.' % lost, lost)
+            continue
+        run.queue = queue
+        flag_modified(run, 'queue')
+        run.status, run.claimed_at = 'queued', None
+        requeued.append(run.id)
+    return requeued
+
+
+def _recover_waiting(now):
+    """AI steps a stopped AI worker (or a lost message) left: sent again once, then given up."""
+    waiting = db.session.execute(select(AiWorkflowRun, AiWorkflowRunStep).join(
+        AiWorkflowRunStep, AiWorkflowRunStep.id == AiWorkflowRun.waiting_on['step_id'].as_integer()
+    ).where(AiWorkflowRun.status == 'waiting', AiWorkflowRunStep.status == 'running',
+            AiWorkflowRunStep.started_at < now - datetime.timedelta(seconds=aw.STALE_AI_SECONDS))).all()
+    again, given_up = [], []
+    for run, step in waiting:
+        if step.attempts < aw.AI_STEP_ATTEMPTS:
+            step.attempts += 1
+            step.started_at = now
+            again.append((run.id, step.id))
+        else:
+            given_up.append((run.id, step.id))
+    return again, given_up
+
+
+def _prune(now):
+    old = select(AiWorkflowRun.id).where(
+        AiWorkflowRun.status.in_(aw.DONE_RUN_STATUSES),
+        AiWorkflowRun.finished_at < now - datetime.timedelta(days=aw.KEEP_RUN_DAYS)).limit(PRUNE_BATCH)
+    return db.session.execute(delete(AiWorkflowRun).where(AiWorkflowRun.id.in_(old))).rowcount
+
+
+def tick():
+    """What no event asks for: runs and AI steps a stopped worker left, runs whose wake-up message was lost, old runs.
+    Returns the run ids woken."""
+    now = utcnow()
+    if not db.session.execute(sa_text('SELECT pg_try_advisory_xact_lock(CAST(:space AS integer), 0)'),
+                              {'space': _LOCK_SPACE}).scalar():
+        db.session.rollback()
+        return []
+    recovered = _recover_running(now)
+    again, given_up = _recover_waiting(now)
+    _prune(now)
+    queued = db.session.execute(select(AiWorkflowRun.id).where(
+        AiWorkflowRun.status == 'queued', AiWorkflowRun.claimed_at.is_(None)).order_by(AiWorkflowRun.id)
+        .limit(500)).scalars().all()
+    db.session.commit()
+    for run_id, step_id in given_up:
+        _finish_ai(run_id, step_id, error='The AI step was sent %d times and no worker finished it.'
+                   % aw.AI_STEP_ATTEMPTS)
+    for run_id, step_id in again:
+        _send_ai(run_id, step_id)
+    woken = sorted(set(queued) | set(recovered))
+    wake(woken)
+    return woken

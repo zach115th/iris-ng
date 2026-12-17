@@ -24,7 +24,10 @@ Two rules, the ones `business/notifications.py::notify()` follows and for the sa
 - **Nothing here raises.** A save never fails because of a webhook.
 
 The stored row is what counts. Waking a worker is a courtesy: when the broker is down the row waits, and the one-minute
-task (`tasks.py`) finds it. Without a subscriber an event costs one small query.
+task (`tasks.py`) finds it. Without a subscriber, a module hook's event costs two small queries.
+
+The same events start AI workflows (`iris_engine/ai_workflows/triggers.py`): an event goes to the workflows that listen
+to it as well as to the webhooks, with the same payload.
 """
 
 import datetime
@@ -101,6 +104,49 @@ def wake(webhook_ids):
             return
 
 
+def workflows_of(event, conn, guarded=True):
+    """The AI workflows listening to `event`; [] when they cannot be read (an event is never lost for a webhook).
+
+    `guarded` reads them in a savepoint, so that a failure leaves `conn` usable. A caller whose own connection is not
+    read again after a failed lookup passes False and saves the savepoint's two statements (`emit_hook`, on every
+    module hook)."""
+    try:
+        from app.iris_engine.ai_workflows import triggers
+        if not guarded:
+            return triggers.listening(conn, event)
+        with conn.begin_nested():                           # a failure here leaves the connection usable
+            return triggers.listening(conn, event)
+    except Exception:  # noqa: BLE001
+        log.exception('webhooks: the AI workflows listening to %s could not be read', event)
+        return []
+
+
+def _workflow_events(conn):
+    try:
+        from app.iris_engine.ai_workflows import triggers
+        with conn.begin_nested():                           # the caller's own transaction, when a session asks
+            return triggers.wanted_events(conn)
+    except Exception:  # noqa: BLE001
+        log.exception('webhooks: the events AI workflows listen to could not be read')
+        return set()
+
+
+def instance_url_of(conn):
+    return conn.execute(sa_text('SELECT instance_url FROM server_settings ORDER BY id LIMIT 1')).scalar()
+
+
+def hand_to_workflows(batches):
+    """`[(workflows, payloads)]`: start the runs. Never raises."""
+    if not batches:
+        return []
+    try:
+        from app.iris_engine.ai_workflows import triggers
+        return triggers.on_events([(flows, [pl.to_json(p)[0] for p in payloads]) for flows, payloads in batches])
+    except Exception:  # noqa: BLE001
+        log.exception('webhooks: saved events did not reach the AI workflows')
+        return []
+
+
 def _settle_session():
     """A read that failed inside the caller's transaction leaves it unusable. With nothing of the caller's waiting in
     it, start it afresh; otherwise the caller has to see the failure."""
@@ -135,7 +181,8 @@ def remember_deleted(object_type, object_ids):
         if not has_app_context():
             return
         with db.engine.connect() as conn:
-            if conn.execute(_SUBSCRIBERS, {'event': json.dumps([object_type + '.deleted'])}).first() is None:
+            if conn.execute(_SUBSCRIBERS, {'event': json.dumps([object_type + '.deleted'])}).first() is None \
+                    and not workflows_of(object_type + '.deleted', conn, guarded=False):
                 return
         kept = g.setdefault('iris_webhook_deleted', {})
         with db.session.no_autoflush:
@@ -172,10 +219,12 @@ def emit_hook(hook_name, data, case_id=None):
             return 0
         with db.engine.connect() as conn:
             subscribers = conn.execute(_SUBSCRIBERS, {'event': json.dumps([entry.name])}).all()
-        if not subscribers:
-            return 0
+            # unguarded: after a failed lookup (flows == []) this connection is not read again
+            flows = workflows_of(entry.name, conn, guarded=False)
+            if not subscribers and not flows:
+                return 0
+            instance_url = subscribers[0].instance_url if subscribers else instance_url_of(conn)
         actor = pl.current_actor()
-        instance_url = subscribers[0].instance_url
         try:
             found = pl.from_hook(entry, data, case_id, _remembered())
         except Exception as e:  # noqa: BLE001 - an object that cannot be described still happened
@@ -187,7 +236,9 @@ def emit_hook(hook_name, data, case_id=None):
                        'tlp': None, 'data': {}, 'path': None}, None)]
         payloads = [pl.assemble(entry.name, about, actor, instance_url, comment=comment) for about, comment in found]
         report = data.get('file') if entry.object_type == 'report' and isinstance(data, dict) else None
-        return store(subscribers, payloads, report=report)
+        written = store(subscribers, payloads, report=report) if subscribers else 0
+        hand_to_workflows([(flows, payloads)] if flows else [])
+        return written
     except Exception:  # noqa: BLE001
         log.exception(f'webhooks: {hook_name} was not sent to any webhook')
         return 0
@@ -244,6 +295,7 @@ def subscribers_of(event, conn):
 
 
 def wanted_events(conn):
-    """Every event an enabled webhook listens to (one query for a whole commit's worth of events)."""
+    """Every event an enabled webhook or a switched-on AI workflow listens to (two queries for a whole commit's worth
+    of events)."""
     return {row[0] for row in conn.execute(sa_text(
-        'SELECT DISTINCT jsonb_array_elements_text(events) FROM webhook WHERE is_enabled'))}
+        'SELECT DISTINCT jsonb_array_elements_text(events) FROM webhook WHERE is_enabled'))} | _workflow_events(conn)

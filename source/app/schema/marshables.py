@@ -59,6 +59,7 @@ from app.datamgmt.manage.manage_tags_db import add_db_tag
 from app.datamgmt.case.case_iocs_db import get_ioc_links
 from app.datamgmt.case.case_time_db import case_totals_minutes
 from app.iris_engine.access_control.utils import ac_mask_from_val_list
+from app.models import ai_workflow_vocab as _ai_workflow_vocab
 from app.models.models import AnalysisStatus
 from app.models.models import CaseAiArtifact
 from app.models.models import CaseClassification
@@ -1633,6 +1634,11 @@ class ServerSettingsSchema(IrisAutoSchema):
     # Per-feature overrides. {"feature_key": <ai_backend.id>|null}.
     # Missing / null = use the global ai_backend_active_id.
     ai_feature_overrides: Optional[dict] = fields.Dict(required=False, allow_none=True)
+    # iris-ng AI workflows: the switch over all of them (NULL = on) and the day's token budget of all of them.
+    ai_workflows_enabled: Optional[bool] = IrisBoolean(required=False, allow_none=True)
+    ai_workflows_daily_tokens: Optional[int] = fields.Integer(
+        required=False, allow_none=True, strict=True,
+        validate=validate.Range(min=0, max=_ai_workflow_vocab.DAILY_TOKENS_MAX))
 
     # iris-ng v2: mail ingest + SMTP settings (Phase 1). The passwords are
     # WRITE-ONLY: load_only keeps them out of every dump (settings GET, the

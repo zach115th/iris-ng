@@ -421,23 +421,31 @@ def send(notes):
             notes = [n for n in settle(notes) if n.event in wanted] if wanted else []
             if not notes:
                 return 0
-            listening = {name: emit.subscribers_of(name, conn) for name in {n.event for n in notes}}
-        batches = []
+            names = {n.event for n in notes}
+            listening = {name: emit.subscribers_of(name, conn) for name in names}
+            flows = {name: emit.workflows_of(name, conn) for name in names}
+            instance_url = emit.instance_url_of(conn)
+        batches, flow_batches = [], []
         with Session(bind=db.engine) as session:
             for note in notes:
-                subscribers = listening[note.event]
-                if not subscribers:
+                subscribers, workflows = listening[note.event], flows[note.event]
+                if not subscribers and not workflows:
                     continue
                 try:
-                    payload = payload_of(session, note, subscribers[0].instance_url)
+                    payload = payload_of(session, note, instance_url)
                 except Exception:  # noqa: BLE001 - what cannot be described still happened
                     log.exception(f'webhooks: the object of {note.event} could not be described')
                     session.rollback()
                     about = {'object_id': note.ref, 'object_name': None, 'case': None, 'customer': None,
                              'severity': None, 'tlp': None, 'data': {}, 'path': None}
-                    payload = pl.assemble(note.event, about, pl.NOBODY, subscribers[0].instance_url)
-                batches.append((subscribers, [payload]))
-        return emit.store_all(batches)
+                    payload = pl.assemble(note.event, about, pl.NOBODY, instance_url)
+                if subscribers:
+                    batches.append((subscribers, [payload]))
+                if workflows:
+                    flow_batches.append((workflows, [payload]))
+        written = emit.store_all(batches) if batches else 0
+        emit.hand_to_workflows(flow_batches)
+        return written
     except Exception:  # noqa: BLE001
         log.exception('webhooks: saved changes were not sent to any webhook')
         return 0

@@ -32,6 +32,8 @@ from app.blueprints.rest.v2.help import help_blueprint as help_rest_blueprint
 from app.blueprints.rest.v2.tutorials import tutorials_blueprint
 from app.blueprints.rest.v2.case_graph import case_graph_blueprint
 from app.blueprints.rest.v2.webhooks import webhooks_blueprint
+from app.blueprints.rest.v2.ai_workflows import ai_workflows_blueprint
+from app.blueprints.rest.v2.ai_workflows import ai_workflows_manage_blueprint
 
 
 # Create root /api/v2 blueprint
@@ -71,3 +73,5 @@ rest_v2_blueprint.register_blueprint(help_rest_blueprint)
 rest_v2_blueprint.register_blueprint(tutorials_blueprint)
 rest_v2_blueprint.register_blueprint(case_graph_blueprint)
 rest_v2_blueprint.register_blueprint(webhooks_blueprint)
+rest_v2_blueprint.register_blueprint(ai_workflows_manage_blueprint)
+rest_v2_blueprint.register_blueprint(ai_workflows_blueprint)

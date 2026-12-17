@@ -54,6 +54,7 @@ FEATURES = (
     ('ics_draft',               'War-room ICS forms AI pass'),
     ('task_suggester',          'Task suggester (Tasks tab)'),
     ('graph_suggester',         'Relation suggester (Graph tab)'),
+    ('ai_workflows',            'AI workflows (AI steps)'),
 )
 
 # (prompt key = file stem, feature key, label) - grouped by feature, in the order the page lists them.
@@ -94,6 +95,7 @@ PROMPTS = (
     ('ics_draft',                       'ics_draft',               'System prompt'),
     ('task_suggester',                  'task_suggester',          'System prompt'),
     ('graph_suggester',                 'graph_suggester',         'System prompt'),
+    ('ai_workflow_step',                'ai_workflows',            'AI step (each step adds its instructions and reply fields)'),
 )
 
 # Shipped prompt files no code loads (not offered): the single-call executive summary's prompt, replaced by the

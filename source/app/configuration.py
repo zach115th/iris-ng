@@ -282,6 +282,8 @@ class CeleryConfig:
     # Everything else stays on the default 'celery' queue unchanged.
     task_routes = {
         'app.iris_engine.ai.ai_jobs.run_ai_job': {'queue': 'ai_queue'},
+        # an AI workflow's AI step: the AI worker, sent at the lowest priority (analysts' own requests go first)
+        'app.iris_engine.ai_workflows.tasks.task_workflow_ai_step': {'queue': 'ai_queue'},
     }
     # Enable RabbitMQ message priorities (1=high … 9=low) on the AI queue so
     # interactive features (chat) jump ahead of heavy ones (summary).
