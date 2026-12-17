@@ -30,6 +30,15 @@ A Suggest node's suggestion is written in the same commit as the node's end; an 
 as the run's `waiting`. The run waits for the answer (`settle_question`, in the analyst's request) or for the question's
 time to run out (the one-minute task), and leaves the node by `answered` or `timed_out`.
 
+A Delay node makes the run wait until its time (`wait_until`); the one-minute task queues it again (`_delays_due`). A
+test run does not wait. An HTTP request or a Notify node reaches outside the run, so a worker that stops while one runs
+does not run it again: the run fails (REPEATABLE_NODES). A node left by its failure port (FAIL_PORTS: an AI step's
+`error`, an HTTP request's `failed`) with nothing connected to that port fails the run. A Run workflow node starts the
+other workflow's run on its own connection (`triggers.start_run`) and finds it again if a stopped worker makes the node
+run twice.
+
+The one-minute task also fires the schedules that are due (`schedule.py`).
+
 Caps, checked before every node: RUN_NODES_MAX nodes, RUN_AI_STEPS_MAX AI steps, the workflow's tokens per run, the
 day's token budget of all workflows, RUN_WORK_SECONDS_MAX of work. The switch on Server settings and the workflow's own
 switch cancel a run at its next node (a test run ignores the workflow's switch).
@@ -48,7 +57,10 @@ from sqlalchemy.orm.attributes import flag_modified
 from app import app
 from app import db
 from app.iris_engine.ai_workflows import graph as gr
+from app.iris_engine.ai_workflows import http_node as hn
 from app.iris_engine.ai_workflows import notify as nt
+from app.iris_engine.ai_workflows import related as rl
+from app.iris_engine.ai_workflows import schedule as sc
 from app.iris_engine.ai_workflows import steps as st
 from app.iris_engine.ai_workflows import suggest as sg
 from app.models import ai_workflow_vocab as aw
@@ -66,7 +78,35 @@ _broker_down_until = 0.0
 AI_PRIORITY = 1                           # the lowest the AI queue uses: analysts' AI requests go first
 PRUNE_BATCH = 2000
 
-RUNNERS = dict(st.RUNNERS, suggest=sg.run_suggest)
+def run_call(node, run, context):
+    """Run workflow: the other workflow's run on the same case or alert (a test run's is a test run, with its
+    options). The parent goes on whether it started or not: `started`, and `reason` when it did not."""
+    from app.iris_engine.ai_workflows import triggers as tg
+    config = node['config']
+    callee = config.get('workflow')
+    found = db.session.execute(select(AiWorkflowRun.id).where(
+        AiWorkflowRun.parent_run_id == run.id,
+        AiWorkflowRun.trigger_payload['node'].as_string() == node['id'])).scalar()
+    if found is not None:                       # a stopped worker ran this node before: the same run
+        return 'next', {'started': True, 'run_id': found, 'workflow': callee, 'reason': None}
+    if callee is None or callee == run.workflow_id:
+        raise st.StepError('This node names no other workflow.')
+    if (run.chain_depth or 0) + 1 > aw.CHAIN_DEPTH_MAX:
+        return 'next', {'started': False, 'run_id': None, 'workflow': callee, 'reason': 'too_deep'}
+    caller = db.session.get(AiWorkflow, run.workflow_id)
+    name = caller.name if caller is not None else None
+    payload = {'event': 'workflow', 'title': 'Run by the workflow "%s"' % (name or run.workflow_id),
+               'from_workflow': {'id': run.workflow_id, 'name': name}, 'from_run': run.id, 'node': node['id'],
+               'vars': dict(context.get('vars') or {}) if config.get('pass_vars', True) else {}}
+    options = context.get('run') or {}
+    started = tg.start_run(callee, 'workflow', run.entity_type, run.entity_id, payload=payload,
+                           user_id=run.started_by_id, test=run.is_test, parent_run_id=run.id,
+                           depth=(run.chain_depth or 0) + 1, options={k: options.get(k) for k in aw.TEST_OPTIONS})
+    return 'next', {'started': bool(started), 'run_id': started.run_id, 'workflow': callee, 'reason': started.reason}
+
+
+RUNNERS = dict(st.RUNNERS, suggest=sg.run_suggest, http=hn.run_http, notify=nt.run_notify,
+               find_related=rl.run_find_related, run_workflow=run_call)
 NO_LONGER_WAITING = 'gone'               # settle_question(): the question was open, but no run waited for it
 
 CANCELLED_SWITCH = 'AI workflows were switched off on Server settings.'
@@ -80,17 +120,25 @@ def utcnow():
 
 # ------------------------------------------------------------------------------ settings and budgets
 
+def is_on(value):
+    """`server_settings.ai_workflows_enabled` read as the switch: NULL = on."""
+    return value is not False
+
+
+def limit_of(value):
+    """`server_settings.ai_workflows_daily_tokens` read as the day's budget: NULL = the default."""
+    return aw.DAILY_TOKENS_DEFAULT if value is None else int(value)
+
+
 def switched_on(conn=None):
     """The switch on Server settings (NULL = on)."""
     q = sa_text('SELECT ai_workflows_enabled FROM server_settings ORDER BY id LIMIT 1')
-    value = (conn.execute(q) if conn is not None else db.session.execute(q)).scalar()
-    return value is not False
+    return is_on((conn.execute(q) if conn is not None else db.session.execute(q)).scalar())
 
 
 def daily_limit(conn=None):
     q = sa_text('SELECT ai_workflows_daily_tokens FROM server_settings ORDER BY id LIMIT 1')
-    value = (conn.execute(q) if conn is not None else db.session.execute(q)).scalar()
-    return aw.DAILY_TOKENS_DEFAULT if value is None else int(value)
+    return limit_of((conn.execute(q) if conn is not None else db.session.execute(q)).scalar())
 
 
 def day_start(now=None):
@@ -178,8 +226,14 @@ def _record(run, p, node_id, port, output, queued):
         _end(run, 'failed', 'What the nodes gave is larger than %d MB.' % (aw.CONTEXT_MAX // 1048576), node_id)
 
 
-def _error_port_used(p, node_id):
-    return any(p.edges[i]['port'] == 'error' for i in p.out_edges.get(node_id, ()))
+def _port_used(p, node_id, port='error'):
+    return any(p.edges[i]['port'] == port for i in p.out_edges.get(node_id, ()))
+
+
+def _failure_text(node, output):
+    if node['type'] == 'http':
+        return hn.failure_text(output)
+    return (output or {}).get('error') if isinstance(output, dict) else None
 
 
 def _next_step_seq(run_id):
@@ -278,6 +332,9 @@ def drive(run_id):
         if node['type'] == 'ask':
             _start_ask(run, node, step)                         # `waiting` for the answer, or failed
             continue
+        if node['type'] == 'delay':
+            _start_delay(run, p, node, step, queue)             # `waiting` until its time (a test run goes on)
+            continue
         _run_node(run, p, node, step, queue)
     return run.status
 
@@ -303,13 +360,18 @@ def _run_node(run, p, node, step, queue):
         fresh = isinstance(output, dict) and output.get('suggestion') is not None
         output = sg.store_suggestion(run, node['id'], output)   # with the node's end: one commit
         made = output.get('suggestion_id') if fresh else None
-    step.status = 'failed' if error else 'succeeded'
-    step.port, step.output, step.error = port, output, error
+    fail_port = aw.FAIL_PORTS.get(node['type'])
+    left_failing = not error and fail_port is not None and port == fail_port
+    step.status = 'failed' if error or left_failing else 'succeeded'
+    step.port, step.output = port, output
+    step.error = error or (_failure_text(node, output) if left_failing else None)
     step.finished_at = utcnow()
     step.duration_ms = int(elapsed * 1000)
     run.work_seconds = (run.work_seconds or 0) + elapsed
     if error:
         _end(run, 'failed', error, node['id'])
+    elif left_failing and not _port_used(p, node['id'], fail_port):
+        _end(run, 'failed', step.error or 'The node failed.', node['id'])
     elif node['type'] == 'stop':
         _record(run, p, node['id'], None, output, queue)
         if run.status == 'running':
@@ -320,6 +382,8 @@ def _run_node(run, p, node, step, queue):
     db.session.commit()
     if made is not None and not run.is_test:
         _tell(made, node)
+    if node['type'] == 'run_workflow' and isinstance(output, dict) and output.get('run_id'):
+        wake([output['run_id']])
 
 
 def _tell(suggestion_id, node):
@@ -375,6 +439,58 @@ def _start_ask(run, node, step):
     db.session.commit()
     if fresh and not run.is_test:
         _tell(question.id, node)
+
+
+def delay_minutes(config):
+    return (config.get('amount') or 1) * aw.DELAY_UNIT_MINUTES.get(config.get('unit'), 60)
+
+
+def _start_delay(run, p, node, step, queue):
+    """Make the run wait until the node's time. A test run does not wait: the node is left at once."""
+    if not _still_running(run):
+        _interrupt(step, 'The run was cancelled.')
+        db.session.commit()
+        return
+    minutes = delay_minutes(node['config'])
+    now = utcnow()
+    if run.is_test:
+        output = {'waited': False, 'test': True, 'minutes': minutes}
+        step.status, step.port, step.output, step.finished_at, step.duration_ms = 'succeeded', 'next', output, now, 0
+        _record(run, p, node['id'], 'next', output, queue)
+        db.session.commit()
+        return
+    until = now + datetime.timedelta(minutes=minutes)
+    step.input = {'minutes': minutes, 'until': until.replace(microsecond=0).isoformat() + 'Z'}
+    run.status = 'waiting'
+    run.claimed_at = None
+    run.waiting_on = {'kind': 'delay', 'step_id': step.id, 'node': node['id']}
+    run.wait_until = until
+    db.session.commit()
+
+
+def _delays_due(now):
+    """Runs whose Delay is over: the node left by `next`, the run queued (the caller commits and wakes them)."""
+    runs = db.session.execute(select(AiWorkflowRun).where(
+        AiWorkflowRun.status == 'waiting', AiWorkflowRun.waiting_on['kind'].as_string() == 'delay',
+        AiWorkflowRun.wait_until <= now).order_by(AiWorkflowRun.wait_until, AiWorkflowRun.id).limit(500)
+        .with_for_update(skip_locked=True)).scalars().all()
+    woken = []
+    for run in runs:
+        waiting = run.waiting_on or {}
+        p = gr.plan(version_graph(run.workflow_id, run.version) or {})
+        node_id = waiting.get('node')
+        step = db.session.get(AiWorkflowRunStep, waiting.get('step_id'))
+        if node_id not in p.nodes:
+            _end(run, 'failed', 'The node %s is not in the workflow.' % node_id, node_id)
+            continue
+        output = {'waited': True, 'minutes': delay_minutes(p.nodes[node_id]['config'])}
+        if step is not None and step.status == 'running':
+            step.status, step.port, step.output, step.finished_at = 'succeeded', 'next', output, now
+        _record(run, p, node_id, 'next', output, list(run.queue or []))
+        if run.status == 'waiting':
+            run.status, run.waiting_on, run.wait_until = 'queued', None, None
+            woken.append(run.id)
+    return woken
 
 
 def _ask_failed(run, node, step, error):
@@ -450,7 +566,7 @@ def _ai_failed(run, p, node, step, error, queue, tokens):
     step.status, step.error, step.port = 'failed', error, 'error'
     step.finished_at = utcnow()
     step.tokens = tokens
-    if _error_port_used(p, node['id']):
+    if _port_used(p, node['id'], 'error'):
         _record(run, p, node['id'], 'error', {'error': error}, queue)
         if run.status in ('running', 'waiting'):
             run.status = 'running' if run.claimed_at is not None else 'queued'
@@ -700,16 +816,18 @@ def _prune(now):
 
 
 def tick():
-    """What no event asks for: runs and AI steps a stopped worker left, runs whose wake-up message was lost, old runs.
-    Returns the run ids woken."""
+    """What no event asks for: schedules that are due, Delays that are over, runs and AI steps a stopped worker left,
+    runs whose wake-up message was lost, old runs. Returns the run ids woken."""
     now = utcnow()
     if not db.session.execute(sa_text('SELECT pg_try_advisory_xact_lock(CAST(:space AS integer), 0)'),
                               {'space': _LOCK_SPACE}).scalar():
         db.session.rollback()
         return []
+    schedules = sc.claim_due(now) if switched_on() else []
     recovered = _recover_running(now)
     again, given_up = _recover_waiting(now)
     due = _questions_due(now)
+    delayed = _delays_due(now)
     _prune(now)
     queued = db.session.execute(select(AiWorkflowRun.id).where(
         AiWorkflowRun.status == 'queued', AiWorkflowRun.claimed_at.is_(None)).order_by(AiWorkflowRun.id)
@@ -724,6 +842,9 @@ def tick():
                    % aw.AI_STEP_ATTEMPTS)
     for run_id, step_id in again:
         _send_ai(run_id, step_id)
-    woken = sorted(set(queued) | set(recovered))
+    fired = []
+    for workflow_id, schedule in schedules:
+        fired += sc.fire(workflow_id, schedule, now)
+    woken = sorted(set(queued) | set(recovered) | set(delayed) | set(fired))
     wake(woken)
     return woken

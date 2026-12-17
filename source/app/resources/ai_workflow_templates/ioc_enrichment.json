@@ -1,0 +1,51 @@
+{
+  "format": "iris-ng-ai-workflow/1",
+  "order": 5,
+  "name": "IOC enrichment over HTTP",
+  "description": "On a new IOC that is not TLP:RED or TLP:AMBER+STRICT: ask a lookup service you set up (its address and token in the HTTP request node), let the AI step summarise its answer, and suggest a note and case tags when the IOC looks malicious or suspicious.",
+  "settings": {"dedup_minutes": 60, "runs_per_hour": 30, "skip_while_active": false},
+  "graph": {
+    "format": "iris-ng-ai-workflow/1",
+    "nodes": [
+      {"id": "trigger", "type": "trigger", "x": 0, "y": 120, "label": null,
+       "config": {"events": ["ioc.created"],
+                  "condition": {"field": "tlp", "operator": "not_in", "value": ["red", "amber+strict"]},
+                  "manual": false, "manual_label": null, "schedule": null, "called": false}},
+      {"id": "lookup", "type": "http", "x": 240, "y": 120, "label": "Ask the lookup service",
+       "config": {"method": "GET", "url": "https://lookup.example.org/api/v1/indicators/{{ trigger.object_name }}",
+                  "headers": [{"name": "Accept", "value": "application/json", "secret": false}],
+                  "body": "", "content_type": "application/json", "auth": "bearer", "username": null,
+                  "password": "", "timeout": 15, "verify_tls": true, "use_proxy": true}},
+      {"id": "assess", "type": "ai", "x": 480, "y": 120, "label": "Summarise the answer",
+       "config": {
+         "instructions": "An IOC was added to this case: {{ trigger.object_name }}. The data holds what a lookup service answered about it (the HTTP request node's reply). Summarise in two or three sentences what the answer says, give a verdict, and propose up to three case tags that follow from it (lowercase and short). When the answer says nothing useful, the verdict is unknown and there are no tags.",
+         "fields": [
+           {"name": "verdict", "type": "choice", "required": true, "description": "What the answer says of the IOC",
+            "choices": ["malicious", "suspicious", "benign", "unknown"]},
+           {"name": "summary", "type": "text", "required": true, "description": "Two or three sentences"},
+           {"name": "tags", "type": "list", "required": false, "description": "Up to three case tags"}
+         ],
+         "data_from": ["lookup"], "max_tokens": 4000}},
+      {"id": "worth_it", "type": "condition", "x": 720, "y": 120, "label": "Malicious or suspicious?",
+       "config": {"condition": {"field": "nodes.assess.output.verdict", "operator": "in",
+                                "value": ["malicious", "suspicious"]}}},
+      {"id": "tag", "type": "suggest", "x": 960, "y": 120, "label": "Suggest a note and tags",
+       "config": {"title": "Lookup of {{ trigger.object_name }}: {{ nodes.assess.output.verdict }}",
+                  "rationale": "{{ nodes.assess.output.summary }}", "confidence": "", "severity": null,
+                  "actions": [
+                    {"type": "add_note", "args": {"title": "Lookup of {{ trigger.object_name }}",
+                                                  "content": "{{ nodes.assess.output.summary }}",
+                                                  "folder": "AI suggestions"}},
+                    {"type": "add_case_tags", "args": {"tags": "{{ nodes.assess.output.tags | tojson }}"}}
+                  ],
+                  "only_when": {"field": "nodes.assess.output.tags", "operator": "exists", "value": null},
+                  "notify": "owner"}}
+    ],
+    "edges": [
+      {"from": "trigger", "port": "next", "to": "lookup"},
+      {"from": "lookup", "port": "ok", "to": "assess"},
+      {"from": "assess", "port": "ok", "to": "worth_it"},
+      {"from": "worth_it", "port": "yes", "to": "tag"}
+    ]
+  }
+}

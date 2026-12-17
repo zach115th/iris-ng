@@ -22,6 +22,10 @@ engine calls `suggestion_made()` after the commit that wrote the suggestion or q
 people are found by the server, then kept only when they may see it: a suggestion is shown to a person who can open
 its case or alert and everything it cites (`ai_suggestions.Viewer`), and a notification about one they could not see
 would tell them it exists. Nothing here raises: a suggestion stays made whoever is told.
+
+The Notify node (`run_notify`) sends a message of its own about the run's case or alert, to the people it names who
+can open it. It runs inside the node: a worker that stops while it runs does not send it again (the engine fails the
+run instead).
 """
 
 from sqlalchemy import select
@@ -43,19 +47,26 @@ def _clip(text, limit=_TEXT_MAX):
 
 def people(s, who):
     """The user ids `who` names for this suggestion, before anyone's access is asked."""
+    if s.case_id is not None:
+        return people_of('case', s.case_id, who)
+    return people_of('alert', s.alert_id, who)
+
+
+def people_of(entity_type, entity_id, who):
+    """The user ids `who` names for a case or an alert, before anyone's access is asked."""
     from app.models.alerts import Alert
     from app.models.authorization import CaseAnalystLink
     from app.models.cases import Cases
     if who not in ('owner', 'assignees'):
         return []
-    if s.case_id is not None:
-        owner = db.session.scalar(select(Cases.owner_id).where(Cases.case_id == s.case_id))
+    if entity_type == 'case':
+        owner = db.session.scalar(select(Cases.owner_id).where(Cases.case_id == entity_id))
         out = [owner] if owner is not None else []
         if who == 'assignees':
-            out += db.session.scalars(select(CaseAnalystLink.user_id).where(CaseAnalystLink.case_id == s.case_id)
+            out += db.session.scalars(select(CaseAnalystLink.user_id).where(CaseAnalystLink.case_id == entity_id)
                                       .order_by(CaseAnalystLink.user_id)).all()
     else:
-        owner = db.session.scalar(select(Alert.alert_owner_id).where(Alert.alert_id == s.alert_id))
+        owner = db.session.scalar(select(Alert.alert_owner_id).where(Alert.alert_id == entity_id))
         out = [owner] if owner is not None else []
     seen = []
     for uid in out:
@@ -108,3 +119,52 @@ def suggestion_made(suggestion_id, who):
         db.session.rollback()
         log.exception(f'ai workflows: nobody could be told of suggestion {suggestion_id}')
         return 0
+
+
+# ------------------------------------------------------------------------------ the Notify node
+
+def told_of(entity_type, entity_id, who, user_ids):
+    """(the people a Notify node tells, how many it named who could not open the case or alert)."""
+    from app.business.ai_suggestions import Viewer
+    named = people_of(entity_type, entity_id, who)
+    for uid in user_ids or []:
+        if uid not in named:
+            named.append(uid)
+    told, left_out = [], 0
+    for uid in named:
+        viewer = Viewer.of_user(uid)
+        if viewer is not None and viewer.can_open(entity_type, entity_id):
+            told.append(uid)
+        else:
+            left_out += 1
+    return told, left_out
+
+
+def run_notify(node, run, context):
+    """A message about the run's case or alert to the people the node names who can open it. It changes no record. A
+    test run tells nobody unless its dialog allowed it."""
+    from app.iris_engine.ai_workflows import steps as st
+    config = node['config']
+    title = ' '.join(st.render(config.get('title'), context, 'title', limit=aw.VALUE_MAX).split())
+    if not title:
+        raise st.StepError('The title is empty once filled in.')
+    title = _clip(title, aw.TITLE_MAX)
+    body = st.render(config.get('body'), context, 'message', limit=aw.VALUE_MAX).strip()
+    if len(body) > aw.MESSAGE_BODY_MAX:
+        body = body[:aw.MESSAGE_BODY_MAX - 1] + '…'
+    told, left_out = told_of(run.entity_type, run.entity_id, config.get('to'), config.get('users'))
+    out = {'title': title, 'body': body or None, 'told': told, 'left_out': left_out}
+    if run.is_test and (context.get('run') or {}).get('allow_notify') is not True:
+        return 'next', dict(out, sent=False, test=True)
+    if not told:
+        return 'next', dict(out, sent=False)
+    from app.business.notifications import notify
+    from app.models.models import AiWorkflow
+    workflow = db.session.get(AiWorkflow, run.workflow_id)
+    origin = 'From the AI workflow "%s".' % _clip(workflow.name, 128) if workflow is not None else None
+    entity = context.get('entity') or {}
+    written = notify(aw.NOTIFY_EVENT, told, title, body='\n\n'.join(t for t in (body, origin) if t) or None,
+                     object_type=run.entity_type, object_id=run.entity_id,
+                     case_id=run.entity_id if run.entity_type == 'case' else None, url=entity.get('path'),
+                     keep_actor=True)
+    return 'next', dict(out, sent=True, written=written)

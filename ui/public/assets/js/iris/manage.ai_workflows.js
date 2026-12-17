@@ -5,8 +5,10 @@
  * data: {field, problems}}; a POST carries csrf_token in its JSON body). The page embeds the vocabulary and the global
  * settings (#iris-awf-data). `?workflow=<id>|new&tab=<tab>&run=<id>` opens the editor where it was. The graph is
  * IrisWorkflowEditor's; after each change the server checks it (POST /check, a moment later): what it finds is what
- * the editor marks. Import and Duplicate open an unsaved editor: nothing is stored, and nothing runs, until Save, and a
- * workflow starts switched off. Everything reaches markup through esc(); ids through num(); choices through tables.
+ * the editor marks. New (blank or from a built-in template, GET /templates), Import and Duplicate open an unsaved editor:
+ * nothing is stored, and nothing runs, until Save, and a workflow starts switched off; a copy or an export never carries
+ * an HTTP request's secrets. The editor offers the people GET /users lists and the other workflows of the list.
+ * Everything reaches markup through esc(); ids through num(); choices through tables.
  */
 (function () {
     'use strict';
@@ -23,7 +25,7 @@
     var S = {el: null, V: null, byEvent: {}, skipLabel: {}, settings: null, canAdmin: false, rows: [], view: 'list', w: null, form: null,
         saved: null, tab: 'graph', ed: null, needFit: false, problems: [], check: {seq: 0, timer: null, state: 'idle'}, notice: null,
         busy: false, versions: {rows: null, view: null, ed: null}, runs: {status: '', rows: null, more: false, open: null, detail: null, timer: null, seq: 0},
-        test: null};
+        test: null, people: null, templates: null, pick: null, wfKey: ''};
 
     /* ------------------------------------------------------------------ small things */
     function esc(s) {
@@ -106,8 +108,11 @@
     function startsOn(w) {
         var parts = w.trigger_events.slice(0, 2).map(eventLabel), rest = w.trigger_events.length - parts.length;
         var t = parts.join(', ') + (rest > 0 ? ' and ' + rest + ' more' : '');
+        if (w.schedule_text) { t += (t ? '; ' : '') + w.schedule_text; }
         if (w.manual_enabled) { t += (t ? '; ' : '') + 'by hand'; }
-        return t ? '<span title="' + esc(w.trigger_events.map(eventLabel).join(', ')) + '">' + esc(t) + '</span>' : '<span class="iris-awf-muted">Nothing yet</span>';
+        if (w.called_enabled) { t += (t ? '; ' : '') + 'by another workflow'; }
+        var next = w.is_enabled && w.schedule_next_at ? '<div class="iris-awf-small iris-awf-muted">Next: ' + esc(when(w.schedule_next_at)) + '</div>' : '';
+        return t ? '<span title="' + esc(w.trigger_events.map(eventLabel).join(', ')) + '">' + esc(t) + '</span>' + next : '<span class="iris-awf-muted">Nothing yet</span>';
     }
     function lastRun(w) {
         var r = w.last_run;
@@ -133,7 +138,7 @@
             '<label class="iris-awf-gl" for="awf-global-on"><input type="checkbox" role="switch" class="iris-awf-switch" id="awf-global-on"' +
             (st.enabled ? ' checked' : '') + (S.canAdmin ? '' : ' disabled title="Server administrators switch this"') + '> AI workflows ' +
             (st.enabled ? 'run' : '<strong>are paused</strong>: no workflow starts') + '</label>' +
-            '<span class="iris-awf-small">AI tokens today: <strong>' + esc(thousands(st.tokens_today)) + '</strong> of ' +
+            (window.IrisHelp ? IrisHelp.icon('ai_workflows.budget') : '') + '<span class="iris-awf-small">AI tokens today: <strong>' + esc(thousands(st.tokens_today)) + '</strong> of ' +
             (st.daily_tokens ? esc(thousands(st.daily_tokens)) : 'no budget (0: nothing runs AI steps)') + '</span>' +
             (S.canAdmin ? '<span class="iris-awf-gl2"><label for="awf-daily" class="iris-awf-small">Daily budget</label>' +
                 '<input type="number" class="form-control form-control-sm iris-awf-num" id="awf-daily" min="' + dt[0] + '" max="' + dt[2] + '" step="1000" value="' +
@@ -141,7 +146,7 @@
     }
     function drawList() {
         var rows = S.rows || [];
-        var html = '<div class="iris-awf-top"><div><h1 class="iris-awf-h">AI workflows</h1><p class="iris-awf-muted iris-awf-lead">Workflows run on IRIS events or by hand, ' +
+        var html = '<div class="iris-awf-top"><div><h1 class="iris-awf-h">AI workflows' + (window.IrisHelp ? IrisHelp.icon('ai_workflows.workflow') : '') + '</h1><p class="iris-awf-muted iris-awf-lead">Workflows run on IRIS events or by hand, ' +
             'read a case or an alert, ask the AI and leave suggestions an analyst accepts or dismisses. Nothing changes until somebody accepts.</p></div>' +
             '<div class="iris-awf-acts"><button type="button" class="btn btn-sm btn-primary" data-act="new">New workflow</button>' +
             '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="import">Import…</button>' +
@@ -179,10 +184,29 @@
             if (!res.ok) { if (S.view === 'list') { S.el.innerHTML = '<div class="iris-awf-panel iris-awf-none text-danger">' + esc(errText(res)) + '</div>'; } return; }
             S.rows = res.j.workflows || [];
             S.settings = res.j.settings || S.settings;
+            var names = {};
+            S.rows.forEach(function (w) { if (num(w.id) !== null) { names[String(num(w.id))] = String(w.name); } });
+            S.V.workflow_names = names;
+            var key = JSON.stringify(otherWorkflows());
+            if (key !== S.wfKey) { S.wfKey = key; if (S.ed) { S.ed.refresh(); } }
             if (S.view === 'list') { drawList(); }
         });
     }
     function rowOf(id) { return (S.rows || []).filter(function (w) { return num(w.id) === id; })[0] || null; }
+    function otherWorkflows() {
+        return (S.rows || []).filter(function (w) { return num(w.id) !== null; }).map(function (w) {
+            return {id: num(w.id), name: String(w.name), called_enabled: w.called_enabled === true, is_enabled: w.is_enabled === true};
+        });
+    }
+    function loadPeople() {
+        if (S.people !== null) { return; }
+        api('GET', '/users').then(function (res) {
+            S.people = res.ok && Array.isArray(res.j.users) ? res.j.users.filter(function (u) { return u && num(u.id) !== null; }).map(function (u) {
+                return {id: num(u.id), name: String(u.name || ''), login: String(u.login || '')};
+            }) : [];
+            if (S.ed) { S.ed.refresh(); }
+        });
+    }
 
     /* ------------------------------------------------------------------ the editor */
     function defaultsForm() {
@@ -262,7 +286,9 @@
             '<div role="tabpanel" id="awf-pane-settings" aria-labelledby="awf-tab-settings" class="iris-awf-pane"' + (S.tab === 'settings' ? '' : ' hidden') + '></div>' +
             '<div role="tabpanel" id="awf-pane-versions" aria-labelledby="awf-tab-versions" class="iris-awf-pane"' + (S.tab === 'versions' ? '' : ' hidden') + '></div>' +
             '<div role="tabpanel" id="awf-pane-runs" aria-labelledby="awf-tab-runs" class="iris-awf-pane"' + (S.tab === 'runs' ? '' : ' hidden') + '></div>';
-        S.ed = window.IrisWorkflowEditor.create(q('.iris-awf-edhost'), {vocab: S.V, graph: graph, onChange: graphChanged, onMessage: function (t) { toast(false, t); }});
+        S.ed = window.IrisWorkflowEditor.create(q('.iris-awf-edhost'), {vocab: S.V, graph: graph, onChange: graphChanged, onMessage: function (t) { toast(false, t); },
+            people: function () { return S.people; }, workflows: otherWorkflows, selfId: function () { return S.w ? num(S.w.id) : null; }});
+        loadPeople();
         S.problems = problems === null ? C.check(S.ed.graph(), S.V) : problems;
         S.check.state = problems === null ? 'local' : 'server';
         S.ed.setProblems(S.problems);
@@ -298,12 +324,13 @@
         drawHead();
         scheduleCheck(500);
     }
+    function checkBody() { return {graph: S.ed.graph(), workflow_id: S.w ? num(S.w.id) : null}; }
     function scheduleCheck(delay) {
         clearTimeout(S.check.timer);
         var seq = ++S.check.seq;
         S.check.timer = setTimeout(function () {
             if (!S.ed) { return; }
-            api('POST', '/check', {graph: S.ed.graph()}).then(function (res) {
+            api('POST', '/check', checkBody()).then(function (res) {
                 if (seq !== S.check.seq || !S.ed) { return; }
                 if (!res.ok) { S.check.state = 'failed'; drawProblems(); return; }
                 S.problems = res.j.problems || [];
@@ -350,7 +377,7 @@
             (limits('description') || 2000) + '">' + esc(f.description) + '</textarea></div>' +
             '<div class="iris-awf-fld"><label class="iris-awf-check" for="awf-s-is_enabled"><input type="checkbox" role="switch" class="iris-awf-switch" id="awf-s-is_enabled" data-s="is_enabled"' +
             (f.is_enabled ? ' checked' : '') + '> Switched on</label><div class="iris-awf-hint2">Applied when you save. A workflow with something left to finish cannot be switched on.</div></div>' +
-            '<div class="iris-awf-cols3">' +
+            '<div class="iris-awf-lbl">Limits' + (window.IrisHelp ? IrisHelp.icon('ai_workflows.limits') : '') + '</div><div class="iris-awf-cols3">' +
             '<div class="iris-awf-fld"><label for="awf-s-runs_per_hour">Runs per hour</label><input type="number" class="form-control form-control-sm" id="awf-s-runs_per_hour" data-s="runs_per_hour" min="' +
             r[0] + '" max="' + r[2] + '" step="1" value="' + esc(f.runs_per_hour) + '"><div class="iris-awf-hint2">More are skipped. ' + r[0] + ' to ' + r[2] + '.</div></div>' +
             '<div class="iris-awf-fld"><label for="awf-s-tokens_per_run">AI tokens per run</label><input type="number" class="form-control form-control-sm" id="awf-s-tokens_per_run" data-s="tokens_per_run" min="' +
@@ -651,9 +678,10 @@
         var wrap = document.createElement('div');
         wrap.className = 'iris-awf-modal';
         wrap.innerHTML = '<div class="iris-awf-dialog" role="dialog" aria-modal="true" aria-labelledby="awf-test-h">' +
-            '<h2 class="iris-awf-h2" id="awf-test-h">Test run</h2>' +
+            '<h2 class="iris-awf-h2" id="awf-test-h">Test run' + (window.IrisHelp ? IrisHelp.icon('ai_workflows.test_run') : '') + '</h2>' +
             '<p class="iris-awf-small">Runs the saved version on a case or an alert you can open, switched off or not. What it suggests stays with the run, marked Test; ' +
-            'nobody is told and nothing changes. Its AI steps count against the day\'s budget.</p>' +
+            'nobody is told and nothing changes. A Delay does not wait. Its AI steps count against the day\'s budget.</p>' +
+            testOptions() +
             (dirty() ? '<p class="iris-awf-note">You have unsaved changes: Start saves them first.</p>' : '') +
             '<div class="iris-awf-fld" role="radiogroup" aria-label="Run it on"><label class="iris-awf-check"><input type="radio" name="awf-test-kind" value="case" checked> A case</label> ' +
             '<label class="iris-awf-check"><input type="radio" name="awf-test-kind" value="alert"> An alert</label></div>' +
@@ -678,6 +706,18 @@
         });
         wrap.querySelector('#awf-test-q').focus();
         findTargets();
+    }
+    function testOptions() {
+        var nodes = S.ed ? S.ed.graph().nodes : [];
+        var has = function (type) { return nodes.some(function (n) { return n.type === type; }); };
+        var html = '';
+        if (has('http')) {
+            html += '<label class="iris-awf-check"><input type="checkbox" data-allow="http"> Send the HTTP requests (otherwise each is only built and shown)</label>';
+        }
+        if (has('notify')) {
+            html += '<label class="iris-awf-check"><input type="checkbox" data-allow="notify"> Send the Notify messages (otherwise nobody is told)</label>';
+        }
+        return html ? '<div class="iris-awf-fld">' + html + '</div>' : '';
     }
     function closeTest() {
         if (!S.test) { return; }
@@ -739,12 +779,15 @@
         start.disabled = true;
         var err = t.el.querySelector('.iris-awf-err');
         err.hidden = true;
+        /* a disabled button loses the focus: it goes back to Start, inside the dialog, so Escape and Tab still work */
+        function refused(text) { start.disabled = false; err.textContent = text; err.hidden = false; start.focus(); }
         (dirty() ? save() : Promise.resolve(true)).then(function (ok) {
-            if (!ok || !S.test) { if (S.test) { start.disabled = false; err.textContent = 'The workflow could not be saved: see the message.'; err.hidden = false; } return null; }
-            return api('POST', '/' + num(S.w.id) + '/test', {entity_type: t.kind, entity_id: t.chosen.id});
+            if (!ok || !S.test) { if (S.test) { refused('The workflow could not be saved: see the message.'); } return null; }
+            var allow = function (k) { var x = t.el.querySelector('[data-allow="' + k + '"]'); return !!(x && x.checked); };
+            return api('POST', '/' + num(S.w.id) + '/test', {entity_type: t.kind, entity_id: t.chosen.id, allow_http: allow('http'), allow_notify: allow('notify')});
         }).then(function (res) {
             if (!res || !S.test) { return; }
-            if (!res.ok) { start.disabled = false; err.textContent = errText(res); err.hidden = false; return; }
+            if (!res.ok) { refused(errText(res)); return; }
             var runId = num(res.j.run_id);
             closeTest();
             S.runs.rows = null;
@@ -755,6 +798,66 @@
             showTab('runs');
             toast(true, 'Test run #' + runId + ' started.');
         });
+    }
+
+    /* ------------------------------------------------------------------ New: blank or from a template */
+    function openNew(opener) {
+        closePick();
+        var wrap = document.createElement('div');
+        wrap.className = 'iris-awf-modal';
+        wrap.innerHTML = '<div class="iris-awf-dialog" role="dialog" aria-modal="true" aria-labelledby="awf-new-h">' +
+            '<h2 class="iris-awf-h2" id="awf-new-h">New workflow' + (window.IrisHelp ? IrisHelp.icon('ai_workflows.templates') : '') + '</h2>' +
+            '<p class="iris-awf-small">Start from nothing or from a built-in template. Either opens in the editor, not saved and switched off until you choose.</p>' +
+            '<div class="iris-awf-tpls" role="list"><button type="button" class="iris-awf-tpl" data-tpl="" role="listitem"><strong>Blank</strong>' +
+            '<span class="iris-awf-small iris-awf-muted">A trigger and nothing else.</span></button>' +
+            '<div class="iris-awf-muted iris-awf-small" data-tpl-loading>Loading the templates&hellip;</div></div>' +
+            '<div class="iris-awf-acts"><button type="button" class="btn btn-sm btn-outline-secondary" data-pick-close>Cancel</button></div></div>';
+        document.body.appendChild(wrap);
+        S.pick = {el: wrap, opener: opener || null};
+        wrap.addEventListener('click', onPickClick);
+        wrap.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') { ev.preventDefault(); closePick(); return; }
+            if (ev.key === 'Tab') {
+                var f = Array.prototype.slice.call(wrap.querySelectorAll('button:not([disabled])'));
+                if (!f.length) { return; }
+                if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f[f.length - 1].focus(); }
+                else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
+            }
+        });
+        wrap.querySelector('[data-tpl=""]').focus();
+        (S.templates ? Promise.resolve({ok: true, j: {templates: S.templates}}) : api('GET', '/templates')).then(function (res) {
+            if (!S.pick || S.pick.el !== wrap) { return; }
+            var holder = wrap.querySelector('[data-tpl-loading]');
+            if (!res.ok) { holder.textContent = 'The templates could not be read: ' + errText(res); return; }
+            S.templates = Array.isArray(res.j.templates) ? res.j.templates : [];
+            holder.outerHTML = S.templates.map(function (t, i) {
+                var open = (t.problems || []).filter(function (p) { return p.level !== 'warning'; }).length;
+                return '<button type="button" class="iris-awf-tpl" data-tpl="' + i + '" role="listitem"><strong>' + esc(t.name) + '</strong>' +
+                    '<span class="iris-awf-small iris-awf-muted">' + esc(t.description || '') + '</span>' +
+                    (open ? '<span class="iris-awf-small iris-awf-warn">Needs ' + esc(plural(open, 'setting', 'settings')) + ' before it can be switched on.</span>' : '') + '</button>';
+            }).join('');
+        });
+    }
+    function closePick() {
+        if (!S.pick) { return; }
+        var p = S.pick;
+        S.pick = null;
+        if (p.el.parentNode) { p.el.parentNode.removeChild(p.el); }
+        if (p.opener && p.opener.isConnected) { p.opener.focus(); }
+    }
+    function onPickClick(ev) {
+        if (!S.pick) { return; }
+        if (ev.target === S.pick.el || ev.target.closest('[data-pick-close]')) { closePick(); return; }
+        var b = ev.target.closest('[data-tpl]');
+        if (!b) { return; }
+        var key = b.getAttribute('data-tpl');
+        var t = key === '' ? null : (S.templates || [])[num(key)];
+        S.pick.opener = null;
+        closePick();
+        if (!t) { openEditor(null, 'graph'); return; }
+        openPrefilled({name: String(t.name || ''), description: String(t.description || ''), settings: t.settings || {},
+            graph: {nodes: C.clone((t.graph || {}).nodes || []), edges: C.clone((t.graph || {}).edges || [])}},
+            'From the template "' + t.name + '", not saved yet. Read each node, then Save: it stays switched off until you switch it on.');
     }
 
     /* ------------------------------------------------------------------ import, duplicate */
@@ -781,10 +884,14 @@
     function duplicate(id) {
         api('GET', '/' + id).then(function (res) {
             if (!res.ok) { toast(false, errText(res)); return; }
-            var w = res.j;
+            var w = res.j, g = w.graph || {nodes: [], edges: []};
+            var secrets = (g.nodes || []).some(function (n) {
+                return n && n.type === 'http' && n.config && (n.config.password || (n.config.headers || []).some(function (h) { return h && h.secret && h.value; }));
+            });
             openPrefilled({name: ('Copy of ' + w.name).slice(0, limits('name') || 128), description: w.description || '',
                 settings: {runs_per_hour: w.runs_per_hour, tokens_per_run: w.tokens_per_run, dedup_minutes: w.dedup_minutes, skip_while_active: w.skip_while_active},
-                graph: w.graph || {nodes: [], edges: []}}, 'A copy of "' + w.name + '", not saved yet. Save keeps it, switched off.');
+                graph: {nodes: C.withoutSecrets(C.clone(g.nodes || [])), edges: C.clone(g.edges || [])}},
+                'A copy of "' + w.name + '", not saved yet. Save keeps it, switched off.' + (secrets ? ' Its HTTP passwords, tokens and secret headers are not copied: enter them again.' : ''));
         });
     }
 
@@ -794,6 +901,7 @@
             if (!yes) { return; }
             stopRunTimer();
             closeTest();
+            closePick();
             if (S.ed) { S.ed.destroy(); S.ed = null; }
             if (S.versions.ed) { S.versions.ed.destroy(); S.versions.ed = null; }
             S.view = 'list';
@@ -808,7 +916,7 @@
         var b = ev.target.closest('button, a[data-act]');
         if (!b || !S.el.contains(b)) { return; }
         var act = b.getAttribute('data-act');
-        if (act === 'new') { openEditor(null, 'graph'); return; }
+        if (act === 'new') { openNew(b); return; }
         if (act === 'import') { var inp = q('#awf-import'); if (inp) { inp.value = ''; inp.click(); } return; }
         if (act === 'refresh') { loadList(); return; }
         if (act === 'budget') {
@@ -824,7 +932,7 @@
         if (act === 'back') { backToList(); return; }
         if (act === 'save') { save(); return; }
         if (act === 'validate') {
-            api('POST', '/check', {graph: S.ed.graph()}).then(function (res) {
+            api('POST', '/check', checkBody()).then(function (res) {
                 if (!res.ok) { toast(false, errText(res)); return; }
                 S.problems = res.j.problems || [];
                 S.check.state = 'server';

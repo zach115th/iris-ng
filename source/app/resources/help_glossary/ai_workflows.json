@@ -1,0 +1,96 @@
+{
+  "group": "AI workflows",
+  "order": 122,
+  "terms": {
+    "ai_workflows.workflow": {
+      "title": "AI workflow",
+      "text": "A chain of steps IRIS runs on one case or alert: it reads data, asks the AI, decides, and leaves suggestions an analyst accepts or dismisses. A workflow never changes a case or an alert by itself: what it proposes is done only when somebody accepts it, with that person's own access.\n\nA workflow starts switched off. Server administrators and the groups given AI workflows manage build them; every run is listed under its Runs tab.",
+      "aka": ["automation", "playbook", "workflow", "node", "graph", "suggestions"]
+    },
+    "ai_workflows.trigger": {
+      "title": "Trigger",
+      "text": "What starts a run. Any of four, together:\n\nEvents: something saved in IRIS, such as a new alert or a case update, optionally only when the event matches a condition.\n\nA schedule: on the open cases or alerts that match, at set times.\n\nBy hand: from the Suggestions panel and the item menus of a case or an alert.\n\nAnother workflow: its Run workflow node.\n\nBefore a run starts IRIS checks the workflow is on, the per-hour cap, the day's token budget, and that the same case or alert did not start it moments ago.",
+      "aka": ["event", "start", "manual", "called"]
+    },
+    "ai_workflows.schedule": {
+      "title": "Schedule",
+      "text": "Runs the workflow every few minutes or hours (counted from midnight UTC), or every day at a time in UTC, once for each open case or open alert that matches the condition.\n\nCases idle longest and alerts oldest come first, up to the number you set each time it fires. A run reads the matching values as trigger.record, for example trigger.record.idle_days.\n\nA schedule only fires while the workflow is switched on.",
+      "aka": ["cron", "daily", "every", "timer", "stale"]
+    },
+    "ai_workflows.gather": {
+      "title": "Gather data",
+      "text": "Reads the run's case or alert for the AI step: details, IOCs, assets, tasks, notes, timeline, evidence and more for a case; the alert, its IOCs, assets, cluster and similar alerts for an alert. Each part is capped in size.\n\nTLP:RED IOCs are left out unless you untick it. The data is sent to the AI backend chosen for AI workflows, so read what your backend's terms allow.",
+      "aka": ["read", "context", "data"]
+    },
+    "ai_workflows.find_related": {
+      "title": "Find related",
+      "text": "Lists other cases and recent alerts that share IOC values or asset names with the run's case or alert, ranked by how much they share. By default only the same customer, and only open cases.\n\nThe run's own case or alert is left out, and TLP:RED IOCs are not matched on unless you untick it. An AI step reads the list as data: an alert triage can then suggest merging into one of those cases.",
+      "aka": ["correlate", "similar", "shared iocs", "merge candidates"]
+    },
+    "ai_workflows.ai_step": {
+      "title": "AI step",
+      "text": "Sends your instructions and the data read before it to the AI, and asks for a reply holding the fields you list (a verdict, a title, a list of tags). A reply that does not hold them leaves by \"error\".\n\nLater nodes read the fields as nodes.<id>.output.<field>. The reply budget counts the model's thinking too; the run's and the day's token limits apply.",
+      "aka": ["llm", "model", "prompt", "reply fields"]
+    },
+    "ai_workflows.condition": {
+      "title": "Condition",
+      "text": "Sends the run one way or the other: by \"yes\" when the condition matches, by \"no\" otherwise. It can read an AI step's reply, an analyst's answer, a variable, the case or alert, and the trigger.\n\nA field that is missing matches only \"is not\" and \"not in\".",
+      "aka": ["if", "branch", "decision"]
+    },
+    "ai_workflows.suggest": {
+      "title": "Suggest",
+      "text": "Leaves a suggestion on the run's case or alert: a title, a reason and up to 10 actions done in order when somebody accepts it (create a task, add tags, a note, an IOC, merge or escalate an alert, and more).\n\nAnybody who can open the case or alert sees it. Accepting runs each action with that person's access, and they can change the values first. A dismissed suggestion is not offered again for 30 days.",
+      "aka": ["suggestion", "action", "recommend"]
+    },
+    "ai_workflows.ask": {
+      "title": "Ask an analyst",
+      "text": "Puts a question with a short form on the case or alert and waits for an answer. Anybody who can open it may answer; the run then goes on by \"answered\", and later nodes read the answer as nodes.<id>.output.answer.<field>.\n\nWithout an answer in time it goes on by \"timed out\".",
+      "aka": ["question", "human", "approval", "form"]
+    },
+    "ai_workflows.http": {
+      "title": "HTTP request",
+      "text": "Calls a web address of yours, for example a lookup service, and hands its answer to later nodes (nodes.<id>.output.status, .json, .reply). A 2xx answer leaves by \"ok\", anything else by \"failed\".\n\nRedirects are not followed, link-local addresses and cloud metadata services are refused, and the wait is at most 30 seconds. A password, token or secret header is stored sealed, never shown again, and never exported or copied.",
+      "aka": ["api", "webhook", "lookup", "enrichment", "rest"]
+    },
+    "ai_workflows.notify": {
+      "title": "Notify",
+      "text": "Sends a message about the run's case or alert to its owner, its assignees or people you name: on the notification bell, and by email as each person chose in their notification settings. It changes no record.\n\nOnly people who can open the case or alert are told.",
+      "aka": ["message", "bell", "email", "alert someone"]
+    },
+    "ai_workflows.delay": {
+      "title": "Delay",
+      "text": "Waits from 1 minute to 7 days, then lets the run go on. The wait does not count against the run's working time, and a run that waits can be cancelled from its Runs tab.\n\nA test run does not wait.",
+      "aka": ["wait", "pause", "sleep"]
+    },
+    "ai_workflows.run_workflow": {
+      "title": "Run workflow",
+      "text": "Starts another workflow on the same case or alert, at most two workflows deep. The other workflow must allow it (\"Another workflow can run it\" on its trigger) and be switched on; its own limits apply.\n\nWith \"Pass the variables\" ticked, it reads this run's variables as trigger.vars.<name>.",
+      "aka": ["sub-workflow", "chain", "call"]
+    },
+    "ai_workflows.test_run": {
+      "title": "Test run",
+      "text": "Runs the saved workflow on a case or alert you pick, switched on or not. What it would suggest or ask stays with the run, marked Test, where nobody else sees it, and nothing changes.\n\nHTTP requests are only built and Notify nodes tell nobody, unless you allow them in the dialog. A Delay does not wait. Its AI steps count against the day's budget.",
+      "aka": ["try", "dry run", "preview"]
+    },
+    "ai_workflows.limits": {
+      "title": "Workflow limits",
+      "text": "Runs per hour: more starts in an hour are skipped and counted.\n\nAI tokens per run: once a run has used them, its next AI step is refused.\n\nDedup window: an event on the same case or alert within it starts nothing, so a burst of updates starts one run.\n\nSkip while a run is active: an event for a case or alert that already has a run going starts nothing.",
+      "aka": ["cap", "rate limit", "dedup", "throttle"]
+    },
+    "ai_workflows.budget": {
+      "title": "Daily AI budget",
+      "text": "The AI tokens every workflow together may use in a day (UTC). Once spent, new runs are skipped and AI steps are refused until midnight UTC; 0 means no AI step runs at all.\n\nThe switch beside it pauses every workflow at once: nothing starts, and runs already going are cancelled at their next step.",
+      "aka": ["tokens", "kill switch", "pause", "cost"]
+    },
+    "ai_workflows.templates": {
+      "title": "Workflow templates",
+      "text": "Ready-made workflows to start from: alert triage, case kickoff, closure review, a daily nudge for idle cases, and IOC enrichment over HTTP.\n\nA template opens as a new, unsaved workflow. Read each node and change what does not fit your team, then save; it stays switched off until you switch it on. The IOC enrichment needs the address and token of your own lookup service.",
+      "aka": ["examples", "starter", "built-in"]
+    },
+    "ai_workflows.suggestions": {
+      "title": "AI suggestions",
+      "text": "What AI workflows propose on a case or an alert. Accept does every action in order, as you and with your access; Edit and accept lets you change the values first. Dismiss hides it, and the same suggestion is not offered again for 30 days.\n\nA question waits for an answer from anybody who can open the case or alert. You see a suggestion only when you can open its case or alert and everything it names.",
+      "aka": ["accept", "dismiss", "inbox", "recommendations"]
+    }
+  }
+}

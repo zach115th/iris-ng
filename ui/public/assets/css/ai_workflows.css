@@ -102,6 +102,11 @@ input.iris-awf-switch:disabled { opacity: 0.5; cursor: default; }
 .iris-awf-ico.t-ask { background: #1d4ed8; }
 .iris-awf-ico.t-stop { background: #b91c1c; }
 .iris-awf-ico.t-note { background: #57534e; }
+.iris-awf-ico.t-find_related { background: #0f766e; }
+.iris-awf-ico.t-http { background: #9333ea; }
+.iris-awf-ico.t-notify { background: #c2410c; }
+.iris-awf-ico.t-delay { background: #4d7c0f; }
+.iris-awf-ico.t-run_workflow { background: #6d28d9; }
 .iris-awf-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .iris-awf-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
 .iris-awf-sep { width: 1px; height: 18px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
@@ -119,7 +124,7 @@ input.iris-awf-switch:disabled { opacity: 0.5; cursor: default; }
 .iris-awf-edge path { fill: none; }
 .iris-awf-edge .hit { stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
 .iris-awf-edge .line { stroke: #7d7d8f; stroke-width: 2; }
-.iris-awf-edge.p-error .line, .iris-awf-edge.p-no .line, .iris-awf-edge.p-timed_out .line { stroke: #b45353; }
+.iris-awf-edge.p-error .line, .iris-awf-edge.p-no .line, .iris-awf-edge.p-timed_out .line, .iris-awf-edge.p-failed .line { stroke: #b45353; }
 .iris-awf-edge.p-yes .line, .iris-awf-edge.p-ok .line, .iris-awf-edge.p-answered .line { stroke: #3f9a63; }
 .iris-awf-edge:hover .line { stroke: #c4b5fd; }
 .iris-awf-edge.is-sel .line { stroke: #a78bfa; stroke-width: 3; }
@@ -146,7 +151,7 @@ input.iris-awf-switch:disabled { opacity: 0.5; cursor: default; }
 .iris-awf-outs { margin: 4px -10px 0 0; }
 .iris-awf-out { display: flex; justify-content: flex-end; align-items: center; gap: 6px; height: 20px; color: #a9a9b5; font-size: 11px; }
 .iris-awf-port { width: 14px; height: 14px; margin-right: -7px; padding: 0; border: 2px solid #8b5cf6; border-radius: 50%; background: #0f0f15; cursor: crosshair; }
-.iris-awf-port.p-error, .iris-awf-port.p-no, .iris-awf-port.p-timed_out { border-color: #d46a6a; }
+.iris-awf-port.p-error, .iris-awf-port.p-no, .iris-awf-port.p-timed_out, .iris-awf-port.p-failed { border-color: #d46a6a; }
 .iris-awf-port.p-yes, .iris-awf-port.p-ok, .iris-awf-port.p-answered { border-color: #4caf7a; }
 .iris-awf-port:hover { background: #8b5cf6; }
 .iris-awf-empty { position: absolute; top: 40%; left: 0; right: 0; color: #8a8a96; text-align: center; pointer-events: none; }
@@ -185,7 +190,7 @@ input.iris-awf-switch:disabled { opacity: 0.5; cursor: default; }
 .iris-awf-cond.is-invalid, .iris-awf-events.is-invalid { border-color: rgba(239, 68, 68, 0.7); }
 .iris-awf-conn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; font-size: 12px; }
 .iris-awf-portname { padding: 0 6px; border-radius: 4px; background: rgba(139, 92, 246, 0.2); color: #ddd6fe; font-size: 11px; }
-.iris-awf-portname.p-error, .iris-awf-portname.p-no, .iris-awf-portname.p-timed_out { background: rgba(239, 68, 68, 0.18); color: #fecaca; }
+.iris-awf-portname.p-error, .iris-awf-portname.p-no, .iris-awf-portname.p-timed_out, .iris-awf-portname.p-failed { background: rgba(239, 68, 68, 0.18); color: #fecaca; }
 .iris-awf-portname.p-yes, .iris-awf-portname.p-ok, .iris-awf-portname.p-answered { background: rgba(34, 197, 94, 0.16); color: #bbf7d0; }
 .iris-awf-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 5px; }
 .iris-awf-x { padding: 0 3px; border: 0; background: none; color: #f87171; font-size: 14px; line-height: 1; }
@@ -231,3 +236,12 @@ input.iris-awf-switch:disabled { opacity: 0.5; cursor: default; }
     .iris-awf-ed > aside.iris-awf-panel { grid-column: 1 / -1; max-height: none; }
     .iris-awf-main { height: 520px; }
 }
+
+/* slice 5: the people a Notify node tells, a warning line */
+.iris-awf-people { list-style: none; margin: 0 0 6px; padding: 0; }
+.iris-awf-people li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 0; }
+.iris-awf-warn { color: #fbbf24; }
+.iris-awf-tpls { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 8px 0 12px; max-height: 60vh; overflow: auto; }
+.iris-awf-tpl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; background: rgba(255, 255, 255, 0.03); color: inherit; }
+.iris-awf-tpl:hover, .iris-awf-tpl:focus-visible { border-color: #7c3aed; background: rgba(124, 58, 237, 0.12); }

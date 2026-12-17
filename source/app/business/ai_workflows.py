@@ -25,9 +25,16 @@ Access: building workflows and reading runs needs *AI workflows manage* (or serv
 A run reads its case or alert with the server's access, so the steps of a run on a case or an alert the viewer cannot
 open are not shown: the run's row, without what its nodes read and said. Starting a run by hand needs read access to
 the case (or, for an alert, *Alerts read* and its customer) - checked here, in the person's own request.
+
+An HTTP request node's secrets (a header marked secret, the password or token) are sealed here before the graph is
+checked and stored (`iris_engine/webhooks/secret_box.py`), and never sent back: the API shows a stored one as the mask,
+and a save that sends the mask or nothing keeps what is stored for the same node and name. A version's graph keeps
+them sealed, so a restore keeps them. The trigger's schedule is copied to the workflow with the time it fires next.
 """
 
 import datetime
+import json
+import os
 
 from sqlalchemy import delete
 from sqlalchemy import func
@@ -38,6 +45,7 @@ from sqlalchemy.exc import IntegrityError
 from app import db
 from app.iris_engine.ai_workflows import engine
 from app.iris_engine.ai_workflows import graph as gr
+from app.iris_engine.ai_workflows import schedule as sc
 from app.iris_engine.ai_workflows import triggers
 from app.models import ai_workflow_vocab as aw
 from app.models import webhook_vocab as wv
@@ -52,6 +60,8 @@ from app.models.models import AiWorkflowVersion
 PAGE_MAX = 100
 TARGETS_MAX = 20                          # a test run's picker
 TARGETS_SCANNED = 600
+TEMPLATES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'resources',
+                             'ai_workflow_templates')
 
 
 class WorkflowError(Exception):
@@ -105,7 +115,32 @@ def vocab():
         # or an "only when" the run (`nodes.<id>.output.<field>` and `vars.<name>` are added by the editor)
         'trigger_condition_fields': list(_presets().CONDITION_FIELDS),
         'context_fields': ['entity.type', 'entity.id', 'entity.name', 'trigger.event', 'trigger.object_type',
-                           'trigger.case.name', 'trigger.customer.name', 'run.trigger', 'run.test', 'vars.', 'nodes.'],
+                           'trigger.case.name', 'trigger.customer.name', 'trigger.record.', 'trigger.from_workflow.name',
+                           'trigger.vars.', 'run.trigger', 'run.test', 'run.depth', 'vars.', 'nodes.'],
+        'schedule': {
+            'every': [{'key': k, 'label': label} for k, label in aw.SCHEDULE_EVERY],
+            'minutes': list(aw.SCHEDULE_MINUTES), 'minutes_default': aw.SCHEDULE_MINUTES_DEFAULT,
+            'at_default': aw.SCHEDULE_AT_DEFAULT,
+            'targets': [{'key': k, 'label': label} for k, label in aw.SCHEDULE_TARGETS],
+            'fields': {k: list(v) for k, v in aw.SCHEDULE_FIELDS.items()},
+            'max_targets': [1, aw.SCHEDULE_TARGETS_DEFAULT, aw.SCHEDULE_TARGETS_MAX],
+        },
+        'related': {
+            'look_for': [{'key': k, 'label': label} for k, label in aw.RELATED_LOOK_FOR],
+            'match': [{'key': k, 'label': label} for k, label in aw.RELATED_MATCH],
+            'limit': [1, aw.RELATED_LIMIT_DEFAULT, aw.RELATED_LIMIT_MAX],
+            'alert_days': [1, aw.RELATED_ALERT_DAYS_DEFAULT, aw.RELATED_ALERT_DAYS_MAX],
+        },
+        'http': {
+            'methods': list(wv.METHODS), 'bodyless_methods': list(wv.BODYLESS_METHODS),
+            'auth_types': list(wv.AUTH_TYPES), 'content_type': wv.DEFAULT_CONTENT_TYPE,
+            'timeout': [wv.TIMEOUT_MIN, wv.TIMEOUT_DEFAULT, wv.TIMEOUT_MAX], 'headers': aw.HTTP_HEADERS_MAX,
+            'reserved_headers': list(aw.HTTP_RESERVED_HEADERS), 'url': wv.URL_MAX, 'value': wv.VALUE_MAX,
+            'body': wv.TEMPLATE_MAX, 'mask': _mask(),
+        },
+        'delay_units': [{'key': k, 'label': label, 'minutes': m} for k, label, m in aw.DELAY_UNITS],
+        'chain_depth_max': aw.CHAIN_DEPTH_MAX,
+        'test_options': list(aw.TEST_OPTIONS),
         'limits': {
             'name': aw.NAME_MAX, 'description': aw.DESCRIPTION_MAX, 'label': aw.LABEL_MAX, 'node_id': aw.NODE_ID_MAX,
             'note': aw.NOTE_TEXT_MAX, 'workflows': aw.WORKFLOWS_MAX, 'nodes': aw.GRAPH_NODES_MAX,
@@ -126,8 +161,153 @@ def vocab():
             'arg_long_text': aw.ARG_LONG_TEXT_MAX, 'arg_texts': aw.ARG_TEXTS_MAX, 'arg_text_item': aw.ARG_TEXT_ITEM_MAX,
             'form_fields': aw.FORM_FIELDS_MAX, 'form_label': aw.FORM_LABEL_MAX, 'answer_text': aw.ANSWER_TEXT_MAX,
             'question_hours': [aw.QUESTION_HOURS_MIN, aw.QUESTION_HOURS_DEFAULT, aw.QUESTION_HOURS_MAX],
+            'notify_users': aw.NOTIFY_USERS_MAX, 'message_body': aw.MESSAGE_BODY_MAX,
+            'delay_minutes': aw.DELAY_MINUTES_MAX,
         },
     }
+
+
+def _mask():
+    from app.iris_engine.webhooks.secret_box import MASK
+    return MASK
+
+
+# ------------------------------------------------------------------------------ an HTTP request's secrets
+
+def _stored_secrets(graph):
+    """{(node id, 'header', lower name) or (node id, 'password'): sealed value} of a stored graph."""
+    out = {}
+    for node in (graph or {}).get('nodes') or []:
+        if not isinstance(node, dict) or node.get('type') != 'http' or not isinstance(node.get('config'), dict):
+            continue
+        config = node['config']
+        for h in config.get('headers') or []:
+            if isinstance(h, dict) and h.get('secret') is True and h.get('value') and isinstance(h.get('name'), str):
+                out[(node.get('id'), 'header', h['name'].strip().lower())] = h['value']
+        if config.get('password'):
+            out[(node.get('id'), 'password')] = config['password']
+    return out
+
+
+def _sealed(value, stored, label):
+    """A secret as stored: a new value sealed, the mask or nothing = what is stored (else nothing)."""
+    from app.iris_engine.webhooks.secret_box import MASK
+    from app.iris_engine.webhooks.secret_box import seal
+    if value is None or value == MASK or (isinstance(value, str) and not value.strip()):
+        return stored or ''
+    if not isinstance(value, str):
+        return value                                    # the check refuses it
+    value = value.strip()
+    if len(value) > wv.VALUE_MAX:
+        raise WorkflowError('%s is longer than %d characters.' % (label, wv.VALUE_MAX), field='graph')
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise WorkflowError('%s holds a line break or a control character.' % label, field='graph')
+    return seal(value)
+
+
+def seal_secrets(graph, stored_graph=None):
+    """The graph from the editor with each HTTP request's secrets sealed (see the module's text)."""
+    if not isinstance(graph, dict) or not isinstance(graph.get('nodes'), list):
+        return graph
+    kept = _stored_secrets(stored_graph)
+    nodes = []
+    for node in graph['nodes']:
+        if not isinstance(node, dict) or node.get('type') != 'http' or not isinstance(node.get('config'), dict):
+            nodes.append(node)
+            continue
+        config = dict(node['config'])
+        if isinstance(config.get('headers'), list):
+            headers = []
+            for h in config['headers']:
+                if isinstance(h, dict) and h.get('secret') is True and isinstance(h.get('name'), str):
+                    h = dict(h, value=_sealed(h.get('value'), kept.get((node.get('id'), 'header',
+                                                                         h['name'].strip().lower())),
+                                              'The value of %s' % h['name'].strip()[:60]))
+                headers.append(h)
+            config['headers'] = headers
+        if config.get('auth') not in (None, 'none') or config.get('password'):
+            config['password'] = _sealed(config.get('password'), kept.get((node.get('id'), 'password')),
+                                         'The password or token')
+        nodes.append(dict(node, config=config))
+    return dict(graph, nodes=nodes)
+
+
+def masked(graph):
+    """A stored graph as the API shows it: each secret as the mask when there is one, else empty."""
+    if not isinstance(graph, dict) or not isinstance(graph.get('nodes'), list):
+        return graph
+    mask = _mask()
+    nodes = []
+    for node in graph['nodes']:
+        if not isinstance(node, dict) or node.get('type') != 'http' or not isinstance(node.get('config'), dict):
+            nodes.append(node)
+            continue
+        config = dict(node['config'])
+        config['headers'] = [dict(h, value=mask if h.get('value') else '') if isinstance(h, dict) and h.get('secret')
+                             else h for h in config.get('headers') or []]
+        if 'password' in config:
+            config['password'] = mask if config.get('password') else ''
+        nodes.append(dict(node, config=config))
+    return dict(graph, nodes=nodes)
+
+
+def _unreadable_secrets(graph):
+    """Problems for stored secrets the server's key no longer opens."""
+    from app.iris_engine.webhooks.secret_box import readable
+    out = []
+    for (node_id, *what), value in _stored_secrets(graph).items():
+        if not readable(value):
+            label = 'the password or token' if what == ['password'] else 'the value of the header %s' % what[1]
+            out.append({'level': 'incomplete', 'node': node_id, 'field': 'password' if what == ['password'] else
+                        'headers', 'message': 'The server can no longer read %s (its key changed): enter it again.'
+                        % label})
+    return out
+
+
+# ------------------------------------------------------------------------------ what the graph alone cannot check
+
+def _call_problems(graph, workflow_id):
+    calls = [n for n in gr.nodes_of(graph, 'run_workflow') if n['config'].get('workflow') is not None]
+    if not calls:
+        return []
+    ids = sorted({n['config']['workflow'] for n in calls})
+    found = {r.id: r for r in db.session.execute(select(
+        AiWorkflow.id, AiWorkflow.name, AiWorkflow.called_enabled, AiWorkflow.is_enabled).where(
+        AiWorkflow.id.in_(ids))).all()}
+    out = []
+    for n in calls:
+        callee = n['config']['workflow']
+        problem = None
+        if workflow_id is not None and callee == workflow_id:
+            problem = ('error', 'A workflow cannot run itself.')
+        elif callee not in found:
+            problem = ('incomplete', 'The workflow it runs (#%d) no longer exists.' % callee)
+        elif not found[callee].called_enabled:
+            problem = ('warning', '"%s" does not let another workflow run it: tick "Another workflow can run it" in '
+                                  'its trigger.' % found[callee].name)
+        elif not found[callee].is_enabled:
+            problem = ('warning', '"%s" is switched off: only a test run starts it.' % found[callee].name)
+        if problem is not None:
+            out.append({'level': problem[0], 'node': n['id'], 'field': 'workflow', 'message': problem[1]})
+    return out
+
+
+def _user_problems(graph):
+    from app.models.authorization import User
+    named = sorted({u for n in gr.nodes_of(graph, 'notify') for u in n['config'].get('users') or []})
+    if not named:
+        return []
+    active = set(db.session.scalars(select(User.id).where(User.id.in_(named), User.active.is_(True))).all())
+    return [{'level': 'warning', 'node': n['id'], 'field': 'users',
+             'message': 'User #%d no longer exists or is switched off: they are not told.' % uid}
+            for n in gr.nodes_of(graph, 'notify') for uid in n['config'].get('users') or [] if uid not in active]
+
+
+def check_graph(raw, workflow_id=None):
+    """`graph.check` and what only the database can say: the workflows a Run workflow node names, the people a
+    Notify node names. Raises GraphError as `graph.check` does."""
+    graph, problems = gr.check(raw)
+    return graph, problems + _call_problems(graph, workflow_id) + _user_problems(graph)
 
 
 # ------------------------------------------------------------------------------ settings (Server settings' part)
@@ -191,6 +371,8 @@ def row(w, stats=None):
     return {
         'id': w.id, 'name': w.name, 'description': w.description, 'is_enabled': w.is_enabled, 'version': w.version,
         'trigger_events': list(w.trigger_events or []), 'manual_enabled': w.manual_enabled,
+        'called_enabled': w.called_enabled, 'schedule': w.schedule, 'schedule_text': sc.describe(w.schedule),
+        'schedule_next_at': _iso(w.schedule_next_at), 'schedule_last_at': _iso(w.schedule_last_at),
         'runs_per_hour': w.runs_per_hour, 'tokens_per_run': w.tokens_per_run, 'dedup_minutes': w.dedup_minutes,
         'skip_while_active': w.skip_while_active, 'skip_counts': dict(w.skip_counts or {}),
         'last_skip_reason': w.last_skip_reason, 'last_skipped_at': _iso(w.last_skipped_at),
@@ -208,9 +390,9 @@ def list_rows():
 
 def detail(w):
     out = row(w)
-    graph, problems = gr.check(w.graph or {})
-    out['graph'] = w.graph
-    out['problems'] = problems
+    _graph, problems = check_graph(w.graph or {}, w.id)
+    out['graph'] = masked(w.graph)
+    out['problems'] = problems + _unreadable_secrets(w.graph)
     return out
 
 
@@ -251,9 +433,10 @@ def _flag(body, key, default, label):
     return value
 
 
-def clean(body, stored=None):
+def clean(body, stored=None, sealed=False):
     """The workflow's settings and checked graph from a request body; raises WorkflowError. Returns (values,
-    problems): a graph with errors is refused here, an incomplete one is kept."""
+    problems): a graph with errors is refused here, an incomplete one is kept. `sealed`: the graph's secrets are sealed
+    already (a version restored)."""
     if not isinstance(body, dict):
         raise WorkflowError('The body must be a JSON object.')
     keep = stored is not None
@@ -275,18 +458,33 @@ def clean(body, stored=None):
         'skip_while_active': _flag(body, 'skip_while_active', current('skip_while_active') if keep else True,
                                    '"Skip while a run is active"'),
     }
+    workflow_id = stored.id if keep else None
     if 'graph' in body or not keep:
-        graph, problems = gr.check(body.get('graph') if 'graph' in body else {'nodes': [], 'edges': []})
+        raw = body.get('graph') if 'graph' in body else {'nodes': [], 'edges': []}
+        if not sealed:
+            raw = seal_secrets(raw, stored.graph if keep else None)
+        graph, problems = check_graph(raw, workflow_id)
         errors = gr.blocking(problems, 'error')
         if errors:
             raise WorkflowError('The workflow has %d error%s.' % (len(errors), '' if len(errors) == 1 else 's'),
                                 field='graph', problems=problems)
         values['graph'] = graph
     else:
-        values['graph'], problems = gr.check(stored.graph or {})
+        values['graph'], problems = check_graph(stored.graph or {}, workflow_id)
     events, condition, manual, _label = gr.trigger_of(values['graph'])
-    values.update(trigger_events=events, trigger_condition=condition, manual_enabled=manual)
+    config = gr.trigger_config(values['graph'])
+    values.update(trigger_events=events, trigger_condition=condition, manual_enabled=manual,
+                  schedule=config.get('schedule') or None, called_enabled=bool(config.get('called')))
     return values, problems
+
+
+def _reschedule(w, schedule_before=None, was_on=False):
+    """When the schedule fires next: none while switched off or without one; counted again when it changed or the
+    workflow was switched on."""
+    if not w.is_enabled or not w.schedule:
+        w.schedule_next_at = None
+    elif w.schedule_next_at is None or w.schedule != schedule_before or not was_on:
+        w.schedule_next_at = sc.next_at(w.schedule, engine.utcnow())
 
 
 def _can_run(problems):
@@ -342,6 +540,7 @@ def create(body, user_id):
     if on:
         _can_run(problems)
     w = AiWorkflow(**values, is_enabled=on, version=1, created_by_id=user_id)
+    _reschedule(w)
     db.session.add(w)
     db.session.flush()
     _add_version(w, user_id)
@@ -349,18 +548,20 @@ def create(body, user_id):
     return w, problems
 
 
-def change(w, body, user_id):
+def change(w, body, user_id, sealed=False):
     """A save from the editor. The graph, name or description changed = a new version."""
     before = (w.graph, w.name, w.description)
-    values, problems = clean(body, stored=w)
+    schedule_before, was_on = w.schedule, w.is_enabled
+    values, problems = clean(body, stored=w, sealed=sealed)
     if values['name'].lower() != w.name.lower() and _name_taken(values['name'], w.id):
         raise WorkflowError('Another workflow has this name.', 409, 'name')
     on = _flag(body, 'is_enabled', w.is_enabled, '"On"')
     if on:
-        _can_run(problems)
+        _can_run(problems + _unreadable_secrets(values['graph']))
     for key, value in values.items():
         setattr(w, key, value)
     w.is_enabled = on
+    _reschedule(w, schedule_before, was_on)
     if (w.graph, w.name, w.description) != before:
         w.version += 1
         _add_version(w, user_id)
@@ -372,10 +573,12 @@ def change(w, body, user_id):
 
 
 def switch(w, on, user_id):
+    was_on = w.is_enabled
     if on:
-        _graph, problems = gr.check(w.graph or {})
-        _can_run(problems)
+        _graph, problems = check_graph(w.graph or {}, w.id)
+        _can_run(problems + _unreadable_secrets(w.graph))
     w.is_enabled, w.updated_at, w.updated_by_id = on, engine.utcnow(), user_id
+    _reschedule(w, w.schedule, was_on)
     _save()
     return w
 
@@ -416,7 +619,7 @@ def version(w, number):
 
 def version_detail(w, number):
     v = version(w, number)
-    return {'version': v.version, 'name': v.name, 'description': v.description, 'graph': v.graph,
+    return {'version': v.version, 'name': v.name, 'description': v.description, 'graph': masked(v.graph),
             'saved_at': _iso(v.saved_at), 'saved_by_id': v.saved_by_id,
             'saved_by': _user_names([v.saved_by_id]).get(v.saved_by_id), 'current': v.version == w.version}
 
@@ -425,9 +628,10 @@ def restore(w, number, user_id):
     """An older version's graph, name and description become a new version. The workflow keeps its switch unless the
     restored graph cannot run."""
     v = version(w, number)
+    problems = check_graph(v.graph or {}, w.id)[1] + _unreadable_secrets(v.graph)
     body = {'name': v.name, 'description': v.description, 'graph': v.graph,
-            'is_enabled': w.is_enabled and not gr.blocking(gr.check(v.graph or {})[1], 'incomplete')}
-    return change(w, body, user_id)
+            'is_enabled': w.is_enabled and not gr.blocking(problems, 'incomplete')}
+    return change(w, body, user_id, sealed=True)
 
 
 # ------------------------------------------------------------------------------ who may see a case or an alert
@@ -607,14 +811,59 @@ def targets(entity_type, q, user_id):
 
 def start_test(w, body, user_id):
     """A test run by the workflow's builder, on a case or an alert they can open: switched off or not, unfinished or
-    not (a node left unfinished fails the run there); the limits of the hour do not count it, the day's budget does."""
+    not (a node left unfinished fails the run there); the limits of the hour do not count it, the day's budget does.
+    It sends no HTTP request and tells nobody unless the body allows it (`allow_http`, `allow_notify`); a Delay does
+    not wait."""
     entity_type, entity_id = _entity(body)
+    options = {k: _flag(body, k, False, '"%s"' % k) for k in aw.TEST_OPTIONS}
     if not can_open(entity_type, entity_id, user_id):
         raise WorkflowError('No such %s.' % entity_type, 404)
     if gr.plan(w.graph or {}).trigger is None:
         raise WorkflowError('A workflow needs a trigger.', field='graph')
-    return _started(triggers.start_run(w.id, 'test', entity_type, entity_id, user_id=user_id, test=True),
-                    entity_type)
+    return _started(triggers.start_run(w.id, 'test', entity_type, entity_id, user_id=user_id, test=True,
+                                       options=options), entity_type)
+
+
+# ------------------------------------------------------------------------------ what the editor offers
+
+def users():
+    """The people a Notify node can name: active accounts, by name."""
+    from app.models.authorization import User
+    rows = db.session.execute(select(User.id, User.name, User.user).where(User.active.is_(True))
+                              .order_by(func.lower(User.name), User.id)).all()
+    return [{'id': r.id, 'name': r.name, 'login': r.user} for r in rows]
+
+
+_templates = None
+
+
+def templates():
+    """The built-in templates (`resources/ai_workflow_templates/*.json`), read once: [{key, name, description,
+    graph, settings, problems}]. A template whose graph has an error is left out (and logged)."""
+    global _templates
+    if _templates is None:
+        from app import app
+        out = []
+        for name in sorted(os.listdir(TEMPLATES_DIR)) if os.path.isdir(TEMPLATES_DIR) else []:
+            if not name.endswith('.json'):
+                continue
+            try:
+                with open(os.path.join(TEMPLATES_DIR, name), encoding='utf-8') as f:
+                    doc = json.load(f)
+                graph, problems = gr.check(doc.get('graph') or {})
+            except (OSError, ValueError, gr.GraphError) as e:
+                app.logger.error(f'ai workflows: the template {name} cannot be read ({e.__class__.__name__})')
+                continue
+            if gr.blocking(problems, 'error') or doc.get('format') != aw.FORMAT:
+                app.logger.error(f'ai workflows: the template {name} is not a valid workflow')
+                continue
+            settings_of = doc.get('settings') if isinstance(doc.get('settings'), dict) else {}
+            order = doc.get('order') if isinstance(doc.get('order'), int) else 99
+            out.append({'key': name[:-5], 'order': order, 'name': doc.get('name'),
+                        'description': doc.get('description'), 'graph': graph, 'settings': settings_of,
+                        'problems': problems})
+        _templates = sorted(out, key=lambda t: (t['order'], t['name'] or ''))
+    return [dict(t) for t in _templates]
 
 
 # ------------------------------------------------------------------------------ runs
@@ -701,7 +950,7 @@ def cancel(run, user_id):
     now = engine.utcnow()
     db.session.execute(sa_text("UPDATE ai_workflow_run_step SET status = 'interrupted', error = :why, "
                                "finished_at = :now WHERE run_id = :id AND status = 'running' "
-                               "AND node_type IN ('ai', 'ask')"),
+                               "AND node_type IN ('ai', 'ask', 'delay')"),
                        {'why': 'The run was cancelled.', 'now': now, 'id': run.id})
     _expire_questions(run_id=run.id, now=now)
     engine._end(locked, 'cancelled', 'Cancelled by user #%s.' % user_id)

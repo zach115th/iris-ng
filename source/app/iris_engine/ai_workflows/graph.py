@@ -25,7 +25,11 @@
     warning      shown, nothing refused (a node no edge reaches)
 
 A run walks a `Plan` (`plan(graph)`): `settle()` says which nodes are ready once a node has left by one of its ports.
-Plain string tests and a bounded walk only: nothing here is a pattern over user text (code scanning #59).
+Plain string tests and a bounded walk only: nothing here is a pattern over user text (code scanning #59); an HTTP
+request's address is split by the webhooks' own `split_url`, as a webhook's is when it is saved.
+
+A secret of an HTTP request (a header marked secret, a password or token) is checked here only for being there: the
+business layer seals it before the check and shows it masked (`business/ai_workflows.py`).
 """
 
 import json
@@ -125,14 +129,97 @@ def _trigger(problems, node_id, config):
     if condition is not None:
         for message in validate_tree(condition):
             problems.error('The condition: %s' % message, node_id, 'condition')
-    manual = config.get('manual', False)
-    if not isinstance(manual, bool):
-        problems.error('"Run by hand" must be true or false.', node_id, 'manual')
-        manual = False
+    manual = _flag(problems, node_id, config, 'manual', False, '"Run by hand"')
     label = _text(problems, config.get('manual_label'), node_id, 'manual_label', wv.LABEL_MAX, 'The menu label')
-    if not kept and not manual:
-        problems.incomplete('The trigger listens to no event and cannot be run by hand.', node_id, 'events')
-    return {'events': kept, 'condition': condition, 'manual': manual, 'manual_label': label}
+    schedule = _schedule(problems, node_id, config.get('schedule'))
+    called = _flag(problems, node_id, config, 'called', False, '"Another workflow can run it"')
+    if not kept and not manual and schedule is None and not called:
+        problems.incomplete('The trigger listens to no event, has no schedule, and cannot be run by hand or by another '
+                            'workflow.', node_id, 'events')
+    return {'events': kept, 'condition': condition, 'manual': manual, 'manual_label': label, 'schedule': schedule,
+            'called': called}
+
+
+def _flag(problems, node_id, config, key, default, label):
+    value = config.get(key, default)
+    if not isinstance(value, bool):
+        problems.error('%s must be true or false.' % label, node_id, key)
+        return default
+    return value
+
+
+def _whole(problems, node_id, config, key, low, high, default, message):
+    value = config.get(key, default)
+    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
+        problems.error(message, node_id, key)
+        return default
+    return value
+
+
+def _names(problems, node_id, config, key, allowed, default, label):
+    """A list of names out of `allowed`, each once, in the order given."""
+    value = config.get(key, list(default))
+    if not isinstance(value, list):
+        problems.error('%s must be a list.' % label, node_id, key)
+        return list(default)
+    kept = []
+    for name in value:
+        if not isinstance(name, str) or name not in allowed:
+            problems.error('%s: unknown %s.' % (label, json.dumps(name)[:40]), node_id, key)
+        elif name not in kept:
+            kept.append(name)
+    return kept
+
+
+def clock(value):
+    """'HH:MM' (24 hours) as minutes after midnight, or None."""
+    if not isinstance(value, str) or len(value) != 5 or value[2] != ':':
+        return None
+    hours, minutes = value[:2], value[3:]
+    if not (hours.isdecimal() and minutes.isdecimal() and hours.isascii() and minutes.isascii()):
+        return None
+    if int(hours) > 23 or int(minutes) > 59:
+        return None
+    return int(hours) * 60 + int(minutes)
+
+
+def _schedule(problems, node_id, value):
+    """The trigger's schedule, or None when it has none. Both the interval and the time are kept, whichever is used."""
+    if value is None or value is False:
+        return None
+    if not isinstance(value, dict):
+        problems.error('The schedule must be an object.', node_id, 'schedule')
+        return None
+    where = 'schedule.'
+    every = value.get('every', 'minutes')
+    if every not in aw.SCHEDULE_EVERY_NAMES:
+        problems.error('A schedule runs every few minutes or hours, or daily.', node_id, where + 'every')
+        every = 'minutes'
+    minutes = value.get('minutes', aw.SCHEDULE_MINUTES_DEFAULT)
+    if isinstance(minutes, bool) or minutes not in aw.SCHEDULE_MINUTES:
+        problems.error('The interval is one of %s minutes.' % ', '.join(str(m) for m in aw.SCHEDULE_MINUTES),
+                       node_id, where + 'minutes')
+        minutes = aw.SCHEDULE_MINUTES_DEFAULT
+    at = value.get('at', aw.SCHEDULE_AT_DEFAULT)
+    if clock(at) is None:
+        problems.error('The time is HH:MM (UTC, 00:00 to 23:59).', node_id, where + 'at')
+        at = aw.SCHEDULE_AT_DEFAULT
+    targets = value.get('targets', 'cases')
+    if targets not in aw.SCHEDULE_TARGET_NAMES:
+        problems.error('A schedule runs on open cases or open alerts.', node_id, where + 'targets')
+        targets = 'cases'
+    condition = value.get('condition') or None
+    if condition is not None:
+        for message in validate_tree(condition):
+            problems.error('The schedule\'s condition: %s' % message, node_id, where + 'condition')
+    max_targets = value.get('max_targets', aw.SCHEDULE_TARGETS_DEFAULT)
+    if not isinstance(max_targets, int) or isinstance(max_targets, bool) \
+            or not 1 <= max_targets <= aw.SCHEDULE_TARGETS_MAX:
+        problems.error('At most 1 to %d runs each time it fires.' % aw.SCHEDULE_TARGETS_MAX, node_id,
+                       where + 'max_targets')
+        max_targets = aw.SCHEDULE_TARGETS_DEFAULT
+    return {'every': every, 'minutes': minutes, 'at': at, 'targets': targets, 'condition': condition,
+            'max_targets': max_targets}
 
 
 def _gather(problems, node_id, config):
@@ -221,14 +308,14 @@ def _ai(problems, node_id, config, gather_ids):
     data_from = config.get('data_from')
     if data_from is not None:
         if not isinstance(data_from, list):
-            problems.error('"Data from" must be a list of Gather nodes.', node_id, 'data_from')
+            problems.error('"Data from" must be a list of nodes.', node_id, 'data_from')
             data_from = None
         else:
             clean = []
             for ref in data_from:
                 if ref not in gather_ids:
-                    problems.error('"Data from" names %s, which is no Gather node.' % json.dumps(ref)[:60],
-                                   node_id, 'data_from')
+                    problems.error('"Data from" names %s, which is no Gather, Find related or HTTP request node.'
+                                   % json.dumps(ref)[:60], node_id, 'data_from')
                 elif ref not in clean:
                     clean.append(ref)
             data_from = clean
@@ -445,6 +532,195 @@ def _note(problems, node_id, config):
     return {'text': _text(problems, config.get('text'), node_id, 'text', aw.NOTE_TEXT_MAX, 'The note') or ''}
 
 
+def _find_related(problems, node_id, config):
+    look_for = _names(problems, node_id, config, 'look_for', aw.RELATED_LOOK_FOR_NAMES, aw.RELATED_LOOK_FOR_NAMES,
+                      'What to look for')
+    if not look_for:
+        problems.incomplete('Choose cases, alerts or both.', node_id, 'look_for')
+    match = _names(problems, node_id, config, 'match', aw.RELATED_MATCH_NAMES, aw.RELATED_MATCH_NAMES, 'Match on')
+    if not match:
+        problems.incomplete('Choose what they must share: IOC values, asset names or both.', node_id, 'match')
+    return {
+        'look_for': look_for, 'match': match,
+        'same_customer': _flag(problems, node_id, config, 'same_customer', True, '"Same customer only"'),
+        'include_closed': _flag(problems, node_id, config, 'include_closed', False, '"Closed cases too"'),
+        'alert_days': _whole(problems, node_id, config, 'alert_days', 1, aw.RELATED_ALERT_DAYS_MAX,
+                             aw.RELATED_ALERT_DAYS_DEFAULT,
+                             'Alerts of the last 1 to %d days.' % aw.RELATED_ALERT_DAYS_MAX),
+        'limit': _whole(problems, node_id, config, 'limit', 1, aw.RELATED_LIMIT_MAX, aw.RELATED_LIMIT_DEFAULT,
+                        'At most 1 to %d of each.' % aw.RELATED_LIMIT_MAX),
+        'leave_out_red': _flag(problems, node_id, config, 'leave_out_red', True, '"Leave out TLP:RED IOCs"'),
+    }
+
+
+_HEADER_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&'*+.^_`|~-")
+
+
+def _one_line(value):
+    """No line break or other control character (a tab is allowed)."""
+    return not any((ord(c) < 32 and c != '\t') or ord(c) == 127 for c in value)
+
+
+def _secret_value(problems, node_id, value, field, label):
+    """A secret as the business layer stored it (sealed) or as the editor shows it (masked): only its presence and
+    type are checked here."""
+    if value is None or value == '':
+        return ''
+    if not isinstance(value, str) or len(value) > wv.VALUE_MAX * 4:
+        problems.error('%s must be text.' % label, node_id, field)
+        return ''
+    return value
+
+
+def _http_headers(problems, node_id, headers):
+    if headers is None:
+        headers = []
+    if not isinstance(headers, list):
+        problems.error('The headers must be a list.', node_id, 'headers')
+        return []
+    if len(headers) > aw.HTTP_HEADERS_MAX:
+        problems.error('At most %d headers.' % aw.HTTP_HEADERS_MAX, node_id, 'headers')
+        headers = headers[:aw.HTTP_HEADERS_MAX]
+    kept, names = [], set()
+    for i, header in enumerate(headers):
+        where = 'headers.%d' % i
+        if not isinstance(header, dict):
+            problems.error('A header must be an object.', node_id, where)
+            continue
+        name = header.get('name')
+        if not isinstance(name, str) or not name.strip():
+            problems.error('A header has no name.', node_id, where + '.name')
+            continue
+        name = name.strip()
+        if len(name) > 128 or not all(c in _HEADER_CHARS for c in name):
+            problems.error('"%s" is not a valid header name.' % name[:60], node_id, where + '.name')
+            continue
+        low = name.lower()
+        if low in aw.HTTP_RESERVED_HEADERS or low.startswith('x-iris-'):
+            problems.error('IRIS sets %s itself.' % name, node_id, where + '.name')
+            continue
+        if low in names:
+            problems.error('The header %s is there twice.' % name, node_id, where + '.name')
+            continue
+        names.add(low)
+        secret = header.get('secret', False)
+        if not isinstance(secret, bool):
+            problems.error('"Secret" must be true or false.', node_id, where + '.secret')
+            secret = False
+        if secret:
+            value = _secret_value(problems, node_id, header.get('value'), where + '.value', 'The value of ' + name)
+            if not value:
+                problems.incomplete('Enter the value of %s.' % name, node_id, where + '.value')
+        else:
+            value = _template(problems, header.get('value'), node_id, where + '.value', wv.VALUE_MAX,
+                              'The value of %s' % name)
+            if not _one_line(value):
+                problems.error('The value of %s holds a line break.' % name, node_id, where + '.value')
+                value = ' '.join(value.split())
+        kept.append({'name': name, 'value': value, 'secret': secret})
+    return kept
+
+
+def _http(problems, node_id, config):
+    from app.iris_engine.webhooks.render import RenderError
+    from app.iris_engine.webhooks.render import split_url
+    method = config.get('method', 'GET')
+    if method not in wv.METHODS:
+        problems.error('The method is one of %s.' % ', '.join(wv.METHODS), node_id, 'method')
+        method = 'GET'
+    url = _template(problems, config.get('url'), node_id, 'url', wv.URL_MAX, 'The address', required=True)
+    if url.strip():
+        if not _one_line(url):
+            problems.error('The address holds a line break.', node_id, 'url')
+        else:
+            try:
+                split_url(url)
+            except RenderError as e:
+                problems.error(str(e), node_id, 'url')
+    headers = _http_headers(problems, node_id, config.get('headers'))
+    body = _template(problems, config.get('body'), node_id, 'body', wv.TEMPLATE_MAX, 'The body')
+    content_type = _text(problems, config.get('content_type'), node_id, 'content_type', wv.CONTENT_TYPE_MAX,
+                         'The content type') or wv.DEFAULT_CONTENT_TYPE
+    if not _one_line(content_type):
+        problems.error('The content type holds a line break.', node_id, 'content_type')
+        content_type = wv.DEFAULT_CONTENT_TYPE
+    auth = config.get('auth', 'none')
+    if auth not in wv.AUTH_TYPES:
+        problems.error('Sign-in is none, basic or bearer.', node_id, 'auth')
+        auth = 'none'
+    username = None
+    if auth == 'basic':
+        username = _text(problems, config.get('username'), node_id, 'username', wv.VALUE_MAX, 'The user name')
+        if username and not _one_line(username):
+            problems.error('The user name holds a line break.', node_id, 'username')
+            username = None
+    password = ''
+    if auth != 'none':
+        password = _secret_value(problems, node_id, config.get('password'), 'password', 'The password or token')
+        if not password:
+            problems.incomplete('Enter the password or token.' if auth == 'basic' else 'Enter the token.',
+                                node_id, 'password')
+    return {
+        'method': method, 'url': url, 'headers': headers, 'body': body, 'content_type': content_type, 'auth': auth,
+        'username': username, 'password': password,
+        'timeout': _whole(problems, node_id, config, 'timeout', wv.TIMEOUT_MIN, wv.TIMEOUT_MAX, wv.TIMEOUT_DEFAULT,
+                          'The wait is %d to %d seconds.' % (wv.TIMEOUT_MIN, wv.TIMEOUT_MAX)),
+        'verify_tls': _flag(problems, node_id, config, 'verify_tls', True, '"Check the certificate"'),
+        'use_proxy': _flag(problems, node_id, config, 'use_proxy', True, '"Use the proxy"'),
+    }
+
+
+def _notify_node(problems, node_id, config):
+    to = config.get('to', aw.NOTIFY_DEFAULT)
+    if to not in aw.NOTIFY_NAMES:
+        problems.error('Who is told is one of %s.' % ', '.join(aw.NOTIFY_NAMES), node_id, 'to')
+        to = aw.NOTIFY_DEFAULT
+    users = config.get('users') or []
+    if not isinstance(users, list):
+        problems.error('The people told must be a list.', node_id, 'users')
+        users = []
+    if len(users) > aw.NOTIFY_USERS_MAX:
+        problems.error('At most %d people.' % aw.NOTIFY_USERS_MAX, node_id, 'users')
+        users = users[:aw.NOTIFY_USERS_MAX]
+    kept = []
+    for uid in users:
+        if not isinstance(uid, int) or isinstance(uid, bool) or uid < 1:
+            problems.error('A person is named by a user id.', node_id, 'users')
+        elif uid not in kept:
+            kept.append(uid)
+    if to == 'nobody' and not kept:
+        problems.incomplete('Choose who is told.', node_id, 'users')
+    title = _template(problems, config.get('title'), node_id, 'title', aw.VALUE_TEMPLATE_MAX, 'The title',
+                      required=True)
+    body = _template(problems, config.get('body'), node_id, 'body', aw.INSTRUCTIONS_MAX, 'The message')
+    return {'to': to, 'users': kept, 'title': title, 'body': body}
+
+
+def _delay(problems, node_id, config):
+    unit = config.get('unit', 'hours')
+    if unit not in aw.DELAY_UNIT_MINUTES:
+        problems.error('The unit is minutes, hours or days.', node_id, 'unit')
+        unit = 'hours'
+    amount = config.get('amount', 1)
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1 \
+            or amount * aw.DELAY_UNIT_MINUTES[unit] > aw.DELAY_MINUTES_MAX:
+        problems.error('A wait is a whole number, from 1 minute to %d days.' % (aw.DELAY_MINUTES_MAX // 1440),
+                       node_id, 'amount')
+        amount, unit = 1, 'hours'
+    return {'amount': amount, 'unit': unit}
+
+
+def _run_workflow(problems, node_id, config):
+    workflow = config.get('workflow')
+    if workflow is not None and (not isinstance(workflow, int) or isinstance(workflow, bool) or workflow < 1):
+        problems.error('The workflow is named by its id.', node_id, 'workflow')
+        workflow = None
+    if workflow is None:
+        problems.incomplete('Choose the workflow to run.', node_id, 'workflow')
+    return {'workflow': workflow,
+            'pass_vars': _flag(problems, node_id, config, 'pass_vars', True, '"Pass the variables"')}
+
+
 # ------------------------------------------------------------------------------ the whole graph
 
 def _reachable(start, out_edges, edges):
@@ -531,7 +807,7 @@ def check(graph):
         problems.error('A workflow has one trigger.', triggers[1])
     elif not triggers:
         problems.incomplete('A workflow needs a trigger.')
-    gather_ids = {n['id'] for n in nodes if n['type'] == 'gather'}
+    gather_ids = {n['id'] for n in nodes if n['type'] in aw.DATA_NODE_TYPES}
     for node in nodes:
         handler = _CONFIG[node['type']]
         node['config'] = handler(problems, node['id'], node['config'], gather_ids) \
@@ -579,8 +855,9 @@ def check(graph):
     return {'format': aw.FORMAT, 'nodes': nodes, 'edges': edges}, problems.items
 
 
-_CONFIG = {'trigger': _trigger, 'gather': _gather, 'ai': _ai, 'condition': _condition, 'set': _set,
-           'suggest': _suggest, 'ask': _ask, 'stop': _stop, 'note': _note}
+_CONFIG = {'trigger': _trigger, 'gather': _gather, 'find_related': _find_related, 'ai': _ai,
+           'condition': _condition, 'set': _set, 'suggest': _suggest, 'ask': _ask, 'http': _http,
+           'notify': _notify_node, 'delay': _delay, 'run_workflow': _run_workflow, 'stop': _stop, 'note': _note}
 
 
 def blocking(problems, level='error'):
@@ -596,6 +873,19 @@ def trigger_of(graph):
             c = node.get('config') or {}
             return list(c.get('events') or []), c.get('condition'), bool(c.get('manual')), c.get('manual_label')
     return [], None, False, None
+
+
+def trigger_config(graph):
+    """The checked graph's trigger settings ({} without a trigger)."""
+    for node in graph.get('nodes') or []:
+        if node.get('type') == 'trigger':
+            return dict(node.get('config') or {})
+    return {}
+
+
+def nodes_of(graph, kind):
+    """The checked graph's nodes of one type."""
+    return [n for n in graph.get('nodes') or [] if n.get('type') == kind]
 
 
 # ------------------------------------------------------------------------------ walking it

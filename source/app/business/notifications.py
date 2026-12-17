@@ -81,6 +81,8 @@ EVENT_CATALOG = {
     'webhook_failing': 'A webhook starts failing or works again (administrators)',
     # iris-ng 2026-12-16: an AI workflow left a suggestion or a question on a case or alert you own or work on.
     'ai_suggestion': 'An AI workflow suggests something or asks you',
+    # iris-ng 2026-12-16: an AI workflow's Notify node sends a message about a case or alert you can open.
+    'ai_workflow_message': 'A message from an AI workflow',
     'custom_module_notification': 'Custom module notification',
 }
 

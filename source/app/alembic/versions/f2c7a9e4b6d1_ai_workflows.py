@@ -1,6 +1,7 @@
 """AI workflows (iris-ng 2026-12-16)
 
-`ai_workflow`: a graph of nodes and what starts it; `ai_workflow_version`: every save; `ai_workflow_run` and
+`ai_workflow`: a graph of nodes and what starts it (events, a click, a schedule - `schedule`, `schedule_next_at`,
+`schedule_last_at` -, another workflow - `called_enabled`); `ai_workflow_version`: every save; `ai_workflow_run` and
 `ai_workflow_run_step`: each run, the queue and the log in one; `ai_suggestion`: what a run proposes on a case or an
 alert. `server_settings.ai_workflows_enabled` (NULL = on) and `ai_workflows_daily_tokens` (NULL = the default).
 The permission `ai_workflows_manage` needs no grant: nobody could do this before, and the administrators' mask is
@@ -71,6 +72,10 @@ def upgrade():
             _json('trigger_events', '[]'),
             sa.Column('trigger_condition', JSONB(), nullable=True),
             _flag('manual_enabled', 'false'),
+            sa.Column('schedule', JSONB(), nullable=True),
+            sa.Column('schedule_next_at', sa.DateTime(), nullable=True),
+            sa.Column('schedule_last_at', sa.DateTime(), nullable=True),
+            _flag('called_enabled', 'false'),
             _int('runs_per_hour', aw.RUNS_PER_HOUR_DEFAULT),
             _int('tokens_per_run', aw.TOKENS_PER_RUN_DEFAULT),
             _int('dedup_minutes', aw.DEDUP_MINUTES_DEFAULT),
@@ -82,10 +87,20 @@ def upgrade():
             _user('created_by_id'),
             sa.Column('updated_at', sa.DateTime(), nullable=True),
             _user('updated_by_id'))
+    # a table made before the schedule and the calls existed (an earlier build of this revision)
+    for column in (sa.Column('schedule', JSONB(), nullable=True),
+                   sa.Column('schedule_next_at', sa.DateTime(), nullable=True),
+                   sa.Column('schedule_last_at', sa.DateTime(), nullable=True),
+                   _flag('called_enabled', 'false')):
+        if not _table_has_column('ai_workflow', column.name):
+            op.add_column('ai_workflow', column)
     if not _has_index('uq_ai_workflow_name'):
         op.create_index('uq_ai_workflow_name', 'ai_workflow', [sa.text('lower(name)')], unique=True)
     if not _has_index('ix_ai_workflow_listening'):
         op.create_index('ix_ai_workflow_listening', 'ai_workflow', ['id'], postgresql_where=sa.text('is_enabled'))
+    if not _has_index('ix_ai_workflow_schedule_due'):
+        op.create_index('ix_ai_workflow_schedule_due', 'ai_workflow', ['schedule_next_at'],
+                        postgresql_where=sa.text('is_enabled AND schedule_next_at IS NOT NULL'))
 
     if not _has_table('ai_workflow_version'):
         op.create_table(

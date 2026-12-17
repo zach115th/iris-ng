@@ -22,14 +22,16 @@ Building them and reading their runs - *AI workflows manage* or server administr
   /api/v2/manage/ai-workflows                               GET / POST
   /api/v2/manage/ai-workflows/vocab                         GET     node types, events, domains, limits
   /api/v2/manage/ai-workflows/settings                      GET / PUT {enabled, daily_tokens} (PUT: administrators)
-  /api/v2/manage/ai-workflows/check                         POST {graph}         the graph's problems, nothing saved
+  /api/v2/manage/ai-workflows/check                         POST {graph, workflow_id}  the graph's problems, nothing saved
   /api/v2/manage/ai-workflows/targets                       GET ?entity_type= &q=  what a test run can be pointed at
+  /api/v2/manage/ai-workflows/templates                     GET     the built-in templates New starts from
+  /api/v2/manage/ai-workflows/users                         GET     the people a Notify node can name
   /api/v2/manage/ai-workflows/<id>                          GET / PUT / DELETE
   /api/v2/manage/ai-workflows/<id>/switch                   PUT {is_enabled}
   /api/v2/manage/ai-workflows/<id>/versions                 GET
   /api/v2/manage/ai-workflows/<id>/versions/<n>             GET
   /api/v2/manage/ai-workflows/<id>/versions/<n>/restore     POST
-  /api/v2/manage/ai-workflows/<id>/test                     POST {entity_type, entity_id}
+  /api/v2/manage/ai-workflows/<id>/test                     POST {entity_type, entity_id, allow_http, allow_notify}
   /api/v2/manage/ai-workflows/<id>/runs                     GET ?status= &before= &limit=
   /api/v2/manage/ai-workflows/runs/<run>                    GET
   /api/v2/manage/ai-workflows/runs/<run>/cancel             POST
@@ -142,8 +144,24 @@ def update_workflow_settings():
 @ai_workflows_manage_blueprint.post('/check')
 @ac_api_requires(*_MANAGE)
 def check_workflow():
-    _graph, problems = gr.check(_json().get('graph'))
+    body = _json()
+    workflow_id = body.get('workflow_id')
+    if workflow_id is not None and (not isinstance(workflow_id, int) or isinstance(workflow_id, bool)):
+        raise WorkflowError('workflow_id is a workflow number.', field='workflow_id')
+    _graph, problems = awf.check_graph(body.get('graph'), workflow_id)
     return response_api_success({'problems': problems})
+
+
+@ai_workflows_manage_blueprint.get('/templates')
+@ac_api_requires(*_MANAGE)
+def workflow_templates():
+    return response_api_success({'templates': awf.templates()})
+
+
+@ai_workflows_manage_blueprint.get('/users')
+@ac_api_requires(*_MANAGE)
+def workflow_users():
+    return response_api_success({'users': awf.users()})
 
 
 @ai_workflows_manage_blueprint.get('/targets')

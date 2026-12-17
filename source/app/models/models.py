@@ -3640,9 +3640,10 @@ class AiWorkflow(db.Model):
     analyst accepts or dismisses.
 
     `graph` is the current version's graph (`models/ai_workflow_vocab.py` describes it); every save is also an
-    `ai_workflow_version` row. `trigger_events`, `trigger_condition` and `manual_enabled` are copied from the graph's
-    Trigger node when it is saved, so an event finds its workflows with one small query. `skip_counts` = {reason: n}:
-    events and clicks a limit refused, counted instead of stored."""
+    `ai_workflow_version` row. `trigger_events`, `trigger_condition`, `manual_enabled`, `schedule` and `called_enabled`
+    are copied from the graph's Trigger node when it is saved, so an event finds its workflows with one small query.
+    `schedule_next_at` = when its schedule fires next (NULL: no schedule), set when it is saved or switched on and each
+    time it fires. `skip_counts` = {reason: n}: events and clicks a limit refused, counted instead of stored."""
     __tablename__ = 'ai_workflow'
 
     id = Column(BigInteger, primary_key=True)
@@ -3654,6 +3655,10 @@ class AiWorkflow(db.Model):
     trigger_events = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     trigger_condition = Column(JSONB(none_as_null=True), nullable=True)
     manual_enabled = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    schedule = Column(JSONB(none_as_null=True), nullable=True)
+    schedule_next_at = Column(DateTime, nullable=True)
+    schedule_last_at = Column(DateTime, nullable=True)
+    called_enabled = Column(Boolean, nullable=False, default=False, server_default=text('false'))
     runs_per_hour = Column(Integer, nullable=False, default=_aw.RUNS_PER_HOUR_DEFAULT,
                            server_default=text(str(_aw.RUNS_PER_HOUR_DEFAULT)))
     tokens_per_run = Column(Integer, nullable=False, default=_aw.TOKENS_PER_RUN_DEFAULT,
@@ -3672,6 +3677,8 @@ class AiWorkflow(db.Model):
     __table_args__ = _ai_workflow_checks('ai_workflow') + (
         Index('uq_ai_workflow_name', func.lower(name), unique=True),
         Index('ix_ai_workflow_listening', 'id', postgresql_where=text('is_enabled')),
+        Index('ix_ai_workflow_schedule_due', 'schedule_next_at',
+              postgresql_where=text('is_enabled AND schedule_next_at IS NOT NULL')),
     )
 
 
@@ -3698,7 +3705,8 @@ class AiWorkflowRun(db.Model):
     """One run of a workflow version on one case or alert. The row is the queue: `queue` = the node ids ready to run,
     `state` = {fired, dead, done} (edge indexes and node ids), `context` = {trigger, entity, nodes: {id: {output}},
     vars}. `entity_id` and `parent_run_id` have no foreign key: a run outlives its case or alert, and is pruned after
-    KEEP_RUN_DAYS. `waiting_on` = what a `waiting` run waits for ({kind: 'ai', step_id, node})."""
+    KEEP_RUN_DAYS. `waiting_on` = what a `waiting` run waits for ({kind: 'ai' | 'question' | 'delay', step_id, node},
+    a question's `suggestion_id`); `wait_until` = when a question runs out or a Delay ends."""
     __tablename__ = 'ai_workflow_run'
 
     id = Column(BigInteger, primary_key=True)

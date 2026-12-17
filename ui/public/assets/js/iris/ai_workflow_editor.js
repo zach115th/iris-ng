@@ -18,7 +18,27 @@
     if (window.IrisWorkflowEditor) { return; }
     var C = window.IrisWorkflowCore;
     var NODE_W = 216, IN_Y = 17, ZMIN = 0.25, ZMAX = 2;
-    var ICONS = {trigger: 'T', gather: 'G', ai: 'AI', condition: 'IF', set: '=', suggest: 'S', ask: 'Q', stop: '■', note: 'N'};
+    var ICONS = {trigger: 'T', gather: 'G', find_related: 'R', ai: 'AI', condition: 'IF', set: '=', suggest: 'S', ask: 'Q',
+        http: 'H', notify: '!', delay: 'W', run_workflow: 'WF', stop: '■', note: 'N'};
+    var DATA_TYPES = {gather: true, find_related: true, http: true};    // what an AI step's "data from" can name
+    /* a node's help term (each key written out: the glossary check reads them) */
+    function nodeHelp(type) {
+        if (!window.IrisHelp) { return ''; }
+        switch (type) {
+        case 'trigger': return IrisHelp.icon('ai_workflows.trigger');
+        case 'gather': return IrisHelp.icon('ai_workflows.gather');
+        case 'find_related': return IrisHelp.icon('ai_workflows.find_related');
+        case 'ai': return IrisHelp.icon('ai_workflows.ai_step');
+        case 'condition': return IrisHelp.icon('ai_workflows.condition');
+        case 'suggest': return IrisHelp.icon('ai_workflows.suggest');
+        case 'ask': return IrisHelp.icon('ai_workflows.ask');
+        case 'http': return IrisHelp.icon('ai_workflows.http');
+        case 'notify': return IrisHelp.icon('ai_workflows.notify');
+        case 'delay': return IrisHelp.icon('ai_workflows.delay');
+        case 'run_workflow': return IrisHelp.icon('ai_workflows.run_workflow');
+        }
+        return '';
+    }
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -31,6 +51,9 @@
         opts = opts || {};
         var V = opts.vocab || {}, T = C.types(V), L = V.limits || {};
         var ro = !!opts.readOnly;
+        function people() { var p = typeof opts.people === 'function' ? opts.people() : opts.people; return Array.isArray(p) ? p : null; }
+        function workflows() { var w = typeof opts.workflows === 'function' ? opts.workflows() : opts.workflows; return Array.isArray(w) ? w : []; }
+        function selfId() { return typeof opts.selfId === 'function' ? opts.selfId() : (opts.selfId || null); }
         var E = {graph: {nodes: [], edges: []}, sel: [], edge: null, problems: [], z: 1, px: 0, py: 0,
             hist: C.history(100), clip: null, drag: null, els: {}, panelFor: null, destroyed: false};
         var uid = 'awfe' + Math.floor(Math.random() * 1e9).toString(36);
@@ -519,6 +542,155 @@
                 'Somebody can run it on a case or an alert (the Suggestions panel and the item menus)') + '</div>';
             html += row('Menu label', pid + '-ml', inputHtml(pid + '-ml', 'config.manual_label', 'manual_label', c.manual_label, ' maxlength="80" placeholder="' +
                 esc(n.label || 'The workflow\'s name') + '"'), 'What the item menus show.');
+            html += scheduleHtml(c, pid);
+            html += '<div class="iris-awf-fld" data-p="called">' + checkHtml(pid + '-called', 'config.called', 'called', !!c.called,
+                'Another workflow can run it (its Run workflow node)') + '</div>';
+            return html;
+        }
+        function scheduleHtml(c, pid) {
+            var sch = isObj(c.schedule) ? c.schedule : null, SV = V.schedule || {};
+            var html = '<div class="iris-awf-fld" data-p="schedule">' +
+                '<label class="iris-awf-check" for="' + pid + '-sch"><input type="checkbox" id="' + pid + '-sch" data-sched="1"' + (sch ? ' checked' : '') + dis() +
+                '> Runs on a schedule, on the open cases or alerts that match</label>' + (window.IrisHelp ? IrisHelp.icon('ai_workflows.schedule') : '');
+            if (!sch) { return html + '</div>'; }
+            var mins = (SV.minutes || [15, 30, 60, 120, 180, 240, 360, 480, 720]).map(function (m) {
+                return [m, m % 60 === 0 ? (m === 60 ? 'Every hour' : 'Every ' + (m / 60) + ' hours') : 'Every ' + m + ' minutes'];
+            });
+            var mt = SV.max_targets || [1, 10, 50];
+            html += '<div class="iris-awf-indent">' +
+                row('How often', pid + '-se', selectHtml(pid + '-se', 'config.schedule.every', 'schedule.every', sch.every || 'minutes',
+                    (SV.every || [{key: 'minutes', label: 'Every few minutes or hours'}, {key: 'daily', label: 'Every day at a time (UTC)'}]).map(function (x) { return [x.key, x.label]; }),
+                    ' data-redraw="1"')) +
+                (sch.every === 'daily'
+                    ? row('At (UTC)', pid + '-sa', '<input type="time" class="form-control form-control-sm iris-awf-num" id="' + pid + '-sa" data-f="config.schedule.at" data-p="schedule.at" step="60" value="' +
+                        esc(typeof sch.at === 'string' ? sch.at : (SV.at_default || '08:00')) + '"' + dis() + '>', 'Hours and minutes, UTC.')
+                    : row('Interval', pid + '-sm', selectHtml(pid + '-sm', 'config.schedule.minutes', 'schedule.minutes', typeof sch.minutes === 'number' ? sch.minutes : (SV.minutes_default || 60),
+                        mins, ' data-kind="int"'), 'Counted from midnight UTC.')) +
+                row('On', pid + '-st', selectHtml(pid + '-st', 'config.schedule.targets', 'schedule.targets', sch.targets || 'cases',
+                    (SV.targets || [{key: 'cases', label: 'Open cases'}, {key: 'alerts', label: 'Open alerts'}]).map(function (x) { return [x.key, x.label]; }),
+                    ' data-redraw="1"')) +
+                '<div class="iris-awf-fld" data-p="schedule.condition"><div class="iris-awf-lbl">That match</div><div class="iris-awf-cond" data-cond="schedule.condition"></div>' +
+                '<div class="iris-awf-hint2">Fields: ' + esc(((SV.fields || {})[sch.targets === 'alerts' ? 'alerts' : 'cases'] || []).join(', ')) +
+                '. A run reads them as trigger.record.&lt;field&gt;.</div></div>' +
+                row('At most this many runs each time', pid + '-sx', numHtml(pid + '-sx', 'config.schedule.max_targets', 'schedule.max_targets',
+                    typeof sch.max_targets === 'number' ? sch.max_targets : mt[1], mt[0], mt[2]),
+                    'Cases idle longest (or alerts oldest) first. ' + mt[0] + ' to ' + mt[2] + '.') + '</div>';
+            return html + '</div>';
+        }
+        function listChecks(c, pid, key, choices, label) {
+            var on = Array.isArray(c[key]) ? c[key] : [];
+            return '<div class="iris-awf-fld" data-p="' + esc(key) + '"><div class="iris-awf-lbl">' + esc(label) + '</div>' + choices.map(function (x) {
+                var id = pid + '-' + esc(key) + '-' + esc(x.key);
+                return '<label class="iris-awf-check" for="' + id + '"><input type="checkbox" id="' + id + '" data-listf="' + esc(key) + '" data-item="' + esc(x.key) + '"' +
+                    (on.indexOf(x.key) >= 0 ? ' checked' : '') + dis() + '> ' + esc(x.label) + '</label>';
+            }).join('') + '</div>';
+        }
+        function relatedForm(n, c, pid) {
+            var R = V.related || {}, lim = R.limit || [1, 10, 20], days = R.alert_days || [1, 30, 365];
+            var html = listChecks(c, pid, 'look_for', R.look_for || [{key: 'cases', label: 'Cases'}, {key: 'alerts', label: 'Alerts'}], 'Look for');
+            html += listChecks(c, pid, 'match', R.match || [{key: 'iocs', label: 'Same IOC values'}, {key: 'assets', label: 'Same asset names'}], 'That share');
+            html += '<div class="iris-awf-fld" data-p="same_customer">' + checkHtml(pid + '-sc', 'config.same_customer', 'same_customer', c.same_customer !== false,
+                'The same customer only') + '</div>';
+            html += '<div class="iris-awf-fld" data-p="include_closed">' + checkHtml(pid + '-ic', 'config.include_closed', 'include_closed', !!c.include_closed,
+                'Closed cases too') + '</div>';
+            html += '<div class="iris-awf-cols">' +
+                row('At most (of each)', pid + '-li', numHtml(pid + '-li', 'config.limit', 'limit', c.limit, lim[0], lim[2])) +
+                row('Alerts of the last (days)', pid + '-ad', numHtml(pid + '-ad', 'config.alert_days', 'alert_days', c.alert_days, days[0], days[2])) + '</div>';
+            html += '<div class="iris-awf-fld" data-p="leave_out_red">' + checkHtml(pid + '-red', 'config.leave_out_red', 'leave_out_red', c.leave_out_red !== false,
+                'Do not match on TLP:RED IOCs') + '</div>';
+            html += '<div class="iris-awf-hint2">The run\'s own case or alert is left out; the rest are ranked by what they share. An AI step reads the result as data.</div>';
+            return html;
+        }
+        function secretInput(id, f, p, value, label) {
+            var MASK = (V.http || {}).mask || '';
+            var kept = !!value && value === MASK;
+            return '<input type="password" class="form-control form-control-sm" id="' + id + '" data-f="' + esc(f) + '" data-p="' + esc(p) + '" autocomplete="new-password" value="' +
+                esc(value == null ? '' : value) + '" aria-label="' + esc(label) + '"' + (kept ? ' placeholder="Saved"' : ' placeholder="Not set"') + dis() + '>';
+        }
+        function httpForm(n, c, pid) {
+            var H = V.http || {}, t = H.timeout || [1, 15, 30];
+            var bodyless = (H.bodyless_methods || ['GET', 'DELETE']).indexOf(c.method || 'GET') >= 0;
+            var html = '<div class="iris-awf-cols">' +
+                row('Method', pid + '-me', selectHtml(pid + '-me', 'config.method', 'method', c.method || 'GET',
+                    (H.methods || ['POST', 'PUT', 'PATCH', 'GET', 'DELETE']).map(function (m) { return [m, m]; }), ' data-redraw="1"')) +
+                row('Wait (seconds)', pid + '-to', numHtml(pid + '-to', 'config.timeout', 'timeout', c.timeout, t[0], t[2])) + '</div>';
+            html += row('Address', pid + '-url', inputHtml(pid + '-url', 'config.url', 'url', c.url, ' maxlength="' + (H.url || 2048) + '" placeholder="https://lookup.example.org/api/{{ trigger.object_name }}"'),
+                'A template. Redirects are not followed; link-local and cloud metadata addresses are refused.');
+            var hs = Array.isArray(c.headers) ? c.headers : [];
+            html += '<div class="iris-awf-fld" data-p="headers"><div class="iris-awf-lbl">Headers</div><div class="iris-awf-rows">';
+            hs.forEach(function (h, i) {
+                h = isObj(h) ? h : {};
+                var b = 'config.headers.' + i + '.', p = 'headers.' + i, id = pid + '-h' + i;
+                html += '<div class="iris-awf-rowbox" data-p="' + p + '"><div class="iris-awf-rowline">' +
+                    inputHtml(id + 'n', b + 'name', p + '.name', h.name, ' aria-label="' + esc('Header ' + (i + 1) + ' name') + '" placeholder="Name" maxlength="128"') +
+                    checkHtml(id + 's', b + 'secret', p + '.secret', !!h.secret, 'Secret', ' data-redraw="1"') +
+                    (ro ? '' : '<button type="button" class="btn btn-xs btn-outline-danger" data-rm="config.headers" data-i="' + i + '" aria-label="' +
+                        esc('Remove header ' + (i + 1)) + '">×</button>') + '</div>' +
+                    (h.secret ? secretInput(id + 'v', b + 'value', p + '.value', h.value, 'Header ' + (i + 1) + ' value')
+                        : inputHtml(id + 'v', b + 'value', p + '.value', h.value, ' aria-label="' + esc('Header ' + (i + 1) + ' value') + '" placeholder="Value (a template)"')) + '</div>';
+            });
+            html += '</div>' + (ro || hs.length >= (H.headers || 20) ? '' : '<button type="button" class="btn btn-xs btn-outline-secondary" data-add-row="config.headers">+ Header</button>') +
+                '<div class="iris-awf-hint2">A secret value is stored sealed and never shown again; left as it is, the saved value is kept.</div></div>';
+            if (!bodyless) {
+                html += row('Body', pid + '-bo', areaHtml(pid + '-bo', 'config.body', 'body', c.body, 5, ' maxlength="' + (H.body || 65536) + '"'), TEMPLATE_HINT);
+                html += row('Content type', pid + '-ct', inputHtml(pid + '-ct', 'config.content_type', 'content_type', c.content_type, ' maxlength="200" placeholder="' + esc(H.content_type || 'application/json') + '"'));
+            }
+            html += row('Sign-in', pid + '-au', selectHtml(pid + '-au', 'config.auth', 'auth', c.auth || 'none',
+                [['none', 'None'], ['basic', 'User name and password'], ['bearer', 'Token (Bearer)']], ' data-redraw="1"'));
+            if (c.auth === 'basic') {
+                html += row('User name', pid + '-un', inputHtml(pid + '-un', 'config.username', 'username', c.username, ' maxlength="2048" data-kind="nullable"'));
+            }
+            if (c.auth === 'basic' || c.auth === 'bearer') {
+                html += row(c.auth === 'basic' ? 'Password' : 'Token', pid + '-pw', secretInput(pid + '-pw', 'config.password', 'password', c.password,
+                    c.auth === 'basic' ? 'Password' : 'Token'), 'Stored sealed; left as it is, the saved value is kept.');
+            }
+            html += '<div class="iris-awf-fld" data-p="verify_tls">' + checkHtml(pid + '-tls', 'config.verify_tls', 'verify_tls', c.verify_tls !== false,
+                'Check the receiver\'s certificate') + '</div>';
+            html += '<div class="iris-awf-fld" data-p="use_proxy">' + checkHtml(pid + '-px', 'config.use_proxy', 'use_proxy', c.use_proxy !== false,
+                'Use the server\'s proxy settings') + '</div>';
+            html += '<div class="iris-awf-hint2">It leaves by "ok" on a 2xx answer, by "failed" otherwise (nothing connected there fails the run). ' +
+                'Later nodes read nodes.' + esc(n.id) + '.output.status, .json and .reply. A test run only builds the request unless its dialog allows sending.</div>';
+            return html;
+        }
+        function personName(uid) {
+            var p = (people() || []).filter(function (x) { return x && x.id === uid; })[0];
+            return p ? p.name + (p.login ? ' (' + p.login + ')' : '') : 'User #' + uid;
+        }
+        function notifyForm(n, c, pid) {
+            var us = Array.isArray(c.users) ? c.users : [], list = people();
+            var html = row('Tell', pid + '-to', selectHtml(pid + '-to', 'config.to', 'to', c.to || 'owner',
+                (V.notify_choices || []).map(function (x) { return [x.key, x.label]; })));
+            html += '<div class="iris-awf-fld" data-p="users"><div class="iris-awf-lbl">And these people</div><ul class="iris-awf-people">' + us.map(function (uid, i) {
+                return '<li>' + esc(personName(uid)) + (ro ? '' : ' <button type="button" class="btn btn-xs btn-outline-danger" data-rm="config.users" data-i="' + i + '" aria-label="' +
+                    esc('Remove ' + personName(uid)) + '">×</button>') + '</li>';
+            }).join('') + '</ul>' + (ro || us.length >= (L.notify_users || 20) ? '' : (list === null ? '<span class="iris-awf-muted">Loading the people&hellip;</span>' :
+                '<select class="form-control form-control-sm" id="' + pid + '-addu" data-adduser="1" aria-label="Add a person">' + opt('', 'Add a person…', true) +
+                list.filter(function (p) { return us.indexOf(p.id) < 0; }).map(function (p) { return opt(p.id, p.name + (p.login ? ' (' + p.login + ')' : ''), false); }).join('') +
+                '</select>')) + '<div class="iris-awf-hint2">Only people who can open the run\'s case or alert are told: on the bell, and by email as each chose.</div></div>';
+            html += row('Title', pid + '-ti', inputHtml(pid + '-ti', 'config.title', 'title', c.title, ' maxlength="4000"'), TEMPLATE_HINT);
+            html += row('Message', pid + '-bo', areaHtml(pid + '-bo', 'config.body', 'body', c.body, 4, ' maxlength="' + (L.instructions || 20000) + '"'),
+                'A template. At most ' + (L.message_body || 2000) + ' characters reach the message.');
+            return html;
+        }
+        function delayForm(n, c, pid) {
+            var units = V.delay_units || [{key: 'minutes', label: 'Minutes'}, {key: 'hours', label: 'Hours'}, {key: 'days', label: 'Days'}];
+            return '<div class="iris-awf-cols">' +
+                row('Wait', pid + '-am', numHtml(pid + '-am', 'config.amount', 'amount', c.amount, 1, L.delay_minutes || 10080)) +
+                row('Unit', pid + '-un', selectHtml(pid + '-un', 'config.unit', 'unit', c.unit || 'hours', units.map(function (u) { return [u.key, u.label]; }))) + '</div>' +
+                '<div class="iris-awf-hint2">At most ' + Math.floor((L.delay_minutes || 10080) / 1440) + ' days. The run waits, then goes on; a test run does not wait.</div>';
+        }
+        function runWorkflowForm(n, c, pid) {
+            var me = selfId(), list = workflows().filter(function (w) { return w && w.id !== me; });
+            var chosen = list.filter(function (w) { return w.id === c.workflow; })[0];
+            var html = row('Workflow', pid + '-wf', selectHtml(pid + '-wf', 'config.workflow', 'workflow', typeof c.workflow === 'number' ? c.workflow : '',
+                [['', 'Choose a workflow']].concat(list.map(function (w) { return [w.id, w.name + (w.called_enabled ? '' : ' (not runnable by a workflow)')]; }))
+                    .concat(typeof c.workflow === 'number' && !chosen && c.workflow !== me ? [[c.workflow, 'Workflow #' + c.workflow]] : []),
+                ' data-kind="int" data-redraw="1"'), 'It runs on the same case or alert, at most ' + (V.chain_depth_max || 2) + ' workflows deep.');
+            if (chosen && !chosen.called_enabled) {
+                html += '<div class="iris-awf-hint2 iris-awf-warn">That workflow does not let another workflow run it: tick "Another workflow can run it" in its trigger.</div>';
+            }
+            html += '<div class="iris-awf-fld" data-p="pass_vars">' + checkHtml(pid + '-pv', 'config.pass_vars', 'pass_vars', c.pass_vars !== false,
+                'Pass the variables (it reads them as trigger.vars.<name>)') + '</div>';
             return html;
         }
         function gatherForm(n, c, pid) {
@@ -565,20 +737,20 @@
             return html;
         }
         function aiForm(n, c, pid) {
-            var gathers = E.graph.nodes.filter(function (x) { return x.type === 'gather'; });
+            var gathers = E.graph.nodes.filter(function (x) { return DATA_TYPES[x.type] === true; });
             var from = Array.isArray(c.data_from) ? c.data_from : null;
             var html = row('Instructions', pid + '-ins', areaHtml(pid + '-ins', 'config.instructions', 'instructions', c.instructions, 6,
-                ' maxlength="' + (L.instructions || 20000) + '"'), TEMPLATE_HINT + ' The data read by Gather nodes is sent with them.');
+                ' maxlength="' + (L.instructions || 20000) + '"'), TEMPLATE_HINT + ' What Gather, Find related and HTTP request nodes read is sent with them.');
             html += fieldRows(c, pid, false);
             html += '<div class="iris-awf-fld" data-p="data_from"><div class="iris-awf-lbl">Data sent with it</div>' +
-                '<label class="iris-awf-check"><input type="radio" name="' + pid + '-df" data-df="all"' + (from === null ? ' checked' : '') + dis() + '> Everything Gather nodes read</label>' +
+                '<label class="iris-awf-check"><input type="radio" name="' + pid + '-df" data-df="all"' + (from === null ? ' checked' : '') + dis() + '> Everything the nodes that read data read</label>' +
                 '<label class="iris-awf-check"><input type="radio" name="' + pid + '-df" data-df="some"' + (from !== null ? ' checked' : '') + dis() + '> Only from:</label>' +
                 '<div class="iris-awf-indent">' + (gathers.length ? gathers.map(function (g) {
                     var id = pid + '-dfn-' + esc(g.id);
                     return '<label class="iris-awf-check" for="' + id + '"><input type="checkbox" id="' + id + '" data-dfnode="' + esc(g.id) + '"' +
                         (from !== null && from.indexOf(g.id) >= 0 ? ' checked' : '') + (from === null || ro ? ' disabled' : '') + '> ' + esc(nodeName(g)) +
                         ' <span class="iris-awf-mono iris-awf-muted">' + esc(g.id) + '</span></label>';
-                }).join('') : '<span class="iris-awf-muted">No Gather node yet.</span>') + '</div></div>';
+                }).join('') : '<span class="iris-awf-muted">No Gather, Find related or HTTP request node yet.</span>') + '</div></div>';
             var t = L.ai_tokens || [500, 6000, 16000];
             html += row('Reply budget (tokens)', pid + '-mt', numHtml(pid + '-mt', 'config.max_tokens', 'max_tokens', c.max_tokens, t[0], t[2]),
                 'Thinking counts against it. ' + t[0] + ' to ' + t[2] + '.');
@@ -685,7 +857,8 @@
             return row('Note', pid + '-tx', areaHtml(pid + '-tx', 'config.text', 'text', c.text, 6, ' maxlength="' + (L.note || 2000) + '"'),
                 'A comment on the canvas; it never runs.');
         }
-        var FORMS = {trigger: triggerForm, gather: gatherForm, ai: aiForm, condition: condForm, set: setForm, suggest: suggestForm, ask: askForm,
+        var FORMS = {trigger: triggerForm, gather: gatherForm, find_related: relatedForm, ai: aiForm, condition: condForm, set: setForm,
+            suggest: suggestForm, ask: askForm, http: httpForm, notify: notifyForm, delay: delayForm, run_workflow: runWorkflowForm,
             stop: stopForm, note: noteForm};
 
         function connectionsHtml(n, pid) {
@@ -742,7 +915,8 @@
             var pid = uid + '-' + n.id, c = isObj(n.config) ? n.config : {};
             var probs = problemsOf(n.id).slice().sort(function (a, b) { return C.levelRank(a.level) - C.levelRank(b.level); });
             var html = '<h4 class="iris-awf-ph"><span class="iris-awf-ico t-' + esc(n.type) + '" aria-hidden="true">' + esc(ICONS[n.type] || '') + '</span>' +
-                esc(typeLabel(n.type)) + ' <span class="iris-awf-mono iris-awf-muted">' + esc(n.id) + '</span></h4>' +
+                esc(typeLabel(n.type)) + ' <span class="iris-awf-mono iris-awf-muted">' + esc(n.id) + '</span>' +
+                nodeHelp(n.type) + '</h4>' +
                 (E.sel.length > 1 ? '<p class="iris-awf-muted iris-awf-small">' + E.sel.length + ' nodes chosen; this is the last one.</p>' : '') +
                 (probs.length ? '<ul class="iris-awf-probs">' + probs.map(function (p) {
                     return '<li class="' + esc(p.level) + '">' + esc(p.message) + '</li>';
@@ -753,13 +927,15 @@
             panel.innerHTML = html;
             Array.prototype.forEach.call(panel.querySelectorAll('[data-cond]'), function (box2) {
                 var key = box2.getAttribute('data-cond');
-                var fields = n.type === 'trigger' ? (V.trigger_condition_fields || []) : C.contextFields(E.graph, n.id, V);
+                var sched = key === 'schedule.condition', tg = sched && isObj(c.schedule) && c.schedule.targets === 'alerts' ? 'alerts' : 'cases';
+                var fields = sched ? (((V.schedule || {}).fields || {})[tg] || []) : n.type === 'trigger' ? (V.trigger_condition_fields || []) : C.contextFields(E.graph, n.id, V);
                 if (window.IrisConditionBuilder && window.jQuery) {
-                    var listKey = 'awf-' + (n.type === 'trigger' ? 'trigger' : 'run');
+                    var listKey = 'awf-' + (sched ? 'sched-' + tg : n.type === 'trigger' ? 'trigger' : 'run');
                     var old = document.getElementById('icb-fields-datalist-' + listKey);  // the builder keeps a list once made: this node's fields
                     if (old) { old.parentNode.removeChild(old); }
-                    window.IrisConditionBuilder.mount(box2, isObj(c[key]) ? c[key] : {}, {key: listKey, fields: fields,
-                        placeholder: n.type === 'trigger' ? 'field (e.g. case.name)' : 'field (e.g. nodes.ai_1.output.verdict)',
+                    var tree = getPath(c, key);
+                    window.IrisConditionBuilder.mount(box2, isObj(tree) ? tree : {}, {key: listKey, fields: fields,
+                        placeholder: sched ? 'field (e.g. idle_days)' : n.type === 'trigger' ? 'field (e.g. case.name)' : 'field (e.g. nodes.ai_1.output.verdict)',
                         none: n.type === 'condition' ? 'No condition yet: the node cannot run.' : 'No conditions = always.'});
                     if (ro) { Array.prototype.forEach.call(box2.querySelectorAll('input, select, textarea, button'), function (x) { x.disabled = true; }); }
                 }
@@ -843,6 +1019,9 @@
                 if (/\.type$/.test(path) && /^actions\.\d+\.type$/.test(path)) {     // another action: its arguments start empty
                     setPath(n.config, path.replace(/\.type$/, '.args'), {});
                 }
+                if (/^headers\.\d+\.secret$/.test(path) && v === false && getPath(n.config, path.replace(/secret$/, 'value')) === (V.http || {}).mask) {
+                    setPath(n.config, path.replace(/secret$/, 'value'), '');   // the mask is no value a plain header sends
+                }
                 setPath(n.config, path, v);
             }
             nodeChanged(n, f, el.getAttribute('data-redraw') === '1');
@@ -877,6 +1056,36 @@
                 nodeChanged(n);
                 return;
             }
+            if (el.hasAttribute('data-sched')) {
+                before();
+                var SV = V.schedule || {}, mt = SV.max_targets || [1, 10, 50];
+                c.schedule = el.checked ? {every: 'minutes', minutes: SV.minutes_default || 60, at: SV.at_default || '08:00', targets: 'cases',
+                    condition: null, max_targets: mt[1]} : null;
+                nodeChanged(n, null, true);
+                return;
+            }
+            if (el.hasAttribute('data-listf')) {
+                before();
+                var lkey = el.getAttribute('data-listf'), item = el.getAttribute('data-item');
+                var order = Array.prototype.map.call(panel.querySelectorAll('[data-listf="' + lkey + '"]'), function (x) { return x.getAttribute('data-item'); });
+                var cur = Array.isArray(c[lkey]) ? c[lkey].filter(function (x) { return x !== item; }) : [];
+                if (el.checked) { cur.push(item); }
+                c[lkey] = order.filter(function (x) { return cur.indexOf(x) >= 0; });
+                nodeChanged(n);
+                return;
+            }
+            if (el.hasAttribute('data-adduser')) {
+                var uid = parseInt(el.value, 10);
+                if (!(uid > 0)) { return; }
+                before();
+                var us = Array.isArray(c.users) ? c.users.filter(function (x) { return x !== uid; }) : [];
+                us.push(uid);
+                c.users = us;
+                nodeChanged(n, null, true);
+                var again = panel.querySelector('[data-adduser]');
+                if (again) { again.focus(); }
+                return;
+            }
             if (el.hasAttribute('data-df')) {
                 before();
                 c.data_from = el.getAttribute('data-df') === 'all' ? null : [];
@@ -908,9 +1117,9 @@
                 if (res.error) { return; }
                 var tree = isObj(res.tree) && Object.keys(res.tree).length ? res.tree : null;
                 var key = holder.getAttribute('data-cond');
-                if (JSON.stringify(n.config[key] || null) === JSON.stringify(tree)) { return; }
+                if (JSON.stringify(getPath(n.config, key) || null) === JSON.stringify(tree)) { return; }
                 before('cond:' + n.id + ':' + key);
-                n.config[key] = tree;
+                setPath(n.config, key, tree);
                 nodeChanged(n);
             }, 0);
         }
@@ -950,6 +1159,8 @@
                     list.push({name: 'value_' + j, type: 'text', value: ''});
                 } else if (key === 'actions') {
                     list.push({type: '', args: {}});
+                } else if (key === 'headers') {
+                    list.push({name: '', value: '', secret: false});
                 }
                 c[key] = list;
                 nodeChanged(n, null, true);
@@ -1045,6 +1256,7 @@
                 return true;
             },
             select: function (ids) { select(ids); },
+            refresh: function () { draw(); drawPanel(); },
             selected: function () { return E.sel.slice(); },
             addNode: addNode, undo: undo, redo: redo, fit: fit, layout: layout, zoomBy: function (f) { zoomAt(f); },
             connect: connect, remove: remove,

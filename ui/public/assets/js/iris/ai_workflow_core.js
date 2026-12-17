@@ -13,7 +13,7 @@
  *   newId / defaults / addNode / removeNodes / moveNode / connect / disconnect / copy / paste   changes, in place
  *   history(max)                      undo / redo of whole-graph snapshots (text)
  *   layout(graph, V) / needsLayout    positions by depth from the trigger, for an import without them
- *   exportDoc(workflow) / importText(text, V)   the portable file (format iris-ng-ai-workflow/1)
+ *   exportDoc(workflow) / importText(text, V)   the portable file (format iris-ng-ai-workflow/1; secrets left out)
  *   summary(node, V)                  one line about a node's settings, for its box
  *   contextFields(graph, nodeId, V)   what a Condition or "only when" can name at that node
  *
@@ -25,7 +25,8 @@
     C.FORMAT = 'iris-ng-ai-workflow/1';
     C.GRID = 8;
     var ID_MAX = 32, LABEL_MAX = 80, COORD_MAX = 100000;
-    var PORT_LABELS = {next: 'next', ok: 'ok', error: 'error', yes: 'yes', no: 'no', answered: 'answered', timed_out: 'timed out'};
+    var PORT_LABELS = {next: 'next', ok: 'ok', error: 'error', yes: 'yes', no: 'no', answered: 'answered', timed_out: 'timed out',
+        failed: 'failed'};
 
     function has(o, k) { return o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k); }
     function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -279,8 +280,20 @@
         var L = (V && V.limits) || {};
         var notify = (V && V.notify_default) || 'owner';
         switch (type) {
-        case 'trigger': return {events: [], condition: null, manual: false, manual_label: null};
+        case 'trigger': return {events: [], condition: null, manual: false, manual_label: null, schedule: null, called: false};
         case 'gather': return {domains: ['details'], leave_out_red: true};
+        case 'find_related':
+            var R = (V && V.related) || {};
+            return {look_for: ['cases', 'alerts'], match: ['iocs', 'assets'], same_customer: true, include_closed: false,
+                alert_days: (R.alert_days && R.alert_days[1]) || 30, limit: (R.limit && R.limit[1]) || 10, leave_out_red: true};
+        case 'http':
+            var H = (V && V.http) || {};
+            return {method: 'GET', url: '', headers: [], body: '', content_type: H.content_type || 'application/json',
+                auth: 'none', username: null, password: '', timeout: (H.timeout && H.timeout[1]) || 15, verify_tls: true,
+                use_proxy: true};
+        case 'notify': return {to: notify === 'nobody' ? 'owner' : notify, users: [], title: '', body: ''};
+        case 'delay': return {amount: 1, unit: 'hours'};
+        case 'run_workflow': return {workflow: null, pass_vars: true};
         case 'ai': return {instructions: '', fields: [{name: 'summary', type: 'text', required: true, description: null}],
             data_from: null, max_tokens: (L.ai_tokens && L.ai_tokens[1]) || 6000};
         case 'condition': return {condition: null};
@@ -460,12 +473,23 @@
     };
 
     /* ------------------------------------------------------------------ the portable file */
+    /* An HTTP request's password and secret header values never leave in a file: whoever imports it enters them. */
+    C.withoutSecrets = function (nodes) {
+        (nodes || []).forEach(function (n) {
+            if (!isObj(n) || n.type !== 'http' || !isObj(n.config)) { return; }
+            if (has(n.config, 'password')) { n.config.password = ''; }
+            if (Array.isArray(n.config.headers)) {
+                n.config.headers.forEach(function (h) { if (isObj(h) && h.secret === true) { h.value = ''; } });
+            }
+        });
+        return nodes;
+    };
     C.exportDoc = function (w) {
         var g = w.graph || {};
         return {format: C.FORMAT, name: w.name, description: w.description || null,
             runs_per_hour: w.runs_per_hour, tokens_per_run: w.tokens_per_run, dedup_minutes: w.dedup_minutes,
             skip_while_active: w.skip_while_active,
-            graph: {nodes: clone(g.nodes || []), edges: clone(g.edges || [])}};
+            graph: {nodes: C.withoutSecrets(clone(g.nodes || [])), edges: clone(g.edges || [])}};
     };
     /* A file written by exportDoc, or a bare graph. Returns {name, description, settings, graph, laidOut} or {error}. */
     C.importText = function (text, V) {
@@ -513,6 +537,19 @@
         return 'a condition';
     }
     C.conditionWords = conditionWords;
+    /* "every 2 hours on open cases", "daily at 08:00 UTC on open alerts" */
+    C.scheduleWords = function (sch) {
+        if (!isObj(sch)) { return ''; }
+        var on = sch.targets === 'alerts' ? 'open alerts' : 'open cases', when;
+        if (sch.every === 'daily') { when = 'daily at ' + (typeof sch.at === 'string' ? sch.at : '08:00') + ' UTC'; }
+        else {
+            var m = isNum(sch.minutes) ? sch.minutes : 60;
+            when = m % 60 === 0 ? (m === 60 ? 'every hour' : 'every ' + (m / 60) + ' hours') : 'every ' + m + ' minutes';
+        }
+        return when + ' on ' + on;
+    };
+    /* a label inside a sentence: "Same IOC values" -> "same IOC values" */
+    function nameOfList(list, key) { var s = String(labelOf(list, key)); return s.charAt(0).toLowerCase() + s.slice(1); }
     C.summary = function (n, V) {
         var c = isObj(n && n.config) ? n.config : {};
         switch (n && n.type) {
@@ -520,8 +557,29 @@
             var ev = Array.isArray(c.events) ? c.events : [];
             var parts = [];
             if (ev.length) { parts.push(ev.length === 1 ? eventLabel(V, ev[0]) : ev.length + ' events'); }
+            if (isObj(c.schedule)) { parts.push(C.scheduleWords(c.schedule)); }
             if (c.manual) { parts.push('by hand'); }
+            if (c.called) { parts.push('by another workflow'); }
             return parts.length ? cut(parts.join(', '), 90) + (falsy(c.condition) ? '' : ', when ' + cut(conditionWords(c.condition), 50)) : 'Listens to nothing yet';
+        case 'find_related':
+            var lf = Array.isArray(c.look_for) ? c.look_for : [], mt = Array.isArray(c.match) ? c.match : [];
+            if (!lf.length || !mt.length) { return 'Looks for nothing yet'; }
+            return cut('Finds ' + lf.map(function (k) { return nameOfList(V && V.related && V.related.look_for, k); }).join(' and ')
+                + ' with the ' + mt.map(function (k) { return nameOfList(V && V.related && V.related.match, k); }).join(' or '), 90);
+        case 'http':
+            return c.url ? cut((typeof c.method === 'string' ? c.method : 'GET') + ' ' + c.url, 90) : 'No address yet';
+        case 'notify':
+            var us = Array.isArray(c.users) ? c.users.length : 0;
+            var who = c.to === 'nobody' ? '' : nameOfList(V && V.notify_choices, c.to);
+            if (us) { who = (who ? who + ' and ' : '') + us + (us === 1 ? ' person' : ' people'); }
+            return c.title ? cut('Tells ' + (who || 'nobody') + ': ' + c.title, 90) : 'No message yet';
+        case 'delay':
+            var a = isNum(c.amount) ? c.amount : 1, u = typeof c.unit === 'string' ? c.unit : 'hours';
+            return 'Waits ' + a + ' ' + (a === 1 ? u.replace(/s$/, '') : u);
+        case 'run_workflow':
+            if (!isNum(c.workflow)) { return 'No workflow chosen yet'; }
+            var names = (V && V.workflow_names) || {};
+            return cut('Runs ' + (has(names, String(c.workflow)) ? '"' + names[String(c.workflow)] + '"' : 'workflow #' + c.workflow), 90);
         case 'gather':
             var ds = Array.isArray(c.domains) ? c.domains : [];
             var all = ((V && V.domains && V.domains.case) || []).concat((V && V.domains && V.domains.alert) || []);
@@ -547,10 +605,20 @@
        node names and every reply field of an AI step or an Ask node. Fields of nodes that cannot have run before this
        one are left in: a node may sit on another branch and still name them (a missing value does not match). */
     C.contextFields = function (graph, nodeId, V) {
-        var out = ((V && V.context_fields) || []).filter(function (f) { return f !== 'vars.' && f !== 'nodes.'; });
+        /* the vocabulary's prefixes ("vars.", "trigger.record.") are spelled out from the graph below */
+        var out = ((V && V.context_fields) || []).filter(function (f) { return f.charAt(f.length - 1) !== '.'; });
         graph.nodes.forEach(function (n) {
             var c = isObj(n.config) ? n.config : {};
+            if (n.type === 'trigger' && isObj(c.schedule)) {
+                var sf = (V && V.schedule && V.schedule.fields && V.schedule.fields[c.schedule.targets === 'alerts' ? 'alerts' : 'cases']) || [];
+                sf.forEach(function (f) { out.push('trigger.record.' + f); });
+            }
             if (n.id === nodeId) { return; }
+            var o = 'nodes.' + n.id + '.output.';
+            if (n.type === 'http') { ['ok', 'status', 'error', 'json'].forEach(function (f) { out.push(o + f); }); }
+            if (n.type === 'find_related') { ['cases', 'alerts', 'matched_on'].forEach(function (f) { out.push(o + f); }); }
+            if (n.type === 'run_workflow') { ['started', 'reason'].forEach(function (f) { out.push(o + f); }); }
+            if (n.type === 'notify') { ['sent', 'told'].forEach(function (f) { out.push(o + f); }); }
             if (n.type === 'set' && Array.isArray(c.values)) {
                 c.values.forEach(function (v) { if (v && C.isIdentifier(v.name)) { out.push('vars.' + v.name); } });
             }

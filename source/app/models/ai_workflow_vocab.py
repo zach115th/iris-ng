@@ -22,11 +22,16 @@ NodeType = namedtuple('NodeType', 'name label ports executed')
 NODE_TYPES = (
     NodeType('trigger', 'Trigger', ('next',), True),
     NodeType('gather', 'Gather data', ('next',), True),
+    NodeType('find_related', 'Find related', ('next',), True),
     NodeType('ai', 'AI step', ('ok', 'error'), True),
     NodeType('condition', 'Condition', ('yes', 'no'), True),
     NodeType('set', 'Set variables', ('next',), True),
     NodeType('suggest', 'Suggest', ('next',), True),
     NodeType('ask', 'Ask an analyst', ('answered', 'timed_out'), True),
+    NodeType('http', 'HTTP request', ('ok', 'failed'), True),
+    NodeType('notify', 'Notify', ('next',), True),
+    NodeType('delay', 'Delay', ('next',), True),
+    NodeType('run_workflow', 'Run workflow', ('next',), True),
     NodeType('stop', 'Stop', (), True),
     NodeType('note', 'Note', (), False),
 )
@@ -34,16 +39,51 @@ NODE_TYPE_NAMES = tuple(n.name for n in NODE_TYPES)
 NODE_BY_NAME = {n.name: n for n in NODE_TYPES}
 
 # Nodes a worker runs again after it stopped in the middle of one: they change nothing outside the run, or what they
-# write (a suggestion, a question) is written in the same commit as the node's end, so a stopped worker wrote none.
-REPEATABLE_NODES = ('trigger', 'gather', 'ai', 'condition', 'set', 'suggest', 'ask', 'stop')
+# write (a suggestion, a question, a called workflow's run) is written in the same commit as the node's end or found
+# again by the node, so a stopped worker wrote none twice. An HTTP request or a notification may have gone out before
+# the worker stopped: its step is marked interrupted and the run fails there instead.
+REPEATABLE_NODES = ('trigger', 'gather', 'find_related', 'ai', 'condition', 'set', 'suggest', 'ask', 'delay',
+                    'run_workflow', 'stop')
+
+# The port a node leaves by when it could not do its work; a run whose graph connects nothing to it fails there.
+FAIL_PORTS = {'ai': 'error', 'http': 'failed'}
 
 # ---------------------------------------------------------------- triggers
-# What a Trigger node can listen for (more come with later releases).
+# What a Trigger node can listen for.
 TRIGGER_KINDS = (
     ('event', 'An event happens'),
     ('manual', 'Somebody runs it on a case or an alert'),
+    ('schedule', 'On a schedule, on open cases or alerts'),
+    ('called', 'Another workflow runs it'),
 )
 TRIGGER_KIND_NAMES = tuple(k for k, _l in TRIGGER_KINDS)
+
+# A schedule: every few minutes or hours (a whole fraction of a day, so the times fall on the same marks each day), or
+# once a day at a time (UTC). Each time it fires it starts one run per open case or alert its condition matches, the
+# ones idle longest (a case) or waiting longest (an alert) first.
+SCHEDULE_EVERY = (
+    ('minutes', 'Every few minutes or hours'),
+    ('daily', 'Every day at a time (UTC)'),
+)
+SCHEDULE_EVERY_NAMES = tuple(k for k, _l in SCHEDULE_EVERY)
+SCHEDULE_MINUTES = (15, 30, 60, 120, 180, 240, 360, 480, 720)
+SCHEDULE_MINUTES_DEFAULT = 60
+SCHEDULE_AT_DEFAULT = '08:00'
+SCHEDULE_TARGETS = (
+    ('cases', 'Open cases'),
+    ('alerts', 'Open alerts'),
+)
+SCHEDULE_TARGET_NAMES = tuple(k for k, _l in SCHEDULE_TARGETS)
+SCHEDULE_TARGET_ENTITY = {'cases': 'case', 'alerts': 'alert'}
+SCHEDULE_TARGETS_DEFAULT, SCHEDULE_TARGETS_MAX = 10, 50     # runs started each time it fires
+SCHEDULE_SCAN_MAX = 2000                  # open cases or alerts looked at each time
+# What a schedule's condition reads about each open case or alert (`trigger.record` in the run).
+SCHEDULE_FIELDS = {
+    'cases': ('id', 'name', 'soc_id', 'customer', 'state', 'outcome', 'severity', 'classification', 'owner', 'tags',
+              'open_days', 'idle_days'),
+    'alerts': ('id', 'title', 'customer', 'status', 'severity', 'classification', 'owner', 'source', 'tags',
+               'age_hours', 'age_days'),
+}
 
 # How a run started (the run's `trigger` column).
 RUN_TRIGGERS = ('event', 'manual', 'schedule', 'workflow', 'test')
@@ -81,6 +121,9 @@ SIMILAR_ALERTS_MAX = 10
 SIMILAR_ALERTS_DAYS = 30
 
 # ---------------------------------------------------------------- AI step
+# The nodes whose output an AI step can be shown ("Data from"; all of them that ran when it names none). An HTTP
+# request's reply is shown without the request that was sent.
+DATA_NODE_TYPES = ('gather', 'find_related', 'http')
 # The reply fields an AI step asks for: name -> what a value must be.
 FIELD_TYPES = (
     ('text', 'Text'),
@@ -113,6 +156,53 @@ VALUE_MAX = 20000                         # one rendered value
 
 # ---------------------------------------------------------------- Stop
 STOP_OUTCOMES = ('succeeded', 'failed')
+
+# ---------------------------------------------------------------- Find related
+# Open cases and recent alerts that hold one of the run's IOC values or asset names (compared trimmed, any case).
+RELATED_LOOK_FOR = (
+    ('cases', 'Cases'),
+    ('alerts', 'Alerts'),
+)
+RELATED_LOOK_FOR_NAMES = tuple(k for k, _l in RELATED_LOOK_FOR)
+RELATED_MATCH = (
+    ('iocs', 'Same IOC values'),
+    ('assets', 'Same asset names'),
+)
+RELATED_MATCH_NAMES = tuple(k for k, _l in RELATED_MATCH)
+RELATED_LIMIT_DEFAULT, RELATED_LIMIT_MAX = 10, 20          # cases, and alerts, listed
+RELATED_ALERT_DAYS_DEFAULT, RELATED_ALERT_DAYS_MAX = 30, 365
+RELATED_VALUES_MAX = 300                  # the run's IOC values and asset names looked for
+RELATED_SHOWN_MAX = 10                    # shared values listed with each case or alert
+
+# ---------------------------------------------------------------- HTTP request
+# The webhooks' sender: their refused networks, no redirect, at most 30 seconds. A secret (a header marked secret, a
+# password, a token) is sealed when the workflow is saved, never shown again, and hidden in what the run keeps.
+HTTP_HEADERS_MAX = 20
+HTTP_RESERVED_HEADERS = ('host', 'content-length', 'transfer-encoding', 'connection', 'te', 'trailer', 'upgrade',
+                         'expect', 'proxy-authorization', 'proxy-connection', 'keep-alive', 'authorization')
+HTTP_USER_AGENT = 'IRIS-NG-AI-Workflows'
+
+# ---------------------------------------------------------------- Notify
+NOTIFY_EVENT = 'ai_workflow_message'      # the bell's event (and email, where the person chose it)
+NOTIFY_USERS_MAX = 20
+MESSAGE_BODY_MAX = 2000
+
+# ---------------------------------------------------------------- Delay
+DELAY_UNITS = (
+    ('minutes', 'Minutes', 1),
+    ('hours', 'Hours', 60),
+    ('days', 'Days', 1440),
+)
+DELAY_UNIT_MINUTES = {k: m for k, _l, m in DELAY_UNITS}
+DELAY_MINUTES_MAX = 7 * 1440
+
+# ---------------------------------------------------------------- Run workflow
+# Another workflow, on the same case or alert. Its trigger must allow it ("Another workflow can run it"). A run started
+# so is at most CHAIN_DEPTH_MAX workflows deep; a test run's are test runs.
+CHAIN_DEPTH_MAX = 2
+
+# What a test run may do, ticked in its dialog (each off unless ticked).
+TEST_OPTIONS = ('allow_http', 'allow_notify')
 
 # ---------------------------------------------------------------- runs
 RUN_STATUSES = ('queued', 'running', 'waiting', 'succeeded', 'failed', 'cancelled', 'skipped')
@@ -301,6 +391,7 @@ TRIGGER_PAYLOAD_MAX = 64 * 1024           # the event stored with a run; a large
 SNAPSHOT_MAX = 64 * 1024                  # what a step keeps of an AI request or reply
 STALE_RUNNING_SECONDS = 300               # a run a stopped worker left in `running`
 STALE_AI_SECONDS = 1500                   # an AI step a stopped worker left (one call gives up after 600, a retry too)
+SCHEDULES_PER_TICK = 20                   # schedules fired by one pass of the one-minute task
 AI_STEP_ATTEMPTS = 2                      # sends of one AI step, a lost worker included
 NODE_ATTEMPTS = 2                         # runs of one node a stopped worker interrupted, before the run fails
 KEEP_RUN_DAYS = 90

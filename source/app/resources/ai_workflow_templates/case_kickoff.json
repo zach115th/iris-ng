@@ -1,0 +1,54 @@
+{
+  "format": "iris-ng-ai-workflow/1",
+  "order": 2,
+  "name": "Case kickoff",
+  "description": "On a new case: read its details, IOCs, assets and linked alerts, then suggest the first two investigation tasks (for the case's owner) and a few case tags.",
+  "settings": {"dedup_minutes": 60, "runs_per_hour": 30, "skip_while_active": true},
+  "graph": {
+    "format": "iris-ng-ai-workflow/1",
+    "nodes": [
+      {"id": "trigger", "type": "trigger", "x": 0, "y": 120, "label": null,
+       "config": {"events": ["case.created"], "condition": null, "manual": true,
+                  "manual_label": "Plan the first steps with AI", "schedule": null, "called": false}},
+      {"id": "case", "type": "gather", "x": 240, "y": 120, "label": "Read the case",
+       "config": {"domains": ["details", "iocs", "assets", "linked_alerts"], "leave_out_red": true}},
+      {"id": "plan", "type": "ai", "x": 480, "y": 120, "label": "Plan the first steps",
+       "config": {
+         "instructions": "A case was just opened. From its details, IOCs, assets and linked alerts, propose the first two investigation tasks an analyst should do: each a short imperative title (at most 12 words) with a one-sentence description. Then propose up to five case tags (lowercase and short, for example the kind of incident). Base everything on the data: do not invent hosts, users or values.",
+         "fields": [
+           {"name": "first_task", "type": "text", "required": true, "description": "The first task's title"},
+           {"name": "first_task_description", "type": "text", "required": false, "description": "One sentence"},
+           {"name": "second_task", "type": "text", "required": true, "description": "The second task's title"},
+           {"name": "second_task_description", "type": "text", "required": false, "description": "One sentence"},
+           {"name": "tags", "type": "list", "required": false, "description": "Up to five case tags"},
+           {"name": "reason", "type": "text", "required": true,
+            "description": "Why these steps first, in one or two sentences"}
+         ],
+         "data_from": null, "max_tokens": 6000}},
+      {"id": "tasks", "type": "suggest", "x": 720, "y": 40, "label": "Suggest the tasks",
+       "config": {"title": "First steps for {{ entity.name }}", "rationale": "{{ nodes.plan.output.reason }}",
+                  "confidence": "", "severity": null,
+                  "actions": [
+                    {"type": "create_task", "args": {"title": "{{ nodes.plan.output.first_task }}",
+                                                     "description": "{{ nodes.plan.output.first_task_description }}",
+                                                     "assignee": "owner"}},
+                    {"type": "create_task", "args": {"title": "{{ nodes.plan.output.second_task }}",
+                                                     "description": "{{ nodes.plan.output.second_task_description }}",
+                                                     "assignee": "owner"}}
+                  ],
+                  "only_when": null, "notify": "owner"}},
+      {"id": "tags", "type": "suggest", "x": 720, "y": 200, "label": "Suggest the tags",
+       "config": {"title": "Tag the case", "rationale": "{{ nodes.plan.output.reason }}", "confidence": "",
+                  "severity": null,
+                  "actions": [{"type": "add_case_tags", "args": {"tags": "{{ nodes.plan.output.tags | tojson }}"}}],
+                  "only_when": {"field": "nodes.plan.output.tags", "operator": "exists", "value": null},
+                  "notify": "nobody"}}
+    ],
+    "edges": [
+      {"from": "trigger", "port": "next", "to": "case"},
+      {"from": "case", "port": "next", "to": "plan"},
+      {"from": "plan", "port": "ok", "to": "tasks"},
+      {"from": "plan", "port": "ok", "to": "tags"}
+    ]
+  }
+}

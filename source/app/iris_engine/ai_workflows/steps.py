@@ -121,14 +121,20 @@ _TYPE_WORDS = {
 
 
 def data_for(node, context):
-    """The data an AI step shows the model: the trigger, the entity, what its Gather nodes read (`data_from`, else
-    every Gather node that ran), and the variables."""
+    """The data an AI step shows the model: the trigger, the entity, what its data nodes gave (`data_from`, else
+    every Gather, Find related and HTTP request node that ran; an HTTP request without the request it sent), and the
+    variables."""
     plan_nodes = context.get('nodes') or {}
     wanted = node['config'].get('data_from')
     gathered = {}
     for node_id, value in plan_nodes.items():
-        if (wanted is None and value.get('type') == 'gather') or (wanted is not None and node_id in wanted):
-            gathered[node_id] = value.get('output')
+        if value.get('type') not in aw.DATA_NODE_TYPES:
+            continue
+        if wanted is None or node_id in wanted:
+            output = value.get('output')
+            if value.get('type') == 'http' and isinstance(output, dict):
+                output = {k: v for k, v in output.items() if k != 'request'}
+            gathered[node_id] = output
     trigger = dict(context.get('trigger') or {})
     return {'trigger': trigger, 'entity': context.get('entity'), 'gathered': gathered,
             'vars': context.get('vars') or {}}
