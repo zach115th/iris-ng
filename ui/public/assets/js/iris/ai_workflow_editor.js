@@ -961,16 +961,21 @@
             });
         }
 
-        /* the panel's values -> the node */
+        /* the panel's values -> the node. The panel builds every path (names, list positions, the catalogue's argument
+           names); a path naming __proto__ or constructor would reach a prototype, so it writes nothing. Each key is
+           checked again where it is used: the form code scanning's prototype-pollution rule reads as the guard. */
         function setPath(obj, path, value) {
             var parts = path.split('.');
+            if (parts.some(function (p) { return p === '__proto__' || p === 'constructor'; })) { return; }
             var o = obj;
             for (var i = 0; i < parts.length - 1; i++) {
                 var k = /^\d+$/.test(parts[i]) ? parseInt(parts[i], 10) : parts[i];
+                if (k === '__proto__' || k === 'constructor') { return; }
                 if (o[k] === null || o[k] === undefined || typeof o[k] !== 'object') { o[k] = /^\d+$/.test(parts[i + 1]) ? [] : {}; }
                 o = o[k];
             }
             var last = /^\d+$/.test(parts[parts.length - 1]) ? parseInt(parts[parts.length - 1], 10) : parts[parts.length - 1];
+            if (last === '__proto__' || last === 'constructor') { return; }
             if (value === undefined) { delete o[last]; } else { o[last] = value; }
         }
         function getPath(obj, path) {
