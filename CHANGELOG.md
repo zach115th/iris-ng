@@ -11,6 +11,59 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.49.1] — 2026-12-18
+
+A dependency release: Python 3.14.11 and four Python packages for the app, the browser libraries, and Node 26.15.0 for
+the UI's build. **No migration** - the database head stays at `f2c7a9e4b6d1`. Only the app image changes; the nginx and
+database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Changed
+- **Python 3.14.10 → 3.14.11** (Dependabot #224), both stages of the app image. A security and bug-fix release:
+  `http.cookies` refuses a `;` in an attribute value, `http.client` reads Content-Length and chunk sizes as RFC 9112
+  writes them, and there are fixes in `http.cookiejar`, `getaddrinfo`, imaplib's STARTTLS (IRIS's IMAP poller connects
+  over TLS from the start, without STARTTLS) and asyncio's TLS memory use; expat 2.11.0. The base image also brings
+  Debian's updated glibc, OpenSSL 3.5.10 and libzstd. What changes for IRIS:
+  - A date written as eight digits followed by more digits (`2026112410`) was read as its first eight, and day 0 at
+    24:00 (`2020-01-00T24:00`) as the next day's midnight; both are refused now. The case queue's date filter and the
+    alert search answer 400, and the API's date and date-time fields refuse them as not valid. Correct dates read as
+    before.
+  - A server IRIS calls (a webhook receiver, MISP, an AI backend) that answers with a malformed Content-Length (`+5`,
+    `1_0`) now fails that request instead of being read up to the stated length.
+- **psycopg 3.3.9 → 3.3.10** (Dependabot #229), the database driver: bug fixes only - a prepared statement is no longer
+  left on the server after an empty or failed query, a number out of range sent in binary raises an error, JSON works
+  under a connection encoding other than UTF-8.
+- **pypdf 7.3.1 → 7.4.1** (#229, past the 7.4.0 it proposed), which fills the ICS forms. 7.4.1 fixes
+  GHSA-rv89-cpj4-746j, memory use while decoding a crafted ASCII85 stream; IRIS opens only the forms it ships, which
+  hold none. The seven exported forms are the same.
+- **pyotp 2.12.4 → 2.12.5** (#229), behind MFA: a `/` in the authenticator label is now percent-encoded. The label is
+  the account's e-mail address, so only an address holding `/` reads differently in the authenticator app's setup
+  link; the codes are the same.
+- **idna 3.21 → 3.22** (#229), international host names: a domain holding a right-to-left label (Arabic, Hebrew) has
+  every label checked by the Bidi rule, so one with a label starting with a digit is refused. E-mail validation already
+  refused such addresses, and URLs read as before.
+- **The browser libraries** (Dependabot #227): cytoscape 3.35.0 → 3.35.1 (the case graph: fixes in its graph
+  algorithms; an empty graph exports as a 1x1 PNG), DataTables 3.1.6 → 3.1.8 (every table: a header's ordering control
+  always names the ordering in its label, fixes in search and in a failed load), marked 18.4.0 → 18.4.1 (the pages'
+  Markdown: parser fixes for edge cases; notes written the usual way render the same), sweetalert2 11.26.26 → 11.26.27
+  (its version string only) and vis-network 10.1.5 → 10.1.7 (the alert graph). Tables, the case graph, the alert
+  graph, the visual timeline and the dialogs look and work as before.
+- **The UI's build:** Node 26.14.0 → 26.15.0 (Dependabot #225; #228 for `docker-compose.dev.yml`'s `new-ui` service), a
+  security release. Node runs only while the app image is built - no image contains it - and builds the same files.
+  eslint 10.17.0, svelte 5.61.0, vite 8.4.3; in the end-to-end tests @playwright/test 1.66.0.
+
+### Compatibility
+- The API is unchanged, except the two misread date forms above, refused now.
+- The sign-in and demo pages load a larger Svelte runtime with svelte 5.61.0: about 98 KB (27 KB compressed) instead of
+  2 KB.
+- Packages that IRIS does not pin are taken at their newest when an image is built, so they can be newer than 2.49.0's
+  too.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.49.1`, the 2.49.1 images, or chart 1.49.1. No migration. An install on 2.48.x or
+  earlier also takes 2.49.0's migration `f2c7a9e4b6d1` (its entry below): dump the database first (`update.sh` does).
+
+---
+
 ## [IRIS-NG-v2.49.0] — 2026-12-17
 
 AI workflows and Suggestions: workflows built as a graph of nodes run on a case or an alert - started by an event, a
