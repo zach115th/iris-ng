@@ -20,16 +20,19 @@
 **Who sees one.** Somebody who can open its case (read or full access) or its alert (*Alerts read* and the alert's
 customer) and every object it cites (`refs`: a case, an asset or an IOC through its case, a war room by its members
 and readers); a server administrator sees every one. A ref that is gone, or that the viewer cannot open, hides the
-suggestion. A test run's suggestions are seen only with the run (`ai_workflows.run_detail`); its questions are
-answered by somebody who builds workflows.
+suggestion. A test run's suggestions (a dry run's) are seen only by somebody who builds workflows and can open what
+they are about: with the run (`ai_workflows.run_detail`) and in the list's dry runs (`status` `test` / `review`); they
+are never accepted, and their questions are answered by them.
 
 **Accepting.** In the analyst's own request: the edits checked as the node's values were (`suggest.clean_args`), an id
 only one the suggestion cites, the row claimed with one UPDATE (`open` -> `accepted`), then each action in order as the
 analyst (`ai_suggestion_actions`). The first that fails stops the rest: the suggestion is `failed`, and each action's
-result says done / failed / not run.
+result says done / failed / not run. The analyst may leave actions of a bundle out (`skip`, at least one runs): each is
+`skipped`.
 """
 
 from flask_login import current_user
+from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy import text as sa_text
 
@@ -50,7 +53,11 @@ log = app.logger
 
 PAGE_MAX = 100
 SCAN_MAX = 2000                     # rows read for one page of a list filtered by who sees them
-_LIST_STATUSES = ('open', 'decided', 'all') + tuple(s for s in aw.SUGGESTION_STATUSES if s != 'test')
+# A list's `status`: one of these names, or several separated by commas (the rows of any). `test` = a dry run's, for
+# somebody who builds workflows; `review` = what is left to look at: the open ones and, for them, the dry runs'.
+_STATUS_GROUPS = dict({'open': ('open',), 'decided': aw.DECIDED_STATUSES,
+                       'all': tuple(s for s in aw.SUGGESTION_STATUSES if s != 'test'), 'review': ('open', 'test')},
+                      **{s: (s,) for s in aw.SUGGESTION_STATUSES if s != 'open'})
 
 
 class SuggestionError(Exception):
@@ -125,6 +132,13 @@ class Viewer:
     def sees(self, s):
         if s.status == 'test':
             return False
+        return self._sees_objects(s)
+
+    def sees_test(self, s):
+        """A dry run's suggestion: somebody who builds workflows and can open what it is about and cites."""
+        return s.status == 'test' and self.manager and self._sees_objects(s)
+
+    def _sees_objects(self, s):
         entity_type, entity_id = entity_of(s)
         if not self.can_open(entity_type, entity_id):
             return False
@@ -192,24 +206,62 @@ def _entity_args(entity_type, entity_id):
     return entity_type, entity_id
 
 
-def list_rows(viewer, entity_type=None, entity_id=None, status='open', kind=None, before=None, limit=50):
-    """The suggestions the viewer sees, newest first: on one case or alert, or everywhere (`entity_type` None)."""
-    entity_type, entity_id = _entity_args(entity_type, entity_id)
-    if status not in _LIST_STATUSES:
+def _statuses(viewer, status):
+    """The statuses a list's `status` names, as the viewer may read them (a dry run's only for a manager)."""
+    if not isinstance(status, str) or not status or len(status) > 200:
         raise SuggestionError('Unknown status.', field='status')
+    out = set()
+    for name in status.split(','):
+        group = _STATUS_GROUPS.get(name.strip())
+        if group is None:
+            raise SuggestionError('Unknown status.', field='status')
+        if name.strip() == 'test' and not viewer.manager:
+            raise SuggestionError('Dry runs are for those who build AI workflows.', 403, field='status')
+        out.update(group)
+    if not viewer.manager:
+        out.discard('test')
+    return out
+
+
+def _mine(user_id):
+    """The viewer's own cases and alerts: a case they own or are on the team of, an alert they own."""
+    from app.models.alerts import Alert
+    from app.models.authorization import CaseAnalystLink
+    from app.models.cases import Cases
+    return or_(AiSuggestion.case_id.in_(select(Cases.case_id).where(Cases.owner_id == user_id)),
+               AiSuggestion.case_id.in_(select(CaseAnalystLink.case_id).where(CaseAnalystLink.user_id == user_id)),
+               AiSuggestion.alert_id.in_(select(Alert.alert_id).where(Alert.alert_owner_id == user_id)))
+
+
+def list_rows(viewer, entity_type=None, entity_id=None, status='open', kind=None, before=None, limit=50,
+              about=None, workflow_id=None, severity=None, mine=False):
+    """The suggestions the viewer sees, newest first: on one case or alert, or everywhere (`entity_type` None) -
+    narrowed to cases or alerts (`about`), one workflow, one severity, or the viewer's own cases and alerts (`mine`)."""
+    entity_type, entity_id = _entity_args(entity_type, entity_id)
+    statuses = _statuses(viewer, status)
     if kind is not None and kind not in aw.SUGGESTION_KINDS:
         raise SuggestionError('kind is action or question.', field='kind')
-    q = select(AiSuggestion).where(AiSuggestion.status != 'test')
+    if about is not None and about not in aw.ENTITY_TYPES:
+        raise SuggestionError('about is case or alert.', field='about')
+    if severity is not None and severity not in aw.SUGGESTION_SEVERITIES:
+        raise SuggestionError('Unknown severity.', field='severity')
+    if workflow_id is not None and (not isinstance(workflow_id, int) or isinstance(workflow_id, bool)):
+        raise SuggestionError('workflow_id is a workflow number.', field='workflow_id')
+    q = select(AiSuggestion).where(AiSuggestion.status.in_(sorted(statuses)))
     if entity_type is not None:
         if not viewer.can_open(entity_type, entity_id):
             raise SuggestionError('No such %s.' % entity_type, 404)
         q = q.where((AiSuggestion.case_id if entity_type == 'case' else AiSuggestion.alert_id) == entity_id)
-    if status == 'decided':
-        q = q.where(AiSuggestion.status.in_(aw.DECIDED_STATUSES))
-    elif status != 'all':
-        q = q.where(AiSuggestion.status == status)
+    if about is not None:
+        q = q.where((AiSuggestion.case_id if about == 'case' else AiSuggestion.alert_id).isnot(None))
     if kind is not None:
         q = q.where(AiSuggestion.kind == kind)
+    if workflow_id is not None:
+        q = q.where(AiSuggestion.workflow_id == workflow_id)
+    if severity is not None:
+        q = q.where(AiSuggestion.severity == severity)
+    if mine:
+        q = q.where(_mine(viewer.user_id))
     limit = max(1, min(limit or 50, PAGE_MAX))
     # Read on past a full page until one more visible row shows there is a next page (it starts after the page's
     # last row), the rows run out (no next page), or SCAN_MAX rows were read (the next page starts after the last
@@ -225,7 +277,7 @@ def list_rows(viewer, entity_type=None, entity_id=None, status='open', kind=None
             scanned += 1
             read += 1
             cursor = s.id
-            if viewer.sees(s):
+            if (viewer.sees_test(s) if s.status == 'test' else viewer.sees(s)):
                 if len(out) == limit:
                     more = True
                     break
@@ -240,7 +292,16 @@ def list_rows(viewer, entity_type=None, entity_id=None, status='open', kind=None
     else:
         next_before = None
     names = _names(out)
-    return {'suggestions': [row(s, names) for s in out], 'next_before': next_before}
+    return {'suggestions': [row(s, names) for s in out], 'next_before': next_before, 'manager': viewer.manager}
+
+
+def workflow_names(viewer):
+    """The Suggestions page's workflow filter, for somebody who builds workflows: every workflow, by name (others
+    read the names off the suggestions they see)."""
+    if not viewer.manager:
+        return []
+    return [{'id': i, 'name': n} for i, n in db.session.execute(
+        select(AiWorkflow.id, AiWorkflow.name).order_by(AiWorkflow.name, AiWorkflow.id)).all()]
 
 
 def count_open(viewer, entity_type, entity_id):
@@ -272,7 +333,7 @@ def _get(viewer, suggestion_id, test_ok=False):
     if s is None:
         raise SuggestionError('No such suggestion.', 404)
     if s.status == 'test':
-        if test_ok and viewer.manager and viewer.can_open(*entity_of(s)):
+        if test_ok and viewer.sees_test(s):
             return s
         raise SuggestionError('No such suggestion.', 404)
     if not viewer.sees(s):
@@ -281,7 +342,8 @@ def _get(viewer, suggestion_id, test_ok=False):
 
 
 def detail(viewer, suggestion_id):
-    return row(_get(viewer, suggestion_id))
+    """One suggestion; a dry run's too, for somebody who builds workflows (the Suggestions page's Dry runs)."""
+    return row(_get(viewer, suggestion_id, test_ok=True))
 
 
 # ------------------------------------------------------------------------------ deciding
@@ -316,9 +378,10 @@ def _record(s, text, tail=''):
         log.exception(f'ai suggestions: could not record the decision on suggestion {s.id}')
 
 
-def planned_actions(s, edits):
+def planned_actions(s, edits, skip=frozenset()):
     """The actions to run: the suggestion's, with an analyst's edits (a list as long as the actions, each None or an
-    object of the arguments to change) checked again. Raises SuggestionError naming the action."""
+    object of the arguments to change) checked again - an action left out (`skip`) is not. Raises SuggestionError
+    naming the action."""
     actions = [{'type': a['type'], 'args': dict(a.get('args') or {})} for a in s.actions or []]
     if edits is None:
         return actions
@@ -327,7 +390,7 @@ def planned_actions(s, edits):
     entity_type, entity_id = entity_of(s)
     cited = {(r.get('type'), r.get('id')) for r in s.refs or [] if isinstance(r, dict)}
     for i, (action, edit) in enumerate(zip(actions, edits)):
-        if edit is None:
+        if edit is None or i in skip:
             continue
         spec = aw.ACTION_BY_NAME.get(action['type'])
         if spec is None:
@@ -348,6 +411,20 @@ def planned_actions(s, edits):
     return actions
 
 
+def _skipped(body, count):
+    """The actions an analyst left out: `skip`, a list of their places (0 = the first); at least one is left to run."""
+    skip = body.get('skip')
+    if skip is None:
+        return frozenset()
+    if not isinstance(skip, list) or not all(isinstance(i, int) and not isinstance(i, bool) for i in skip):
+        raise SuggestionError('skip is a list of action places (0 = the first).', field='skip')
+    if any(not 0 <= i < count for i in skip) or len(set(skip)) != len(skip):
+        raise SuggestionError('skip names each action once, by its place (0 to %d).' % (count - 1), field='skip')
+    if len(skip) >= count:
+        raise SuggestionError('Leave at least one action to run; to run none, dismiss the suggestion.', field='skip')
+    return frozenset(skip)
+
+
 def _claim(suggestion_id, new_status, user_id, reason=None):
     claimed = db.session.execute(sa_text(
         "UPDATE ai_suggestion SET status = :status, decided_by_id = :uid, decided_at = :now, dismiss_reason = :reason "
@@ -363,15 +440,19 @@ def accept(viewer, suggestion_id, body):
         raise SuggestionError('A question is answered, not accepted.')
     if s.status != 'open':
         raise SuggestionError('This suggestion was decided already (%s).' % s.status, 409)
-    actions = planned_actions(s, (body or {}).get('edits'))
+    body = body or {}
+    skip = _skipped(body, len(s.actions or []))
+    actions = planned_actions(s, body.get('edits'), skip)
     entity_type, entity_id = entity_of(s)
     if not _claim(s.id, 'accepted', current_user.id):
         raise SuggestionError('This suggestion was decided already.', 409)
     results, failed = [], False
-    for action in actions:
+    for i, action in enumerate(actions):
         result = {'type': action['type'], 'args': action['args'], 'status': 'not_run', 'message': None,
                   'object': None}
-        if not failed:
+        if i in skip:
+            result['status'] = 'skipped'
+        elif not failed:
             try:
                 obj, message = sa.run_action(action['type'], action['args'], entity_type, entity_id)
                 db.session.commit()
@@ -390,7 +471,9 @@ def accept(viewer, suggestion_id, body):
     listener.suggestion_decided(s, accepted=True)
     db.session.commit()
     done = sum(1 for r in results if r['status'] == 'done')
-    _record(s, 'accepted AI suggestion', '' if not failed else ' (%d of %d actions done)' % (done, len(results)))
+    tail = ' (%d of %d actions done%s)' % (done, len(results), ', %d skipped' % len(skip) if skip else '') \
+        if failed or skip else ''
+    _record(s, 'accepted AI suggestion', tail)
     return row(s)
 
 

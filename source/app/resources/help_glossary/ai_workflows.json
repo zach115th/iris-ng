@@ -88,9 +88,9 @@
       "aka": ["examples", "starter", "built-in"]
     },
     "ai_workflows.suggestions": {
-      "title": "AI suggestions",
-      "text": "What AI workflows propose on a case or an alert. Accept does every action in order, as you and with your access; Edit and accept lets you change the values first. Dismiss hides it, and the same suggestion is not offered again for 30 days.\n\nA question waits for an answer from anybody who can open the case or alert. You see a suggestion only when you can open its case or alert and everything it names.",
-      "aka": ["accept", "dismiss", "inbox", "recommendations"]
+      "title": "Suggestions",
+      "text": "What AI workflows propose and ask on a case or an alert. To review holds the open ones, with the dry runs for those who build workflows; Addressed to me keeps the cases you own or are on the team of and the alerts you own.\n\nAccept asks first: untick an action of a bundle to leave it out. What runs runs in order, as you and with your access; Edit and accept changes the values first. Dismiss hides it for 30 days. A dry run can never be accepted. You see a suggestion only when you can open its case or alert and everything it names.",
+      "aka": ["accept", "dismiss", "inbox", "recommendations", "dry run", "AI suggestions"]
     }
   }
 }

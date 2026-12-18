@@ -15,9 +15,13 @@
 #  along with this program; if not, write to the Free Software Foundation,
 #  Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
-"""The AI suggestions page (iris-ng 2026-12-16): every open suggestion and question of AI workflows on the cases and
-alerts the viewer can open, with the history. Open to anybody signed in; /api/v2/ai-suggestions decides which rows
-each viewer sees. A notification about an alert's suggestion links here (?suggestion=<id>)."""
+"""The Suggestions page (iris-ng 2026-12-16; tabs and filters since 2026-12-18): what AI workflows suggest and ask on the
+cases and alerts the viewer can open - to review, by status, workflow, case or alert, severity, the viewer's own - and,
+for somebody who builds workflows, what test runs left (dry runs). Open to anybody signed in; /api/v2/ai-suggestions
+decides which rows each viewer sees. A notification about an alert's suggestion links here (?suggestion=<id>).
+
+The page carries what its first paint needs (`sg_state`): whether the viewer builds workflows (the Dry runs tab, the
+"Why?" links), whether AI workflows are switched on, and, for them, every workflow's name for the filter."""
 
 from typing import Union
 
@@ -26,10 +30,13 @@ from flask import redirect
 from flask import render_template
 from flask import request
 from flask import url_for
+from flask_login import current_user
 from flask_wtf import FlaskForm
 from werkzeug import Response
 
 from app.blueprints.access_controls import ac_requires
+from app.business import ai_suggestions as sgs
+from app.iris_engine.ai_workflows import engine
 
 ai_suggestions_page_blueprint = Blueprint('ai_suggestions_page', __name__, template_folder='templates')
 
@@ -43,4 +50,7 @@ def suggestions_page(caseid, url_redir) -> Union[str, Response]:
         if isinstance(suggestion, str) and suggestion.isdecimal() and len(suggestion) <= 18:
             keep['suggestion'] = suggestion
         return redirect(url_for('ai_suggestions_page.suggestions_page', cid=caseid, **keep))
-    return render_template('ai_suggestions.html', form=FlaskForm())
+    viewer = sgs.Viewer(current_user.id)
+    state = {'manager': viewer.manager, 'switched_on': engine.switched_on(),
+             'workflows': sgs.workflow_names(viewer)}
+    return render_template('ai_suggestions.html', form=FlaskForm(), sg_state=state)

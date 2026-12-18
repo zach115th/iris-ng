@@ -675,7 +675,7 @@
         box.innerHTML = html;
         var sgs = q('.iris-awf-sgs', box), left = r.suggestions || [];
         if (left.length && window.IrisSuggestions && window.IrisSuggestions.card) {
-            left.forEach(function (row) { sgs.appendChild(window.IrisSuggestions.card(row, {showEntity: true})); });
+            left.forEach(function (row) { sgs.appendChild(window.IrisSuggestions.card(row, {showEntity: true, expanded: true})); });
         } else {
             sgs.innerHTML = '<p class="iris-awf-muted">' + (r.suggestions_hidden ? esc(plural(r.suggestions_hidden, 'suggestion', 'suggestions')) +
                 ' you cannot see.' : 'No suggestion or question.') + '</p>';
@@ -690,7 +690,7 @@
         wrap.className = 'iris-awf-modal';
         wrap.innerHTML = '<div class="iris-awf-dialog" role="dialog" aria-modal="true" aria-labelledby="awf-test-h">' +
             '<h2 class="iris-awf-h2" id="awf-test-h">Test run' + (window.IrisHelp ? IrisHelp.icon('ai_workflows.test_run') : '') + '</h2>' +
-            '<p class="iris-awf-small">Runs the saved version on a case or an alert you can open, switched off or not. What it suggests stays with the run, marked Test; ' +
+            '<p class="iris-awf-small">Runs the saved version on a case or an alert you can open, switched off or not. What it suggests stays with the run as a dry run, also listed under Dry runs on the Suggestions page; ' +
             'nobody is told and nothing changes. A Delay does not wait. Its AI steps count against the day\'s budget.</p>' +
             testOptions() +
             (dirty() ? '<p class="iris-awf-note">You have unsaved changes: Start saves them first.</p>' : '') +

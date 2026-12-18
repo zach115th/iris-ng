@@ -18,11 +18,14 @@
 """AI suggestions (iris-ng 2026-12-16) - anybody signed in, each seeing those of the cases and alerts they can open
 (business/ai_suggestions.py says who sees which):
 
-  /api/v2/ai-suggestions                  GET ?entity_type= &entity_id= &status=open|decided|all|<status>
-                                              &kind=action|question &before= &limit=
+  /api/v2/ai-suggestions                  GET ?entity_type= &entity_id= &status=open|decided|all|review|<status>
+                                              (or several, separated by commas; `test` / `review`'s dry runs only
+                                              for somebody who builds workflows) &kind=action|question
+                                              &about=case|alert &workflow_id= &severity= &mine=1 &before= &limit=
   /api/v2/ai-suggestions/count            GET ?entity_type= &entity_id=      open ones on a case or an alert
   /api/v2/ai-suggestions/<id>             GET
-  /api/v2/ai-suggestions/<id>/accept      POST {edits: [null | {argument: value}, ...]}   each action as the caller
+  /api/v2/ai-suggestions/<id>/accept      POST {edits: [null | {argument: value}, ...], skip: [place, ...]}
+                                              each action as the caller, but those left out (0 = the first)
   /api/v2/ai-suggestions/<id>/dismiss     POST {reason}
   /api/v2/ai-suggestions/<id>/answer      POST {answer: {field: value}}      a question; its run goes on
 """
@@ -63,6 +66,15 @@ def _number(name, default=None):
     return int(value)
 
 
+def _flag(name):
+    value = request.args.get(name)
+    if value is None or value in ('', '0', 'false', 'no'):
+        return False
+    if value in ('1', 'true', 'yes'):
+        return True
+    raise SuggestionError('%s is 1 or 0.' % name, field=name)
+
+
 def _viewer():
     return sgs.Viewer(current_user.id)
 
@@ -73,7 +85,8 @@ def list_suggestions():
     return response_api_success(sgs.list_rows(
         _viewer(), request.args.get('entity_type') or None, _number('entity_id'),
         status=request.args.get('status') or 'open', kind=request.args.get('kind') or None,
-        before=_number('before'), limit=_number('limit', 50)))
+        before=_number('before'), limit=_number('limit', 50), about=request.args.get('about') or None,
+        workflow_id=_number('workflow_id'), severity=request.args.get('severity') or None, mine=_flag('mine')))
 
 
 @ai_suggestions_blueprint.get('/count')

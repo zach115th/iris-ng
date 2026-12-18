@@ -36,8 +36,8 @@
         pen: [['path', {d: 'M12 20h9'}], ['path', {d: 'M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z'}]],
         link: [['path', {d: 'M9 17H7A5 5 0 0 1 7 7h2'}], ['path', {d: 'M15 7h2a5 5 0 1 1 0 10h-2'}], ['line', {x1: '8', x2: '16', y1: '12', y2: '12'}]],
         more: [['circle', {cx: '12', cy: '12', r: '1'}], ['circle', {cx: '19', cy: '12', r: '1'}], ['circle', {cx: '5', cy: '12', r: '1'}]],
-        sparkles: [['path', {d: 'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z'}],
-                   ['path', {d: 'M20 2v4'}], ['path', {d: 'M22 4h-4'}], ['circle', {cx: '4', cy: '20', r: '2'}]]
+        lightbulb: [['path', {d: 'M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5'}],
+                    ['path', {d: 'M9 18h6'}], ['path', {d: 'M10 22h4'}]]
     };
 
     function svg(name) {
@@ -174,7 +174,7 @@
         }
         var sgCount = el('span', {id: 'ad-sg-n'});
         var sgChip = SG ? el('button', {type: 'button', cls: 'ad-chip-sg', id: 'ad-sg', hidden: true, 'aria-haspopup': 'dialog', title: 'AI suggestions',
-                                       on: {click: openSuggestions}}, [svg('sparkles'), 'Suggestions', sgCount]) : null;
+                                       on: {click: openSuggestions}}, [svg('lightbulb'), 'Suggestions', sgCount]) : null;
         var sgBlock = SG ? el('div', {cls: 'ad-rail-block', id: 'ad-sg-block', hidden: true}) : null;
 
         var head = el('header', {cls: 'ad-head'}, [

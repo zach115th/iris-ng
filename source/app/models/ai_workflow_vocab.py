@@ -335,7 +335,7 @@ ACTION_BY_NAME = {a.name: a for a in ACTION_TYPES}
 # Actions whose arguments may all be left out, but not every one of them: at least one change.
 ONE_ARG_NEEDED = ('update_case', 'update_alert')
 ACTIONS_MAX = 10                          # in one suggestion
-ACTION_STATUSES = ('done', 'failed', 'not_run')
+ACTION_STATUSES = ('done', 'failed', 'not_run', 'skipped')     # skipped: left out by whoever accepted
 
 # ---------------------------------------------------------------- Ask an analyst
 FORM_FIELD_TYPES = (

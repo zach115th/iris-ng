@@ -1,6 +1,6 @@
 {% extends "layouts/default.html" %}
 
-{% block title %} AI suggestions {% endblock title %}
+{% block title %} Suggestions {% endblock title %}
 
 {% block stylesheets %}
 <link rel="stylesheet" href="/static/assets/css/ai_suggestions.css">
@@ -10,37 +10,77 @@
 <div class="page-inner">
     <form style="display:none;">{{ form.hidden_tag() }}</form>
     <div class="iris-sg-page" id="iris-sg-inbox">
-        <h2 class="mb-1">AI suggestions {{ help_tip('ai_workflows.suggestions') }}</h2>
-        <p class="text-muted mb-2">What AI workflows suggest and ask on the cases and alerts you can open. Nothing
-            changes until somebody accepts: an accepted suggestion runs as the person who accepts it.</p>
-        <div class="iris-sg-filters">
-            <div>
-                <label for="iris-sg-f-status">Show</label>
-                <select id="iris-sg-f-status">
-                    <option value="open" selected>Open</option>
-                    <option value="decided">Decided</option>
-                    <option value="all">All</option>
-                </select>
+        <div class="iris-sg-phead">
+            <span class="iris-sg-ptile" aria-hidden="true">
+                <svg class="iris-sg-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+            </span>
+            <div class="iris-sg-ptitles">
+                <h1 class="iris-sg-ptitle">Suggestions {{ help_tip('ai_workflows.suggestions') }}</h1>
+                <p class="iris-sg-psub">What the workflows propose, ask or flagged, across alerts, cases and war rooms.</p>
             </div>
-            <div>
-                <label for="iris-sg-f-kind">Kind</label>
-                <select id="iris-sg-f-kind">
-                    <option value="" selected>Suggestions and questions</option>
-                    <option value="action">Suggestions</option>
-                    <option value="question">Questions</option>
-                </select>
+            <button type="button" class="iris-sg-btn" id="iris-sg-refresh" title="Look again">
+                <svg class="iris-sg-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+                Refresh
+            </button>
+        </div>
+        {% if not sg_state.switched_on %}
+        <p class="iris-sg-off" id="iris-sg-off">AI workflows are switched off in Settings &rarr; AI &rarr; AI workflows: nothing
+            new is suggested until they are switched on again. What is listed here can still be decided.</p>
+        {% endif %}
+        <div class="iris-sg-bar">
+            <div class="iris-sg-segs" role="tablist" aria-label="Which suggestions">
+                <button type="button" role="tab" class="iris-sg-seg" id="iris-sg-t-review" data-sg-status="review" aria-controls="iris-sg-inbox-list">To review</button>
+                <button type="button" role="tab" class="iris-sg-seg" id="iris-sg-t-open" data-sg-status="open" aria-controls="iris-sg-inbox-list">Open</button>
+                {% if sg_state.manager %}
+                <button type="button" role="tab" class="iris-sg-seg" id="iris-sg-t-test" data-sg-status="test" aria-controls="iris-sg-inbox-list">Dry runs</button>
+                {% endif %}
+                <button type="button" role="tab" class="iris-sg-seg" id="iris-sg-t-accepted" data-sg-status="accepted" aria-controls="iris-sg-inbox-list">Accepted</button>
+                <button type="button" role="tab" class="iris-sg-seg" id="iris-sg-t-dismissed" data-sg-status="dismissed" aria-controls="iris-sg-inbox-list">Dismissed</button>
+                <button type="button" role="tab" class="iris-sg-seg" id="iris-sg-t-expired" data-sg-status="expired" aria-controls="iris-sg-inbox-list">Expired</button>
+                <button type="button" role="tab" class="iris-sg-seg" id="iris-sg-t-all" data-sg-status="all" aria-controls="iris-sg-inbox-list">All</button>
             </div>
         </div>
-        <div id="iris-sg-inbox-linked" hidden></div>
-        <div id="iris-sg-inbox-list" aria-live="polite"></div>
+        <div class="iris-sg-filters">
+            <label class="iris-sg-flabel" for="iris-sg-f-workflow">Workflow</label>
+            <select id="iris-sg-f-workflow">
+                <option value="" selected>All workflows</option>
+                {% for w in sg_state.workflows %}
+                <option value="{{ w.id }}">{{ w.name }}</option>
+                {% endfor %}
+            </select>
+            <label class="iris-sg-flabel" for="iris-sg-f-about">About</label>
+            <select id="iris-sg-f-about">
+                <option value="" selected>Cases and alerts</option>
+                <option value="case">Cases</option>
+                <option value="alert">Alerts</option>
+            </select>
+            <label class="iris-sg-flabel" for="iris-sg-f-severity">Severity</label>
+            <select id="iris-sg-f-severity">
+                <option value="" selected>Any severity</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+                <option value="info">Info</option>
+            </select>
+            <label class="iris-sg-mine" title="Cases you own or are on the team of, and alerts you own">
+                <input type="checkbox" id="iris-sg-f-mine"> Addressed to me
+            </label>
+            <button type="button" class="iris-sg-reset" id="iris-sg-reset" hidden>Reset</button>
+            <span class="iris-sg-count" id="iris-sg-count" aria-live="polite"></span>
+        </div>
+        <p class="iris-sg-note" id="iris-sg-inbox-note" role="status" hidden></p>
+        <div id="iris-sg-inbox-list" role="tabpanel" aria-live="polite"></div>
         <button type="button" class="iris-sg-btn iris-sg-more" id="iris-sg-inbox-more" hidden>Load more</button>
     </div>
 </div>
+<script type="application/json" id="iris-sg-state">{{ sg_state|tojson }}</script>
 {% endblock content %}
 
 {% block javascripts %}
 <script src="/static/assets/js/iris/ai_suggestions.js"></script>
 <script>
-    window.IrisSuggestions.inbox(document.getElementById('iris-sg-inbox'));
+    window.IrisSuggestions.inbox(document.getElementById('iris-sg-inbox'),
+                                 JSON.parse(document.getElementById('iris-sg-state').textContent || '{}'));
 </script>
 {% endblock javascripts %}
