@@ -13,10 +13,11 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ## [IRIS-NG-v2.50.0] — 2026-12-19
 
-The AI workflows page rebuilt: categories, a library of workflows to start from, sharing with groups, a page of every
-run, a Run dialog and a guide to the workflow file. **One migration**, `a6d3f9c2e7b5` (additive: three tables and three
-columns). Only the app image changes (Python code, templates, static scripts and styles, the workflow templates and
-help texts); the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+The AI workflows page rebuilt - categories, a library of workflows to start from, sharing with groups, a page of every
+run, a Run dialog and a guide to the workflow file - and the Suggestions page turned into a review queue. **One
+migration**, `a6d3f9c2e7b5` (additive: three tables and three columns). Only the app image changes (Python code,
+templates, static scripts and styles, the workflow templates and help texts); the nginx and database images, the
+chart's templates and the guest-portal tunnel agent do not.
 
 ### Added
 - **Categories.** Workflows are filed under categories from one list every workflow builder shares (at most 100, names
@@ -51,6 +52,24 @@ help texts); the nginx and database images, the chart's templates and the guest-
   /<id>/category`; `GET /library`, `GET` and `DELETE /library/<id>`, `POST /<id>/publish`. A workflow in a reply
   carries `owner_id`, `owner`, `builders_access`, `shares`, `category_id`, `published_id` and the caller's `access`
   (`view`, `edit` or `manage`).
+- **The Suggestions page** (`/suggestions`) becomes a review queue:
+  - Tabs: To review, Open, Dry runs, Accepted, Dismissed, Expired, All. To review holds the open suggestions and
+    questions and, for somebody who builds AI workflows, the dry runs. Dry runs - what test runs in the workflow
+    editor left - are shown to those who build workflows only, read-only: a dry run is never accepted and goes with
+    its run.
+  - Filters: the workflow, cases or alerts, the severity, and *Addressed to me* (the cases you own or are on the team
+    of, the alerts you own). Reset clears them; a line says how many are shown.
+  - Each suggestion is a row that unfolds into its rationale, its actions or question, and what each action did. A
+    link to one (`?suggestion=<id>`) unfolds and outlines it, on any tab.
+  - Accept asks first: a dialog lists what will run, each action of a bundle with a tick box. An unticked action is
+    not run and is recorded as skipped; at least one runs (to run none, dismiss). Dismiss asks for an optional reason
+    in the same kind of dialog.
+- **Suggestions API** (`/api/v2/ai-suggestions`): the list's `status` takes several values separated by commas, and
+  `review` (the open ones, plus the dry runs for somebody who builds workflows); new filters `about` (`case` or
+  `alert`), `workflow_id`, `severity` and `mine=1`; the reply carries `manager`. `GET /<id>` answers a dry run's
+  suggestion to somebody who builds workflows and can open what it is about and cites. `POST /<id>/accept` takes
+  `skip`, the places of the actions to leave out (0 = the first): each is `skipped` in the results, in the
+  `ai_suggestion.accepted` webhook body too, and the activity line counts them.
 
 ### Changed
 - **The page** (Settings -> AI -> Workflows; the menu entry was *AI workflows*): the list shows each workflow's switch,
@@ -59,6 +78,8 @@ help texts); the nginx and database images, the chart's templates and the guest-
 - **The AI workflows switch and the daily token budget** moved to Server settings -> AI. The Workflows page shows a
   line only while workflows are switched off or the day's budget is used up.
 - The built-in templates are filed under the library's categories and spaced for the new canvas.
+- The sidebar's entry is *Suggestions* (formerly *AI Suggestions*); it and the Suggestions chips of the case header
+  and the alert pane show a lightbulb.
 
 ### Compatibility
 - **Database:** one migration, `a6d3f9c2e7b5`, additive - `ai_workflow_category`, `ai_workflow_library`,
@@ -72,8 +93,10 @@ help texts); the nginx and database images, the chart's templates and the guest-
 - **API:** new routes and fields. For somebody who is not a server administrator, a workflow they may not open is
   left out of the lists and answers 404, and a change their level does not allow - an owner-only field (`is_enabled`,
   `category_id`, `runs_per_hour`, `tokens_per_run`, `dedup_minutes`, `skip_while_active`), switching, deleting,
-  publishing or sharing - answers 403 naming it. Every other existing call answers as before. Runs started by an
-  event, a schedule, by hand from a case or an alert, or by another workflow are unchanged.
+  publishing or sharing - answers 403 naming it. On `/api/v2/ai-suggestions`, `status=test` answers 403 to anybody
+  who does not build workflows (400 to everybody before), and a wrong `about`, `workflow_id`, `severity` or `mine`
+  answers 400. Every other existing call answers as before. Runs started by an event, a schedule, by hand from a case
+  or an alert, or by another workflow are unchanged.
 
 ### Upgrading
 - `scripts/update.sh --ref IRIS-NG-v2.50.0`, the 2.50.0 images, or chart 1.50.0. **One migration** at the first start:
