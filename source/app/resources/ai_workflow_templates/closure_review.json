@@ -1,19 +1,20 @@
 {
   "format": "iris-ng-ai-workflow/1",
   "order": 3,
+  "category": "reporting",
   "name": "Closure review",
   "description": "When a case moves to Reporting or Closed: review its details, tasks, notes, timeline and evidence for gaps. When it is not ready, suggest the most important task to do first and ask the owner whether it can close as it is.",
   "settings": {"dedup_minutes": 1440, "runs_per_hour": 30, "skip_while_active": true},
   "graph": {
     "format": "iris-ng-ai-workflow/1",
     "nodes": [
-      {"id": "trigger", "type": "trigger", "x": 0, "y": 120, "label": null,
+      {"id": "trigger", "type": "trigger", "x": 0, "y": 168, "label": null,
        "config": {"events": ["case.updated"],
                   "condition": {"field": "data.state.state_name", "operator": "in", "value": ["Reporting", "Closed"]},
                   "manual": true, "manual_label": "Review for closure with AI", "schedule": null, "called": false}},
-      {"id": "case", "type": "gather", "x": 240, "y": 120, "label": "Read the case",
+      {"id": "case", "type": "gather", "x": 312, "y": 168, "label": "Read the case",
        "config": {"domains": ["details", "tasks", "notes", "timeline", "evidence"], "leave_out_red": true}},
-      {"id": "review", "type": "ai", "x": 480, "y": 120, "label": "Review it",
+      {"id": "review", "type": "ai", "x": 624, "y": 168, "label": "Review it",
        "config": {
          "instructions": "This case is being closed. Review it for gaps an analyst should close first: open tasks, a missing or thin closing note or summary, IOCs or assets without context, timeline events without a conclusion, evidence that is not accounted for. Say whether it is ready to close. List each gap in one short sentence. When there is work to do, give the single most important task as missing_task (a short imperative title).",
          "fields": [
@@ -24,9 +25,9 @@
             "description": "The most important task to do before closing"}
          ],
          "data_from": null, "max_tokens": 6000}},
-      {"id": "has_gaps", "type": "condition", "x": 720, "y": 120, "label": "Gaps?",
+      {"id": "has_gaps", "type": "condition", "x": 936, "y": 168, "label": "Gaps?",
        "config": {"condition": {"field": "nodes.review.output.verdict", "operator": "eq", "value": "gaps"}}},
-      {"id": "task", "type": "suggest", "x": 960, "y": 40, "label": "Suggest the task",
+      {"id": "task", "type": "suggest", "x": 1248, "y": 56, "label": "Suggest the task",
        "config": {"title": "Before closing: {{ nodes.review.output.missing_task }}",
                   "rationale": "The closure review found: {{ nodes.review.output.gaps | join('; ') }}",
                   "confidence": "", "severity": "medium",
@@ -36,7 +37,7 @@
                     "assignee": "owner"}}],
                   "only_when": {"field": "nodes.review.output.missing_task", "operator": "exists", "value": null},
                   "notify": "owner"}},
-      {"id": "confirm", "type": "ask", "x": 960, "y": 200, "label": "Ask the owner",
+      {"id": "confirm", "type": "ask", "x": 1248, "y": 280, "label": "Ask the owner",
        "config": {"title": "Is case #{{ entity.id }} ready to close?",
                   "rationale": "The closure review found: {{ nodes.review.output.gaps | join('; ') }}",
                   "fields": [

@@ -1,25 +1,26 @@
 {
   "format": "iris-ng-ai-workflow/1",
   "order": 4,
+  "category": "operations",
   "name": "Stale case nudge",
   "description": "Every day at 08:00 UTC, for open cases with no activity for more than 7 days (at most 20 a day): tell the owner, and suggest the one next step that would move the case forward.",
   "settings": {"dedup_minutes": 0, "runs_per_hour": 30, "skip_while_active": true},
   "graph": {
     "format": "iris-ng-ai-workflow/1",
     "nodes": [
-      {"id": "trigger", "type": "trigger", "x": 0, "y": 120, "label": null,
+      {"id": "trigger", "type": "trigger", "x": 0, "y": 168, "label": null,
        "config": {"events": [], "condition": null, "manual": false, "manual_label": null,
                   "schedule": {"every": "daily", "minutes": 60, "at": "08:00", "targets": "cases",
                                "condition": {"field": "idle_days", "operator": "gt", "value": 7},
                                "max_targets": 20},
                   "called": false}},
-      {"id": "tell", "type": "notify", "x": 240, "y": 0, "label": "Tell the owner",
+      {"id": "tell", "type": "notify", "x": 312, "y": 0, "label": "Tell the owner",
        "config": {"to": "owner", "users": [],
                   "title": "Case #{{ entity.id }} has had no activity for {{ trigger.record.idle_days }} days",
                   "body": "{{ entity.name }} ({{ trigger.record.state }}) was last worked on {{ trigger.record.idle_days }} days ago. A suggested next step follows on the case."}},
-      {"id": "case", "type": "gather", "x": 240, "y": 200, "label": "Read the case",
+      {"id": "case", "type": "gather", "x": 312, "y": 280, "label": "Read the case",
        "config": {"domains": ["details", "tasks", "notes", "activity"], "leave_out_red": true}},
-      {"id": "next", "type": "ai", "x": 480, "y": 200, "label": "Find the next step",
+      {"id": "next", "type": "ai", "x": 624, "y": 280, "label": "Find the next step",
        "config": {
          "instructions": "This open case has had no activity for {{ trigger.record.idle_days }} days. From its details, tasks, notes and recent activity, propose the one next step that would move it forward, as a short imperative task title, and say why in one sentence. If the case looks finished, propose reviewing it for closure.",
          "fields": [
@@ -27,7 +28,7 @@
            {"name": "why", "type": "text", "required": true, "description": "Why, in one sentence"}
          ],
          "data_from": null, "max_tokens": 4000}},
-      {"id": "nudge", "type": "suggest", "x": 720, "y": 200, "label": "Suggest it",
+      {"id": "nudge", "type": "suggest", "x": 936, "y": 280, "label": "Suggest it",
        "config": {"title": "Next step: {{ nodes.next.output.next_task }}", "rationale": "{{ nodes.next.output.why }}",
                   "confidence": "", "severity": "low",
                   "actions": [{"type": "create_task", "args": {"title": "{{ nodes.next.output.next_task }}",

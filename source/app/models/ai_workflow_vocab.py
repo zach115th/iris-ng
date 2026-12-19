@@ -365,6 +365,58 @@ NOTIFY_DEFAULT = 'owner'
 MENU_MODULE_PREFIX = 'aiwf:'
 MENU_RUNS_MAX = 50                         # cases or alerts started with one click
 
+# ---------------------------------------------------------------- the page: categories, the library, the canvas
+# (iris-ng 2026-12-18) A workflow is filed under one category of a list every builder shares
+# (`ai_workflow_category`): any builder adds, renames or deletes one; deleting one leaves its workflows uncategorised.
+CATEGORY_NAME_MAX = 64
+CATEGORIES_MAX = 100
+
+# The library: the built-in templates and the workflows builders published for each other to copy
+# (`ai_workflow_library`). Its categories are this fixed list, so an entry's category never disappears under it.
+LIBRARY_CATEGORIES = (
+    ('triage', 'Triage'),
+    ('investigation', 'Investigation'),
+    ('enrichment', 'Enrichment'),
+    ('hunting', 'Hunting'),
+    ('reporting', 'Reporting'),
+    ('operations', 'Operations'),
+    ('other', 'Other'),
+)
+LIBRARY_CATEGORY_NAMES = tuple(k for k, _l in LIBRARY_CATEGORIES)
+LIBRARY_CATEGORY_DEFAULT = 'other'
+LIBRARY_MAX = 200
+
+# Who besides its owner and the server administrators may open a workflow (business/ai_workflow_access.py): every
+# builder (`builders_access`) and the groups it is shared with (`ai_workflow_share`, each to view or to edit). A new
+# workflow is its owner's alone; one made before sharing existed stays open to every builder to change, as it was.
+ACCESS_LEVELS = ('view', 'edit', 'manage')
+BUILDERS_ACCESS = (
+    ('none', 'Nobody else'),
+    ('view', 'May view and test it'),
+    ('edit', 'May edit it'),
+)
+BUILDERS_ACCESS_NAMES = tuple(k for k, _l in BUILDERS_ACCESS)
+BUILDERS_ACCESS_DEFAULT = 'none'
+BUILDERS_ACCESS_BEFORE = 'edit'
+SHARE_GROUPS_MAX = 50
+
+# How the canvas lays a graph out: left to right (the default: nothing stored) or top to bottom (`"direction": "TB"`
+# in the graph). Any other value is dropped.
+DIRECTIONS = ('LR', 'TB')
+DIRECTION_STORED = 'TB'
+
+# The editor's palette in groups, in its order; every node type is in exactly one.
+NODE_GROUPS = (
+    ('trigger', 'Trigger', ('trigger',)),
+    ('ai', 'AI', ('ai',)),
+    ('logic', 'Logic', ('condition', 'set')),
+    ('integration', 'Integration', ('http',)),
+    ('human', 'Human', ('suggest', 'ask', 'notify')),
+    ('iris', 'IRIS', ('gather', 'find_related')),
+    ('flow', 'Flow', ('delay', 'run_workflow', 'stop', 'note')),
+)
+
+
 # ---------------------------------------------------------------- limits
 NAME_MAX = 128
 DESCRIPTION_MAX = 2000
@@ -425,5 +477,24 @@ CHECKS = {
         ('ck_ai_suggestion_severity', 'severity IS NULL OR ' + sql_in('severity', SUGGESTION_SEVERITIES)),
         ('ck_ai_suggestion_anchor', '(case_id IS NULL) <> (alert_id IS NULL)'),
         ('ck_ai_suggestion_confidence', 'confidence IS NULL OR confidence BETWEEN 0 AND 100'),
+    ),
+}
+
+# The tables of the categories and the library (migration a6d3f9c2e7b5): kept apart from CHECKS, which the first
+# migration (f2c7a9e4b6d1) walks whole.
+LIBRARY_CHECKS = {
+    'ai_workflow_category': (
+        ('ck_ai_workflow_category_name', 'length(btrim(name)) > 0'),
+    ),
+    'ai_workflow_library': (
+        ('ck_ai_workflow_library_name', 'length(btrim(name)) > 0'),
+        ('ck_ai_workflow_library_category', sql_in('category', LIBRARY_CATEGORY_NAMES)),
+    ),
+}
+
+# The sharing column of `ai_workflow` (migration a6d3f9c2e7b5 too), apart from CHECKS for the same reason.
+SHARING_CHECKS = {
+    'ai_workflow': (
+        ('ck_ai_workflow_builders_access', sql_in('builders_access', BUILDERS_ACCESS_NAMES)),
     ),
 }

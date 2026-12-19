@@ -3,8 +3,8 @@
   "order": 122,
   "terms": {
     "ai_workflows.workflow": {
-      "title": "AI workflow",
-      "text": "A chain of steps IRIS runs on one case or alert: it reads data, asks the AI, decides, and leaves suggestions an analyst accepts or dismisses. A workflow never changes a case or an alert by itself: what it proposes is done only when somebody accepts it, with that person's own access.\n\nA workflow starts switched off. Server administrators and the groups given AI workflows manage build them; every run is listed under its Runs tab.",
+      "title": "Workflow",
+      "text": "A chain of steps IRIS runs on one case or alert: it reads data, asks the AI, decides, and leaves suggestions an analyst accepts or dismisses. A workflow never changes a case or an alert by itself: what it proposes is done only when somebody accepts it, with that person's own access.\n\nA workflow starts switched off. Server administrators and the groups given AI workflows manage build them; each workflow's runs are under Runs in its editor, and every workflow's on the Runs page.",
       "aka": ["automation", "playbook", "workflow", "node", "graph", "suggestions"]
     },
     "ai_workflows.trigger": {
@@ -79,18 +79,53 @@
     },
     "ai_workflows.budget": {
       "title": "Daily AI budget",
-      "text": "The AI tokens every workflow together may use in a day (UTC). Once spent, new runs are skipped and AI steps are refused until midnight UTC; 0 means no AI step runs at all.\n\nThe switch beside it pauses every workflow at once: nothing starts, and runs already going are cancelled at their next step.",
+      "text": "The AI tokens every workflow together may use in a day (UTC). Once spent, new runs are skipped and AI steps are refused until midnight UTC; 0 means no AI step runs at all.\n\nThe switch above it pauses every workflow at once: nothing starts, and runs already going are cancelled at their next step. Both are on Server settings, AI tab; the Workflows page says when either stops the workflows.",
       "aka": ["tokens", "kill switch", "pause", "cost"]
     },
     "ai_workflows.templates": {
       "title": "Workflow templates",
-      "text": "Ready-made workflows to start from: alert triage, case kickoff, closure review, a daily nudge for idle cases, and IOC enrichment over HTTP.\n\nA template opens as a new, unsaved workflow. Read each node and change what does not fit your team, then save; it stays switched off until you switch it on. The IOC enrichment needs the address and token of your own lookup service.",
+      "text": "Ready-made workflows to start from, in the library: alert triage, case kickoff, closure review, a daily nudge for idle cases, and IOC enrichment over HTTP.\n\nAdd to my workflows opens a template as a new, unsaved workflow. Read each node and change what does not fit your team, then save; it stays switched off until you switch it on. The IOC enrichment needs the address and token of your own lookup service.",
       "aka": ["examples", "starter", "built-in"]
     },
     "ai_workflows.suggestions": {
       "title": "Suggestions",
       "text": "What AI workflows propose and ask on a case or an alert. To review holds the open ones, with the dry runs for those who build workflows; Addressed to me keeps the cases you own or are on the team of and the alerts you own.\n\nAccept asks first: untick an action of a bundle to leave it out. What runs runs in order, as you and with your access; Edit and accept changes the values first. Dismiss hides it for 30 days. A dry run can never be accepted. You see a suggestion only when you can open its case or alert and everything it names.",
       "aka": ["accept", "dismiss", "inbox", "recommendations", "dry run", "AI suggestions"]
+    },
+    "ai_workflows.library": {
+      "title": "Workflow library",
+      "text": "Workflows to start from: the built-in templates, and the workflows builders published for each other. Add to my workflows opens a copy in the editor, not saved and switched off.\n\nPublish puts a saved workflow in the library as it is saved then; publishing it again replaces the entry. A published workflow never carries its HTTP passwords, tokens or secret header values. The publisher or a server administrator takes an entry out; the workflow and the copies made of it stay.",
+      "aka": ["templates", "publish", "share", "unpublish", "marketplace"]
+    },
+    "ai_workflows.categories": {
+      "title": "Categories",
+      "text": "Folders for the list of workflows, shared by everybody who builds them. Drag a workflow onto a category, or use its Move menu; a workflow sits in one category or none (Uncategorised).\n\nAny builder can add, rename or delete a category. Deleting one deletes no workflow: its workflows become Uncategorised. A category only files a workflow: it changes nothing about how it runs.",
+      "aka": ["folder", "group", "organise", "move"]
+    },
+    "ai_workflows.json": {
+      "title": "JSON",
+      "text": "The workflow as text: its name, settings and graph, in the same format as an export. Change it and Apply: IRIS checks it first and applies nothing while it has an error; an Apply is one change that Undo takes back. Nothing is saved until Save.\n\nA saved secret shows as its mask, which keeps the saved value.",
+      "aka": ["code", "source", "edit as text", "raw"]
+    },
+    "ai_workflows.runs": {
+      "title": "Runs",
+      "text": "Every run of every workflow, newest first: what started it, on which case or alert, its status, and what each node read, sent and gave back. Filter by workflow, status, or a case or an alert and its number.\n\nA run on a case or an alert you cannot open shows only its number: what the nodes read, sent and said is left out. Runs are kept 90 days.",
+      "aka": ["history", "executions", "log", "inspector"]
+    },
+    "ai_workflows.sharing": {
+      "title": "Owner and sharing",
+      "text": "A workflow belongs to its owner, who made it (a server administrator can hand it to another builder). A new one is visible only to its owner and the server administrators until it is shared: with every builder or with groups, each either to view and test it or also to edit it.\n\nOnly the owner and the administrators switch it on or off, file it, publish it, share it or delete it; those who may edit change its graph, name and description. Runs it starts by itself, and runs from a case or an alert, are not affected.",
+      "aka": ["owner", "share", "permissions", "groups", "private", "who can see"]
+    },
+    "ai_workflows.run": {
+      "title": "Run",
+      "text": "Runs the workflow on a case or an alert you can open. A test run (the default) keeps what it suggests with the run, tells nobody and changes nothing; HTTP requests and Notify messages are only built unless you tick them.\n\nTurn Test run off for a real run, as an analyst starts one from a case or an alert: its suggestions reach the analysts. That needs the workflow switched on, allowed to start by hand, and workflows running on Server settings.",
+      "aka": ["execute", "start", "by hand", "dry run"]
+    },
+    "ai_workflows.guide": {
+      "title": "JSON guide",
+      "text": "How a workflow is written as JSON, built from what this server accepts: the file, the graph, every node with its ports, settings and output, the events and schedules, the suggestion actions, what a template can read, the limits, and one complete example. Copy takes it as Markdown, to write a workflow by hand or with another tool; Import reads the result.",
+      "aka": ["format", "schema", "documentation", "reference"]
     }
   }
 }

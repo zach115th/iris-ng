@@ -1,25 +1,97 @@
-/* Settings -> AI workflows: the canvas and the panel of the selected node (iris-ng 2026-12-16).
+/* Settings -> AI workflows: the canvas and the panel of the selected node (iris-ng 2026-12-16; the cards, the
+ * direction, the minimap and the grouped palette 2026-12-18).
  *
  * window.IrisWorkflowEditor.create(host, {vocab, graph, readOnly, onChange, onMessage}) -> editor
- *   editor.graph()                 a copy of the graph as it stands
+ *   editor.graph()                 a copy of the graph as it stands (with direction 'TB' when it runs top to bottom)
  *   editor.load(graph)             replace it (the undo history starts again)
+ *   editor.replace(graph)          replace it as one change (Undo brings the old one back): the JSON dialog
+ *   editor.direction(d)            'LR' / 'TB': the cards placed again in that direction
  *   editor.setProblems(list)       the server's problems: a mark on each node, and the panel's list and fields
  *   editor.focusField(node, field) select the node, open the panel on the field the problem names
  *   editor.addNode(type) / undo() / redo() / fit() / zoomBy(f) / layout() / select(ids) / destroy()
  *
- * Nodes are HTML boxes placed absolutely in a layer moved by a CSS transform (pan and zoom); connections are SVG curves
- * in the same layer. Drag a box to move it (an 8 px grid), drag the background to pan, the wheel zooms, drag from an
- * output (right side) onto another box to connect. Keyboard: Tab goes through the boxes, arrows move the chosen ones,
- * Enter opens the panel, Delete removes, Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+V, Ctrl+A, Escape. The panel's Connections part
- * connects without a mouse. All text reaches markup through esc(); what the graph decides is IrisWorkflowCore's.
+ * window.IrisWorkflowEditor.icon(name)  one of the editor's icons as SVG markup (the page's buttons use them too)
+ *
+ * Nodes are cards placed absolutely in a layer moved by a CSS transform (pan and zoom); connections are SVG curves with
+ * an arrow in the same layer, drawn left to right or top to bottom (the graph's `direction`). Drag a card to move it (an
+ * 8 px grid), drag the background to pan, the wheel zooms, drag from an output onto another card to connect; drag a
+ * palette entry onto the canvas (or click it) to add a node. The minimap shows the whole graph and the view; a click or a
+ * drag on it moves the view. Keyboard: Tab goes through the cards, arrows move the chosen ones, Enter opens the panel,
+ * Delete removes, Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D, Ctrl+A, Escape. The panel's Connections part
+ * connects without a mouse. All text reaches markup through esc(); what the graph decides is IrisWorkflowCore's. The
+ * icons are Lucide's (ISC licence, https://lucide.dev): constant markup, never data.
  */
 (function () {
     'use strict';
     if (window.IrisWorkflowEditor) { return; }
     var C = window.IrisWorkflowCore;
-    var NODE_W = 216, IN_Y = 17, ZMIN = 0.25, ZMAX = 2;
-    var ICONS = {trigger: 'T', gather: 'G', find_related: 'R', ai: 'AI', condition: 'IF', set: '=', suggest: 'S', ask: 'Q',
-        http: 'H', notify: '!', delay: 'W', run_workflow: 'WF', stop: '■', note: 'N'};
+    var NODE_W = 248, ZMIN = 0.25, ZMAX = 2, READABLE = 0.6, MINI_W = 184, MINI_H = 120, ARROW = 7;
+    /* Lucide 1.92.0 (ISC licence, Copyright (c) 2026 Lucide Icons and Contributors): each icon's inner markup */
+    var ICONS = {
+        trigger: "<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />",
+        gather: "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\" /><path d=\"M3 5v14a9 3 0 0 0 18 0V5\" /><path d=\"M3 12a9 3 0 0 0 18 0\" />",
+        find_related: "<path d=\"m10.586 5.414-5.172 5.172\" /><path d=\"m18.586 13.414-5.172 5.172\" /><path d=\"M6 12h12\" /><circle cx=\"12\" cy=\"20\" r=\"2\" /><circle cx=\"12\" cy=\"4\" r=\"2\" /><circle cx=\"20\" cy=\"12\" r=\"2\" /><circle cx=\"4\" cy=\"12\" r=\"2\" />",
+        ai: "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /><path d=\"M20 2v4\" /><path d=\"M22 4h-4\" /><circle cx=\"4\" cy=\"20\" r=\"2\" />",
+        condition: "<path d=\"M15 6a9 9 0 0 0-9 9V3\" /><circle cx=\"18\" cy=\"6\" r=\"3\" /><circle cx=\"6\" cy=\"18\" r=\"3\" />",
+        set: "<path d=\"M8 21s-4-3-4-9 4-9 4-9\" /><path d=\"M16 3s4 3 4 9-4 9-4 9\" /><line x1=\"15\" x2=\"9\" y1=\"9\" y2=\"15\" /><line x1=\"9\" x2=\"15\" y1=\"9\" y2=\"15\" />",
+        suggest: "<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\" /><path d=\"M9 18h6\" /><path d=\"M10 22h4\" />",
+        ask: "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\" /><path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" /><path d=\"M12 17h.01\" />",
+        http: "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\" /><path d=\"M2 12h20\" />",
+        notify: "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />",
+        delay: "<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\" /><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\" /><circle cx=\"12\" cy=\"14\" r=\"8\" />",
+        run_workflow: "<rect width=\"8\" height=\"8\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M7 11v4a2 2 0 0 0 2 2h4\" /><rect width=\"8\" height=\"8\" x=\"13\" y=\"13\" rx=\"2\" />",
+        stop: "<path d=\"m15 9-6 6\" /><path d=\"M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z\" /><path d=\"m9 9 6 6\" />",
+        note: "<path d=\"M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z\" /><path d=\"M15 3v5a1 1 0 0 0 1 1h5\" />",
+        undo: "<path d=\"M9 14 4 9l5-5\" /><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\" />",
+        redo: "<path d=\"m15 14 5-5-5-5\" /><path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13\" />",
+        copy: "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />",
+        cut: "<circle cx=\"6\" cy=\"6\" r=\"3\" /><path d=\"M8.12 8.12 12 12\" /><path d=\"M20 4 8.12 15.88\" /><circle cx=\"6\" cy=\"18\" r=\"3\" /><path d=\"M14.8 14.8 20 20\" />",
+        duplicate: "<line x1=\"15\" x2=\"15\" y1=\"12\" y2=\"18\" /><line x1=\"12\" x2=\"18\" y1=\"15\" y2=\"15\" /><rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />",
+        paste: "<path d=\"M12 14h8\" /><path d=\"M16 4h2a2 2 0 0 1 2 2v2.37\" /><path d=\"m17 17 3-3-3-3\" /><path d=\"M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37\" /><rect x=\"8\" y=\"2\" width=\"8\" height=\"4\" rx=\"1\" />",
+        delete: "<path d=\"M10 11v6\" /><path d=\"M14 11v6\" /><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /><path d=\"M3 6h18\" /><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />",
+        layout: "<rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\" /><rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\" /><rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\" /><path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\" /><path d=\"M12 12V8\" />",
+        "in": "<circle cx=\"11\" cy=\"11\" r=\"8\" /><line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /><line x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\" /><line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />",
+        out: "<circle cx=\"11\" cy=\"11\" r=\"8\" /><line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /><line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />",
+        fit: "<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /><path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" />",
+        lr: "<path d=\"M5 12h14\" /><path d=\"m12 5 7 7-7 7\" />",
+        tb: "<path d=\"M12 5v14\" /><path d=\"m19 12-7 7-7-7\" />",
+        settings: "<path d=\"M10 5H3\" /><path d=\"M12 19H3\" /><path d=\"M14 3v4\" /><path d=\"M16 17v4\" /><path d=\"M21 12h-9\" /><path d=\"M21 19h-5\" /><path d=\"M21 5h-7\" /><path d=\"M8 10v4\" /><path d=\"M8 12H3\" />",
+        json: "<path d=\"M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1\" /><path d=\"M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1\" />",
+        validate: "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"m16 9-5.5 5.5L8 12\" />",
+        test: "<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />",
+        export: "<path d=\"M12 15V3\" /><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /><path d=\"m7 10 5 5 5-5\" />",
+        save: "<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\" /><path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\" /><path d=\"M7 3v4a1 1 0 0 0 1 1h7\" />",
+        versions: "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /><path d=\"M3 3v5h5\" /><path d=\"M12 7v5l4 2\" />",
+        runs: "<path d=\"M13 5h8\" /><path d=\"M13 12h8\" /><path d=\"M13 19h8\" /><path d=\"m3 17 2 2 4-4\" /><path d=\"m3 7 2 2 4-4\" />",
+        library: "<rect width=\"8\" height=\"18\" x=\"3\" y=\"3\" rx=\"1\" /><path d=\"M7 3v18\" /><path d=\"M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z\" />",
+        new: "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />",
+        import: "<path d=\"M12 3v12\" /><path d=\"m17 8-5-5-5 5\" /><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" />",
+        refresh: "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /><path d=\"M21 3v5h-5\" /><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /><path d=\"M8 16H3v5\" />",
+        folder: "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />",
+        edit: "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
+        move: "<path d=\"M2 13h8\" /><path d=\"M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1\" /><path d=\"m7 16 3-3-3-3\" />",
+        publish: "<path d=\"M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z\" /><path d=\"M20.7 3.3 9.34 14.66\" />",
+        back: "<path d=\"m12 19-7-7 7-7\" /><path d=\"M19 12H5\" />",
+        search: "<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />",
+        workflow: "<rect width=\"8\" height=\"8\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M7 11v4a2 2 0 0 0 2 2h4\" /><rect width=\"8\" height=\"8\" x=\"13\" y=\"13\" rx=\"2\" />",
+        close: "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />",
+        more: "<circle cx=\"12\" cy=\"12\" r=\"1\" /><circle cx=\"19\" cy=\"12\" r=\"1\" /><circle cx=\"5\" cy=\"12\" r=\"1\" />",
+        chevron: "<path d=\"m6 9 6 6 6-6\" />",
+        view: "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />",
+        minimap: "<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\" /><path d=\"M15 5.764v15\" /><path d=\"M9 3.236v15\" />",
+        play: "<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />",
+        users: "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /><path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /><circle cx=\"9\" cy=\"7\" r=\"4\" />",
+        book: "<path d=\"M12 5v16\" /><path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\" />",
+        lock: "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /><path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />"
+    };
+    function icon(name) {
+        if (!Object.prototype.hasOwnProperty.call(ICONS, name)) { return ''; }
+        return '<svg class="iris-awf-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+            'stroke-linejoin="round" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
+    }
+    /* what each node does, in the palette (each type written out) */
+    function blurb(type) { return C.blurb(type); }
+    var BAD_PORT = /^(error|no|timed_out|failed)$/, GOOD_PORT = /^(yes|ok|answered)$/;
     var DATA_TYPES = {gather: true, find_related: true, http: true};    // what an AI step's "data from" can name
     /* a node's help term (each key written out: the glossary check reads them) */
     function nodeHelp(type) {
@@ -69,41 +141,65 @@
         editorCount += 1;
         var idBase = 'awfe' + editorCount;
 
+        function toolBtn(tool, label, keys) {
+            return '<button type="button" class="iris-awf-tb" data-tool="' + esc(tool) + '" title="' + esc(label + (keys ? ' (' + keys + ')' : '')) +
+                '" aria-label="' + esc(label) + '">' + icon(tool) + '</button>';
+        }
+        function paletteHtml() {
+            return '<div class="iris-awf-palette" role="toolbar" aria-orientation="vertical" aria-label="Add a node">' +
+                '<div class="iris-awf-palette-h">Nodes</div>' +
+                '<div class="iris-awf-palfind">' + icon('search') + '<input type="search" class="form-control form-control-sm" id="' + idBase +
+                '-palfind" placeholder="Search nodes" aria-label="Search the nodes" autocomplete="off"></div>' +
+                C.groups(V).map(function (g) {
+                    return '<div class="iris-awf-palg" data-group="' + esc(g.key) + '"><div class="iris-awf-palgh">' + esc(g.label) + '</div>' +
+                        g.types.map(function (t) {
+                            return '<button type="button" class="iris-awf-pal" data-add="' + esc(t.name) + '" data-search="' +
+                                esc((t.label + ' ' + t.name + ' ' + blurb(t.name) + ' ' + g.label).toLowerCase()) + '" title="' +
+                                esc('Add ' + t.label + (t.name === 'trigger' ? ' (one per workflow)' : '') + ': click, or drag onto the canvas') + '">' +
+                                '<span class="iris-awf-ico t-' + esc(t.name) + '" aria-hidden="true">' + icon(t.name) + '</span>' +
+                                '<span class="iris-awf-pall"><span class="iris-awf-paln">' + esc(t.label) + '</span><span class="iris-awf-palb">' +
+                                esc(blurb(t.name)) + '</span></span></button>';
+                        }).join('') + '</div>';
+                }).join('') + '<p class="iris-awf-palnone" hidden>No node matches.</p></div>';
+        }
+        function marker(id, cls) {
+            return '<marker id="' + id + '" class="' + cls + '" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="' + ARROW + '" markerHeight="' + ARROW +
+                '" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z"></path></marker>';
+        }
         host.innerHTML =
             '<div class="iris-awf-ed' + (ro ? ' iris-awf-ro' : '') + '">' +
-            (ro ? '' : '<div class="iris-awf-palette" role="toolbar" aria-label="Add a node">' +
-                '<div class="iris-awf-palette-h">Add</div>' +
-                (V.node_types || []).map(function (t) {
-                    return '<button type="button" class="iris-awf-pal" data-add="' + esc(t.name) + '" title="' +
-                        esc('Add ' + t.label + (t.name === 'trigger' ? ' (one per workflow)' : '')) + '"><span class="iris-awf-ico t-' +
-                        esc(t.name) + '" aria-hidden="true">' + esc(ICONS[t.name] || '') + '</span>' + esc(t.label) + '</button>';
-                }).join('') + '</div>') +
+            (ro ? '' : paletteHtml()) +
             '<div class="iris-awf-main">' +
-            '<div class="iris-awf-tools" role="toolbar" aria-label="Canvas">' +
-            (ro ? '' : '<button type="button" class="btn btn-xs btn-outline-secondary" data-tool="undo" title="Undo (Ctrl+Z)">Undo</button>' +
-                '<button type="button" class="btn btn-xs btn-outline-secondary" data-tool="redo" title="Redo (Ctrl+Y)">Redo</button>' +
-                '<span class="iris-awf-sep"></span>') +
-            '<button type="button" class="btn btn-xs btn-outline-secondary" data-tool="out" title="Zoom out" aria-label="Zoom out">−</button>' +
-            '<span class="iris-awf-zoom" aria-live="polite">100%</span>' +
-            '<button type="button" class="btn btn-xs btn-outline-secondary" data-tool="in" title="Zoom in" aria-label="Zoom in">+</button>' +
-            '<button type="button" class="btn btn-xs btn-outline-secondary" data-tool="fit" title="Show the whole workflow">Fit</button>' +
-            (ro ? '' : '<button type="button" class="btn btn-xs btn-outline-secondary" data-tool="layout" title="Place every node in columns from the trigger">Arrange</button>' +
-                '<span class="iris-awf-sep"></span>' +
-                '<button type="button" class="btn btn-xs btn-outline-danger" data-tool="delete" title="Delete what is chosen (Delete)">Delete</button>') +
-            '<span class="iris-awf-hint">' + (ro ? 'Read only.' : 'Drag an output onto a node to connect. Tab and the arrows work too.') + '</span></div>' +
             '<div class="iris-awf-canvas" tabindex="-1" aria-label="Workflow canvas" id="' + idBase + '-canvas">' +
-            '<div class="iris-awf-layer"><svg class="iris-awf-edges" aria-hidden="true"></svg><div class="iris-awf-nodes" role="list" aria-label="Nodes"></div></div>' +
+            '<div class="iris-awf-layer"><svg class="iris-awf-edges" aria-hidden="true"><defs>' + marker(idBase + '-arr', 'm-plain') +
+            marker(idBase + '-arr-ok', 'm-ok') + marker(idBase + '-arr-bad', 'm-bad') + marker(idBase + '-arr-sel', 'm-sel') + '</defs>' +
+            '<g class="iris-awf-eg"></g></svg><div class="iris-awf-nodes" role="list" aria-label="Nodes"></div></div>' +
             '<svg class="iris-awf-wire" aria-hidden="true"><path></path></svg>' +
-            '<div class="iris-awf-empty" hidden>' + (ro ? 'This version holds no nodes.' : 'Add a Trigger from the list on the left to start.') + '</div>' +
+            '<div class="iris-awf-empty" hidden>' + (ro ? 'This version holds no nodes.' : 'Add a Trigger from the list on the left to start: click it, or drag it here.') + '</div>' +
+            (ro ? '' : '<div class="iris-awf-tools iris-awf-tools-edit" role="toolbar" aria-label="Edit">' +
+                toolBtn('undo', 'Undo', 'Ctrl+Z') + toolBtn('redo', 'Redo', 'Ctrl+Y') + '<span class="iris-awf-sep"></span>' +
+                toolBtn('copy', 'Copy', 'Ctrl+C') + toolBtn('cut', 'Cut', 'Ctrl+X') + toolBtn('duplicate', 'Duplicate', 'Ctrl+D') +
+                toolBtn('paste', 'Paste', 'Ctrl+V') + toolBtn('delete', 'Delete what is chosen', 'Delete') + '<span class="iris-awf-sep"></span>' +
+                toolBtn('layout', 'Arrange: place every node in steps from the trigger') + '</div>' +
+                '<div class="iris-awf-tools iris-awf-tools-dir" role="group" aria-label="Direction">' +
+                '<button type="button" class="iris-awf-tb iris-awf-tbt" data-tool="lr" aria-pressed="true" title="Left to right: the cards placed again">' + icon('lr') + '<span>Left to right</span></button>' +
+                '<button type="button" class="iris-awf-tb iris-awf-tbt" data-tool="tb" aria-pressed="false" title="Top to bottom: the cards placed again">' + icon('tb') + '<span>Top to bottom</span></button></div>') +
+            '<div class="iris-awf-tools iris-awf-tools-zoom" role="toolbar" aria-label="Zoom">' + toolBtn('out', 'Zoom out') +
+            '<span class="iris-awf-zoom" aria-live="polite">100%</span>' + toolBtn('in', 'Zoom in') + toolBtn('fit', 'Show the whole workflow') +
+            '<button type="button" class="iris-awf-tb" data-tool="minimap" aria-pressed="true" title="The minimap" aria-label="The minimap">' + icon('minimap') + '</button></div>' +
+            '<div class="iris-awf-minimap" title="The whole workflow: click or drag to move the view"><svg width="' + MINI_W + '" height="' + MINI_H +
+            '" aria-hidden="true"></svg></div>' +
             '</div></div>' +
             '<aside class="iris-awf-panel" aria-label="The chosen node" aria-live="polite"></aside></div>';
         var root = host.querySelector('.iris-awf-ed');
         var canvas = root.querySelector('.iris-awf-canvas');
         var layer = root.querySelector('.iris-awf-layer');
-        var svg = root.querySelector('.iris-awf-edges');
+        var svg = root.querySelector('.iris-awf-edges .iris-awf-eg');
         var box = root.querySelector('.iris-awf-nodes');
         var wire = root.querySelector('.iris-awf-wire');
         var panel = root.querySelector('.iris-awf-panel');
+        var mini = root.querySelector('.iris-awf-minimap');
+        var miniSvg = mini.querySelector('svg');
 
         /* ------------------------------------------------------------------ the model */
         function text() { return JSON.stringify(E.graph); }
@@ -112,7 +208,8 @@
             tools();
             if (opts.onChange) { opts.onChange(kind || 'graph'); }
         }
-        function message(t) { if (opts.onMessage) { opts.onMessage(t); } }
+        function message(t, ok) { if (opts.onMessage) { opts.onMessage(t, !!ok); } }
+        function dir() { return C.directionOf(E.graph); }
         function nodeOf(id) { return C.node(E.graph, id); }
         function typeLabel(t) { return T[t] ? T[t].label : t; }
         function nodeName(n) { return n ? (n.label || typeLabel(n.type)) : ''; }
@@ -129,7 +226,7 @@
             var probs = problemsOf(n.id), lvl = worst(probs);
             var chosen = E.sel.indexOf(n.id) >= 0;
             var ports = t.ports.map(function (p) {
-                return '<div class="iris-awf-out"><span>' + esc(C.portLabel(p)) + '</span><button type="button" class="iris-awf-port p-' + esc(p) +
+                return '<div class="iris-awf-out p-' + esc(p) + '"><span class="iris-awf-outl">' + esc(C.portLabel(p)) + '</span><button type="button" class="iris-awf-port p-' + esc(p) +
                     '" data-port="' + esc(p) + '" tabindex="-1" aria-label="' + esc('Output ' + C.portLabel(p) + ' of ' + nodeName(n)) +
                     '" title="' + esc('Drag onto a node to connect "' + C.portLabel(p) + '"') + '"></button></div>';
             }).join('');
@@ -138,8 +235,8 @@
                 'px" aria-label="' + esc(typeLabel(n.type) + (n.label ? ': ' + n.label : '') + ' (' + n.id + ')' +
                     (probs.length ? ', ' + probs.length + ' problem' + (probs.length === 1 ? '' : 's') : '')) + '" aria-selected="' + chosen + '">' +
                 (t.executed && n.type !== 'trigger' ? '<span class="iris-awf-in" aria-hidden="true"></span>' : '') +
-                '<div class="iris-awf-nh"><span class="iris-awf-ico t-' + esc(n.type) + '" aria-hidden="true">' + esc(ICONS[n.type] || '') + '</span>' +
-                '<span class="iris-awf-nt">' + esc(nodeName(n)) + '</span>' +
+                '<div class="iris-awf-nh"><span class="iris-awf-ico t-' + esc(n.type) + '" aria-hidden="true">' + icon(n.type) + '</span>' +
+                '<span class="iris-awf-ntt"><span class="iris-awf-nk">' + esc(typeLabel(n.type)) + '</span><span class="iris-awf-nt">' + esc(nodeName(n)) + '</span></span>' +
                 (lvl ? '<span class="iris-awf-mark ' + esc(lvl) + '" title="' + esc(probs.map(function (p) { return p.message; }).join('\n')) + '">' +
                     (lvl === 'warning' ? '!' : '●') + '</span>' : '') + '</div>' +
                 '<div class="iris-awf-ns">' + esc(C.summary(n, V)) + '</div>' +
@@ -148,6 +245,7 @@
         }
         function draw() {
             var keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute('data-node') : null;
+            root.classList.toggle('dir-tb', dir() === 'TB');               // before the cards: where their ports sit is the stylesheet's
             box.innerHTML = E.graph.nodes.map(nodeHtml).join('');
             E.els = Object.create(null);
             Array.prototype.forEach.call(box.querySelectorAll('[data-node]'), function (el) { E.els[el.getAttribute('data-node')] = el; });
@@ -156,42 +254,136 @@
             if (keep && E.els[keep]) { E.els[keep].focus({preventScroll: true}); }
             tools();
         }
+        /* where an element sits inside its card, in the layer's pixels (offsets ignore the zoom's transform) */
+        function offsetIn(el, card) {
+            var x = 0, y = 0, e = el;
+            while (e && e !== card) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+            return e === card ? {x: x, y: y} : null;
+        }
+        function portEl(el, port) {
+            var hit = null;
+            Array.prototype.forEach.call(el.querySelectorAll('.iris-awf-port'), function (b) { if (!hit && b.getAttribute('data-port') === port) { hit = b; } });
+            return hit;
+        }
         function outPoint(id, port) {
             var el = E.els[id], n = nodeOf(id);
             if (!el || !n) { return null; }
-            var b = el.querySelector('.iris-awf-port[data-port="' + port + '"]');
-            if (!b) { return null; }
-            return {x: n.x + el.offsetWidth, y: n.y + b.parentNode.offsetTop + b.parentNode.offsetHeight / 2};
+            var b = portEl(el, port), o = b ? offsetIn(b, el) : null;
+            if (!o) { return null; }
+            return {x: n.x + o.x + b.offsetWidth / 2, y: n.y + o.y + b.offsetHeight / 2};
         }
         function inPoint(id) {
-            var n = nodeOf(id);
-            return n ? {x: n.x, y: n.y + IN_Y} : null;
+            var el = E.els[id], n = nodeOf(id);
+            if (!n) { return null; }
+            var dot = el ? el.querySelector('.iris-awf-in') : null, o = dot ? offsetIn(dot, el) : null;
+            if (o) { return {x: n.x + o.x + dot.offsetWidth / 2, y: n.y + o.y + dot.offsetHeight / 2}; }
+            return dir() === 'TB' ? {x: n.x + (el ? el.offsetWidth : NODE_W) / 2, y: n.y} : {x: n.x, y: n.y + 24};
         }
+        /* a curve leaving down (top to bottom) or right (left to right) and arriving the same way */
         function curve(a, b) {
+            if (dir() === 'TB') {
+                var dy = Math.max(40, Math.abs(b.y - a.y) / 2);
+                return 'M' + a.x + ' ' + a.y + ' C' + a.x + ' ' + (a.y + dy) + ' ' + b.x + ' ' + (b.y - dy) + ' ' + b.x + ' ' + b.y;
+            }
             var dx = Math.max(40, Math.abs(b.x - a.x) / 2);
             return 'M' + a.x + ' ' + a.y + ' C' + (a.x + dx) + ' ' + a.y + ' ' + (b.x - dx) + ' ' + b.y + ' ' + b.x + ' ' + b.y;
+        }
+        /* the line stops short of the input so its arrow shows beside it */
+        function short(b) { return dir() === 'TB' ? {x: b.x, y: b.y - ARROW - 6} : {x: b.x - ARROW - 6, y: b.y}; }
+        function markerOf(port, on) {
+            if (on) { return idBase + '-arr-sel'; }
+            return idBase + (BAD_PORT.test(port) ? '-arr-bad' : GOOD_PORT.test(port) ? '-arr-ok' : '-arr');
         }
         function edges() {
             var out = '';
             E.graph.edges.forEach(function (e, i) {
                 var a = outPoint(e.from, e.port), b = inPoint(e.to);
                 if (!a || !b) { return; }
-                var d = curve(a, b), on = E.edge !== null && E.edge === i;
+                var d = curve(a, short(b)), on = E.edge !== null && E.edge === i;
                 out += '<g class="iris-awf-edge p-' + esc(e.port) + (on ? ' is-sel' : '') + '" data-edge="' + i + '">' +
-                    '<path class="hit" d="' + d + '"></path><path class="line" d="' + d + '"></path></g>';
+                    '<path class="hit" d="' + d + '"></path><path class="line" d="' + d + '" marker-end="url(#' + markerOf(e.port, on) + ')"></path></g>';
             });
             svg.innerHTML = out;
+            miniSoon();
         }
         function place() {
             layer.style.transform = 'translate(' + E.px + 'px,' + E.py + 'px) scale(' + E.z + ')';
             root.querySelector('.iris-awf-zoom').textContent = Math.round(E.z * 100) + '%';
+            miniSoon();
+        }
+        /* ------------------------------------------------------------------ the minimap */
+        function bounds() {
+            var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            E.graph.nodes.forEach(function (n) {
+                var el = E.els[n.id];
+                x0 = Math.min(x0, n.x);
+                y0 = Math.min(y0, n.y);
+                x1 = Math.max(x1, n.x + (el ? el.offsetWidth : NODE_W));
+                y1 = Math.max(y1, n.y + (el ? el.offsetHeight : 110));
+            });
+            return {x0: x0, y0: y0, x1: x1, y1: y1};
+        }
+        function miniSoon() {
+            if (E.miniRaf || E.destroyed) { return; }
+            var later = function () { E.miniRaf = 0; if (!E.destroyed) { drawMini(); } };
+            E.miniRaf = window.requestAnimationFrame ? window.requestAnimationFrame(later) : setTimeout(later, 16);   // called on window
+        }
+        function f1(v) { return (Math.round(v * 10) / 10).toFixed(1); }
+        function drawMini() {
+            var r = canvas.getBoundingClientRect();
+            mini.hidden = E.miniOff || !E.graph.nodes.length;
+            if (mini.hidden || !r.width) { E.mini = null; return; }
+            var b = bounds();
+            var v = {x0: -E.px / E.z, y0: -E.py / E.z, x1: (r.width - E.px) / E.z, y1: (r.height - E.py) / E.z};
+            var x0 = Math.min(b.x0, v.x0) - 40, y0 = Math.min(b.y0, v.y0) - 40, x1 = Math.max(b.x1, v.x1) + 40, y1 = Math.max(b.y1, v.y1) + 40;
+            var sc = Math.min(MINI_W / Math.max(1, x1 - x0), MINI_H / Math.max(1, y1 - y0));
+            var ox = (MINI_W - (x1 - x0) * sc) / 2 - x0 * sc, oy = (MINI_H - (y1 - y0) * sc) / 2 - y0 * sc;
+            E.mini = {sc: sc, ox: ox, oy: oy};
+            var out = E.graph.nodes.map(function (n) {
+                var el = E.els[n.id], w = (el ? el.offsetWidth : NODE_W) * sc, h = (el ? el.offsetHeight : 110) * sc;
+                return '<rect class="t-' + esc(n.type) + (E.sel.indexOf(n.id) >= 0 ? ' is-sel' : '') + '" x="' + f1(n.x * sc + ox) + '" y="' + f1(n.y * sc + oy) +
+                    '" width="' + f1(Math.max(2, w)) + '" height="' + f1(Math.max(2, h)) + '" rx="2"></rect>';
+            }).join('');
+            out += '<rect class="iris-awf-mview" x="' + f1(v.x0 * sc + ox) + '" y="' + f1(v.y0 * sc + oy) + '" width="' + f1((v.x1 - v.x0) * sc) +
+                '" height="' + f1((v.y1 - v.y0) * sc) + '"></rect>';
+            miniSvg.innerHTML = out;
+        }
+        /* a point of the minimap becomes the middle of the view */
+        function miniTo(ev) {
+            if (!E.mini) { return; }
+            var mr = miniSvg.getBoundingClientRect(), r = canvas.getBoundingClientRect();
+            var lx = (ev.clientX - mr.left - E.mini.ox) / E.mini.sc, ly = (ev.clientY - mr.top - E.mini.oy) / E.mini.sc;
+            E.px = r.width / 2 - lx * E.z;
+            E.py = r.height / 2 - ly * E.z;
+            place();
+        }
+        function onMiniDown(ev) {
+            if (ev.button !== 0) { return; }
+            ev.preventDefault();
+            ev.stopPropagation();
+            E.miniDrag = true;
+            try { mini.setPointerCapture(ev.pointerId); } catch (e) { /* no capture: the move still works over the minimap */ }
+            miniTo(ev);
+        }
+        function onMiniMove(ev) { if (E.miniDrag) { miniTo(ev); } }
+        function onMiniUp(ev) {
+            E.miniDrag = false;
+            try { mini.releasePointerCapture(ev.pointerId); } catch (e) { /* released already */ }
         }
         function tools() {
+            var m = root.querySelector('[data-tool="minimap"]');
+            if (m) { m.setAttribute('aria-pressed', String(!E.miniOff)); }
             if (ro) { return; }
-            var u = root.querySelector('[data-tool="undo"]'), r = root.querySelector('[data-tool="redo"]'), d = root.querySelector('[data-tool="delete"]');
-            if (u) { u.disabled = !E.hist.canUndo(); }
-            if (r) { r.disabled = !E.hist.canRedo(); }
-            if (d) { d.disabled = !E.sel.length && E.edge === null; }
+            var none = !E.sel.length;
+            [['undo', !E.hist.canUndo()], ['redo', !E.hist.canRedo()], ['delete', none && E.edge === null], ['copy', none], ['cut', none],
+                ['duplicate', none], ['paste', !E.clip]].forEach(function (x) {
+                var b = root.querySelector('.iris-awf-tools [data-tool="' + x[0] + '"]');
+                if (b) { b.disabled = x[1]; }
+            });
+            ['lr', 'tb'].forEach(function (k) {
+                var b = root.querySelector('[data-tool="' + k + '"]');
+                if (b) { b.setAttribute('aria-pressed', String(dir() === k.toUpperCase())); }
+            });
             Array.prototype.forEach.call(root.querySelectorAll('[data-add="trigger"]'), function (b) {
                 b.disabled = E.graph.nodes.some(function (n) { return n.type === 'trigger'; });
             });
@@ -290,7 +482,37 @@
         function copy() {
             if (!E.sel.length) { return; }
             E.clip = C.copy(E.graph, E.sel);
-            message(E.sel.length === 1 ? 'Copied 1 node.' : 'Copied ' + E.sel.length + ' nodes.');
+            tools();
+            message(E.sel.length === 1 ? 'Copied 1 node.' : 'Copied ' + E.sel.length + ' nodes.', true);
+        }
+        function cut() {
+            if (ro || !E.sel.length) { return; }
+            var count = E.sel.length;
+            E.clip = C.copy(E.graph, E.sel);
+            remove();
+            message(count === 1 ? 'Cut 1 node: Paste puts it back.' : 'Cut ' + count + ' nodes: Paste puts them back.', true);
+        }
+        /* a copy of what is chosen beside it; the clipboard is left as it was */
+        function duplicate() {
+            if (ro || !E.sel.length) { return; }
+            var snap = text();
+            var res = C.paste(E.graph, C.copy(E.graph, E.sel), V, 32, 32);
+            if (!res.ids.length) { message(res.error === 'Nothing to paste.' || !res.error ? 'Nothing could be duplicated (a workflow has one trigger).' : res.error); return; }
+            E.hist.record(snap);
+            draw();
+            select(res.ids);
+            changed();
+            if (res.skipped) { message(res.skipped + ' node' + (res.skipped === 1 ? ' was' : 's were') + ' left out (a workflow has one trigger).'); }
+        }
+        function setDirection(d) {
+            if (ro || (d !== 'LR' && d !== 'TB') || dir() === d) { return; }
+            before();
+            if (d === 'TB') { E.graph.direction = 'TB'; } else { delete E.graph.direction; }
+            C.layout(E.graph, V, d);
+            draw();
+            drawPanel();
+            fit(READABLE);
+            changed();
         }
         function paste() {
             if (ro || !E.clip) { return; }
@@ -327,7 +549,9 @@
             E.z = nz;
             place();
         }
-        function fit() {
+        /* the whole graph in view; with `min`, no smaller than that zoom: a graph larger than the view then shows from its
+           start (its left, or its top) */
+        function fit(min) {
             var r = canvas.getBoundingClientRect();
             if (!E.graph.nodes.length || !r.width) { E.z = 1; E.px = 0; E.py = 0; place(); return; }
             var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -336,12 +560,12 @@
                 x0 = Math.min(x0, n.x);
                 y0 = Math.min(y0, n.y);
                 x1 = Math.max(x1, n.x + (el ? el.offsetWidth : NODE_W));
-                y1 = Math.max(y1, n.y + (el ? el.offsetHeight : 90));
+                y1 = Math.max(y1, n.y + (el ? el.offsetHeight : 110));
             });
-            var pad = 40;
-            E.z = clamp(Math.min((r.width - 2 * pad) / Math.max(1, x1 - x0), (r.height - 2 * pad) / Math.max(1, y1 - y0), 1), ZMIN, ZMAX);
-            E.px = (r.width - (x1 - x0) * E.z) / 2 - x0 * E.z;
-            E.py = (r.height - (y1 - y0) * E.z) / 2 - y0 * E.z;
+            var pad = 56, low = typeof min === 'number' ? clamp(min, ZMIN, 1) : ZMIN;
+            E.z = clamp(Math.min((r.width - 2 * pad) / Math.max(1, x1 - x0), (r.height - 2 * pad) / Math.max(1, y1 - y0), 1), low, ZMAX);
+            E.px = (x1 - x0) * E.z <= r.width - 2 * pad ? (r.width - (x1 - x0) * E.z) / 2 - x0 * E.z : pad - x0 * E.z;
+            E.py = (y1 - y0) * E.z <= r.height - 2 * pad ? (r.height - (y1 - y0) * E.z) / 2 - y0 * E.z : pad - y0 * E.z;
             place();
         }
         function toLayer(ev) {
@@ -360,6 +584,7 @@
         /* ------------------------------------------------------------------ the mouse */
         function onDown(ev) {
             if (ev.button !== 0) { return; }
+            if (ev.target.closest('.iris-awf-tools, .iris-awf-minimap')) { return; }    // their own buttons and drags
             E.downAt = Date.now();                                   // the focus a click gives a box is not a keyboard move
             var port = ev.target.closest('.iris-awf-port');
             var el = ev.target.closest('[data-node]');
@@ -455,6 +680,63 @@
                 if (target && box.contains(target)) { connect(d.from, d.port, target.getAttribute('data-node')); }
             }
         }
+        /* a palette entry dragged onto the canvas lands where it is dropped; a click (no drag) adds it in the view */
+        function overCanvas(ev) {
+            var r = canvas.getBoundingClientRect();
+            return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+        }
+        function onPalDown(ev) {
+            var b = ev.target.closest('[data-add]');
+            if (!b || ro || b.disabled || ev.button !== 0) { return; }
+            E.pal = {type: b.getAttribute('data-add'), x: ev.clientX, y: ev.clientY, moved: false, btn: b, ghost: null};
+            try { b.setPointerCapture(ev.pointerId); } catch (e) { /* no capture: a drag outside the button is not seen */ }
+        }
+        function onPalMove(ev) {
+            var d = E.pal;
+            if (!d) { return; }
+            if (!d.moved && Math.abs(ev.clientX - d.x) < 5 && Math.abs(ev.clientY - d.y) < 5) { return; }
+            if (!d.moved) {
+                d.moved = true;
+                d.ghost = document.createElement('div');
+                d.ghost.className = 'iris-awf-ghost';
+                d.ghost.innerHTML = '<span class="iris-awf-ico t-' + esc(d.type) + '" aria-hidden="true">' + icon(d.type) + '</span>' + esc(typeLabel(d.type));
+                document.body.appendChild(d.ghost);
+            }
+            d.ghost.style.left = (ev.clientX + 10) + 'px';
+            d.ghost.style.top = (ev.clientY + 6) + 'px';
+            canvas.classList.toggle('is-drop', overCanvas(ev));
+        }
+        function onPalUp(ev) {
+            var d = E.pal;
+            E.pal = null;
+            if (!d) { return; }
+            try { d.btn.releasePointerCapture(ev.pointerId); } catch (e) { /* released already */ }
+            if (d.ghost && d.ghost.parentNode) { d.ghost.parentNode.removeChild(d.ghost); }
+            canvas.classList.remove('is-drop');
+            if (!d.moved) { return; }                                   // a click: the click handler adds it
+            E.palDragged = true;                                         // the click that follows the drag adds nothing
+            setTimeout(function () { E.palDragged = false; }, 0);
+            if (ev.type === 'pointerup' && overCanvas(ev)) {
+                var p = toLayer(ev);
+                addNode(d.type, p.x - NODE_W / 2, p.y - 24);
+            }
+        }
+        function onPalFind(ev) {
+            if (!ev.target.matches || !ev.target.matches('.iris-awf-palfind input')) { return; }
+            var words = String(ev.target.value || '').toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+            Array.prototype.forEach.call(root.querySelectorAll('.iris-awf-palg'), function (g) {
+                var any = false;
+                Array.prototype.forEach.call(g.querySelectorAll('[data-add]'), function (b) {
+                    var hay = b.getAttribute('data-search') || '';
+                    var ok = words.every(function (w) { return hay.indexOf(w) >= 0; });
+                    b.hidden = !ok;
+                    if (ok) { any = true; shown += 1; }
+                });
+                g.hidden = !any;
+            });
+            var none = root.querySelector('.iris-awf-palnone');
+            if (none) { none.hidden = shown > 0; }
+        }
         function onWheel(ev) {
             ev.preventDefault();
             var r = canvas.getBoundingClientRect();
@@ -469,6 +751,8 @@
             if (mod && (k === 'z' || k === 'Z') && !ev.shiftKey) { ev.preventDefault(); undo(); return; }
             if (mod && (k === 'y' || k === 'Y' || ((k === 'z' || k === 'Z') && ev.shiftKey))) { ev.preventDefault(); redo(); return; }
             if (mod && (k === 'c' || k === 'C')) { ev.preventDefault(); copy(); return; }
+            if (mod && (k === 'x' || k === 'X')) { ev.preventDefault(); cut(); return; }
+            if (mod && (k === 'd' || k === 'D')) { ev.preventDefault(); duplicate(); return; }
             if (mod && (k === 'v' || k === 'V')) { ev.preventDefault(); paste(); return; }
             if (mod && (k === 'a' || k === 'A')) { ev.preventDefault(); select(E.graph.nodes.map(function (n) { return n.id; })); return; }
             if (k === 'Delete' || k === 'Backspace') { if (!ro) { ev.preventDefault(); remove(); } return; }
@@ -920,12 +1204,15 @@
             }
             if (!n) {
                 panel.innerHTML = '<h4 class="iris-awf-ph">' + (E.sel.length ? E.sel.length + ' nodes chosen' : 'Nothing chosen') + '</h4>' +
-                    '<p class="iris-awf-muted">' + (ro ? 'Choose a node to read its settings.' : 'Choose a node to change its settings. Shift-click chooses more than one.') + '</p>';
+                    '<p class="iris-awf-muted">' + (ro ? 'Choose a node to read its settings.' : 'Choose a node to change its settings. Shift-click chooses more than one.') + '</p>' +
+                    (ro ? '' : '<ul class="iris-awf-keys"><li>Drag an output dot onto a card to connect.</li><li>Drag a node from the left onto the canvas, or click it.</li>' +
+                        '<li><kbd>Tab</kbd> goes through the cards; the arrows move them.</li><li><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> / <kbd>D</kbd> copy, cut, paste, duplicate.</li>' +
+                        '<li><kbd>Delete</kbd> removes what is chosen; <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes.</li></ul>');
                 return;
             }
             var pid = idBase + '-' + n.id, c = isObj(n.config) ? n.config : {};
             var probs = problemsOf(n.id).slice().sort(function (a, b) { return C.levelRank(a.level) - C.levelRank(b.level); });
-            var html = '<h4 class="iris-awf-ph"><span class="iris-awf-ico t-' + esc(n.type) + '" aria-hidden="true">' + esc(ICONS[n.type] || '') + '</span>' +
+            var html = '<h4 class="iris-awf-ph"><span class="iris-awf-ico t-' + esc(n.type) + '" aria-hidden="true">' + icon(n.type) + '</span>' +
                 esc(typeLabel(n.type)) + ' <span class="iris-awf-mono iris-awf-muted">' + esc(n.id) + '</span>' +
                 nodeHelp(n.type) + '</h4>' +
                 (E.sel.length > 1 ? '<p class="iris-awf-muted iris-awf-small">' + E.sel.length + ' nodes chosen; this is the last one.</p>' : '') +
@@ -1198,13 +1485,28 @@
         /* ------------------------------------------------------------------ wiring */
         root.addEventListener('click', function (ev) {
             var add = ev.target.closest('[data-add]');
-            if (add && !ro) { addNode(add.getAttribute('data-add')); return; }
+            if (add && !ro) { if (!E.palDragged) { addNode(add.getAttribute('data-add')); } return; }
             var tool = ev.target.closest('.iris-awf-tools [data-tool]');
             if (!tool) { return; }
             var t = tool.getAttribute('data-tool');
             if (t === 'undo') { undo(); } else if (t === 'redo') { redo(); } else if (t === 'in') { zoomAt(1.2); } else if (t === 'out') { zoomAt(1 / 1.2); }
             else if (t === 'fit') { fit(); } else if (t === 'delete') { remove(); } else if (t === 'layout') { layout(); }
+            else if (t === 'copy') { copy(); } else if (t === 'cut') { cut(); } else if (t === 'duplicate') { duplicate(); } else if (t === 'paste') { paste(); }
+            else if (t === 'lr') { setDirection('LR'); } else if (t === 'tb') { setDirection('TB'); }
+            else if (t === 'minimap') { E.miniOff = !E.miniOff; tools(); drawMini(); }
         });
+        var pal = root.querySelector('.iris-awf-palette');
+        if (pal) {
+            pal.addEventListener('pointerdown', onPalDown);
+            pal.addEventListener('pointermove', onPalMove);
+            pal.addEventListener('pointerup', onPalUp);
+            pal.addEventListener('pointercancel', onPalUp);
+            pal.addEventListener('input', onPalFind);
+        }
+        mini.addEventListener('pointerdown', onMiniDown);
+        mini.addEventListener('pointermove', onMiniMove);
+        mini.addEventListener('pointerup', onMiniUp);
+        mini.addEventListener('pointercancel', onMiniUp);
         canvas.addEventListener('pointerdown', onDown);
         canvas.addEventListener('pointermove', onMove);
         canvas.addEventListener('pointerup', onUp);
@@ -1216,32 +1518,56 @@
         panel.addEventListener('change', onPanelChange);
         panel.addEventListener('click', onPanelClick);
         panel.addEventListener('focusout', function () { E.hist.seal(); });
+        /* the minimap's viewport follows the canvas's size (a window resized, the panel below it at a narrow width) */
+        E.resize = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(function () { miniSoon(); }) : null;
+        if (E.resize) { E.resize.observe(canvas); }
 
         function layout() {
             if (ro) { return; }
             before();
             C.layout(E.graph, V);
             draw();
-            fit();
+            fit(READABLE);
             changed();
         }
-        function load(graph) {
+        function normal(graph) {
             var g = isObj(graph) ? C.clone(graph) : {};
-            E.graph = {nodes: Array.isArray(g.nodes) ? g.nodes.filter(isObj) : [], edges: Array.isArray(g.edges) ? g.edges.filter(isObj) : []};
-            E.graph.nodes.forEach(function (n) { if (!isObj(n.config)) { n.config = C.defaults(n.type, V); } });
+            var out = {nodes: Array.isArray(g.nodes) ? g.nodes.filter(isObj) : [], edges: Array.isArray(g.edges) ? g.edges.filter(isObj) : []};
+            if (C.directionOf(g) === 'TB') { out.direction = 'TB'; }
+            out.nodes.forEach(function (n) { if (!isObj(n.config)) { n.config = C.defaults(n.type, V); } });
+            return out;
+        }
+        function load(graph) {
+            E.graph = normal(graph);
             E.sel = [];
             E.edge = null;
             E.hist.clear();
             draw();
             drawPanel();
-            fit();
+            fit(ro ? undefined : READABLE);
+        }
+        function replace(graph) {
+            if (ro) { return; }
+            var snap = text();
+            E.graph = normal(graph);
+            E.hist.record(snap);
+            E.sel = [];
+            E.edge = null;
+            draw();
+            drawPanel();
+            fit(READABLE);
+            changed();
         }
         load(opts.graph);
 
         return {
             el: root,
-            graph: function () { return {nodes: C.clone(E.graph.nodes), edges: C.clone(E.graph.edges)}; },
-            load: load,
+            graph: function () {
+                var g = {nodes: C.clone(E.graph.nodes), edges: C.clone(E.graph.edges)};
+                if (dir() === 'TB') { g.direction = 'TB'; }
+                return g;
+            },
+            load: load, replace: replace, direction: setDirection,
             setProblems: function (list) {
                 E.problems = Array.isArray(list) ? list : [];
                 draw();
@@ -1274,13 +1600,13 @@
             select: function (ids) { select(ids); },
             refresh: function () { draw(); drawPanel(); },
             selected: function () { return E.sel.slice(); },
-            addNode: addNode, undo: undo, redo: redo, fit: fit, layout: layout, zoomBy: function (f) { zoomAt(f); },
-            connect: connect, remove: remove,
+            addNode: addNode, undo: undo, redo: redo, fit: function (min) { fit(min); }, layout: layout, zoomBy: function (f) { zoomAt(f); },
+            connect: connect, remove: remove, copy: copy, cut: cut, duplicate: duplicate, paste: paste,
             view: function () { return {z: E.z, px: E.px, py: E.py}; },
             canUndo: function () { return E.hist.canUndo(); },
-            destroy: function () { E.destroyed = true; host.innerHTML = ''; }
+            destroy: function () { E.destroyed = true; if (E.resize) { E.resize.disconnect(); E.resize = null; } host.innerHTML = ''; }
         };
     }
 
-    window.IrisWorkflowEditor = {create: create};
+    window.IrisWorkflowEditor = {create: create, icon: icon};
 })();

@@ -852,7 +852,10 @@ def check(graph):
                 problems.warning('Nothing leads to this node: it never runs.', n)
         if not out_edges.get(triggers[0]):
             problems.incomplete('The trigger is connected to nothing.', triggers[0])
-    return {'format': aw.FORMAT, 'nodes': nodes, 'edges': edges}, problems.items
+    out = {'format': aw.FORMAT, 'nodes': nodes, 'edges': edges}
+    if graph.get('direction') == aw.DIRECTION_STORED:       # how the canvas lays it out; left to right is not stored
+        out['direction'] = aw.DIRECTION_STORED
+    return out, problems.items
 
 
 _CONFIG = {'trigger': _trigger, 'gather': _gather, 'find_related': _find_related, 'ai': _ai,

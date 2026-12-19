@@ -26,6 +26,9 @@ A run reads its case or alert with the server's access, so the steps of a run on
 open are not shown: the run's row, without what its nodes read and said. Starting a run by hand needs read access to
 the case (or, for an alert, *Alerts read* and its customer) - checked here, in the person's own request.
 
+Categories (`ai_workflow_categories.py`) and the library (`ai_workflow_library.py`) are their own modules; a row here
+names its category, who made it and its library entry, and `all_runs` serves the page of every run.
+
 An HTTP request node's secrets (a header marked secret, the password or token) are sealed here before the graph is
 checked and stored (`iris_engine/webhooks/secret_box.py`), and never sent back: the API shows a stored one as the mask,
 and a save that sends the mask or nothing keeps what is stored for the same node and name. A version's graph keeps
@@ -88,6 +91,10 @@ def vocab():
         'format': aw.FORMAT,
         'node_types': [{'name': n.name, 'label': n.label, 'ports': list(n.ports), 'executed': n.executed}
                        for n in aw.NODE_TYPES],
+        'node_groups': [{'key': k, 'label': label, 'types': list(types)} for k, label, types in aw.NODE_GROUPS],
+        'builders_access': [{'key': k, 'label': label} for k, label in aw.BUILDERS_ACCESS],
+        'directions': list(aw.DIRECTIONS),
+        'library_categories': [{'key': k, 'label': label} for k, label in aw.LIBRARY_CATEGORIES],
         'trigger_kinds': [{'key': k, 'label': label} for k, label in aw.TRIGGER_KINDS],
         'event_groups': [g for g in ({'key': key, 'label': label, 'events': [
             {'name': e.name, 'label': e.label} for e in wv.EVENTS
@@ -163,6 +170,8 @@ def vocab():
             'question_hours': [aw.QUESTION_HOURS_MIN, aw.QUESTION_HOURS_DEFAULT, aw.QUESTION_HOURS_MAX],
             'notify_users': aw.NOTIFY_USERS_MAX, 'message_body': aw.MESSAGE_BODY_MAX,
             'delay_minutes': aw.DELAY_MINUTES_MAX,
+            'category_name': aw.CATEGORY_NAME_MAX, 'categories': aw.CATEGORIES_MAX, 'library': aw.LIBRARY_MAX,
+            'runs_page': PAGE_MAX, 'share_groups': aw.SHARE_GROUPS_MAX,
         },
     }
 
@@ -366,10 +375,37 @@ def _stats(ids):
     return out
 
 
-def row(w, stats=None):
+def _shape(graph):
+    nodes = [n for n in (graph or {}).get('nodes') or [] if isinstance(n, dict)]
+    return len(nodes), any(n.get('type') == 'ai' for n in nodes)
+
+
+def _has_type(graph, kind):
+    return any(isinstance(n, dict) and n.get('type') == kind for n in (graph or {}).get('nodes') or [])
+
+
+def row(w, stats=None, names=None, published=None, access=None, shares=None):
+    """A workflow as the list shows it. `names` = {user id: name}, `published` = {workflow id: library entry id} and
+    `shares` = the groups it is shared with when the caller read them for many rows; `access` = what the viewer may do
+    with it (business/ai_workflow_access.py: view, edit or manage)."""
     stats = stats if stats is not None else _stats([w.id]).get(w.id, {})
+    if names is None:
+        names = _user_names([w.created_by_id, w.owner_id])
+    if published is None:
+        from app.business import ai_workflow_library
+        published = ai_workflow_library.published_ids([w.id])
+    if shares is None:
+        from app.business import ai_workflow_access
+        shares = ai_workflow_access.shares_of([w.id])[w.id]
+    node_count, has_ai = _shape(w.graph)
     return {
         'id': w.id, 'name': w.name, 'description': w.description, 'is_enabled': w.is_enabled, 'version': w.version,
+        'category_id': w.category_id, 'created_by_id': w.created_by_id, 'created_by': names.get(w.created_by_id),
+        'owner_id': w.owner_id, 'owner': names.get(w.owner_id), 'builders_access': w.builders_access,
+        'shares': shares, 'access': access, 'has_http': _has_type(w.graph, 'http'),
+        'has_notify': _has_type(w.graph, 'notify'),
+        'published_id': published.get(w.id), 'node_count': node_count, 'has_ai': has_ai,
+        'direction': (w.graph or {}).get('direction') or 'LR',
         'trigger_events': list(w.trigger_events or []), 'manual_enabled': w.manual_enabled,
         'called_enabled': w.called_enabled, 'schedule': w.schedule, 'schedule_text': sc.describe(w.schedule),
         'schedule_next_at': _iso(w.schedule_next_at), 'schedule_last_at': _iso(w.schedule_last_at),
@@ -382,14 +418,23 @@ def row(w, stats=None):
     }
 
 
-def list_rows():
-    workflows = db.session.scalars(select(AiWorkflow).order_by(func.lower(AiWorkflow.name), AiWorkflow.id)).all()
-    stats = _stats([w.id for w in workflows])
-    return [row(w, stats.get(w.id)) for w in workflows]
+def list_rows(user_id, is_admin):
+    """The workflows the user may see (business/ai_workflow_access.py), each with what they may do with it."""
+    from app.business import ai_workflow_access
+    from app.business import ai_workflow_library
+    every = db.session.scalars(select(AiWorkflow).order_by(func.lower(AiWorkflow.name), AiWorkflow.id)).all()
+    levels = ai_workflow_access.levels(every, user_id, is_admin)
+    workflows = [w for w in every if levels[w.id] is not None]
+    ids = [w.id for w in workflows]
+    stats = _stats(ids)
+    names = _user_names([w.created_by_id for w in workflows] + [w.owner_id for w in workflows])
+    published = ai_workflow_library.published_ids(ids)
+    shares = ai_workflow_access.shares_of(ids)
+    return [row(w, stats.get(w.id), names, published, levels[w.id], shares[w.id]) for w in workflows]
 
 
-def detail(w):
-    out = row(w)
+def detail(w, access=None):
+    out = row(w, access=access)
     _graph, problems = check_graph(w.graph or {}, w.id)
     out['graph'] = masked(w.graph)
     out['problems'] = problems + _unreadable_secrets(w.graph)
@@ -458,6 +503,9 @@ def clean(body, stored=None, sealed=False):
         'skip_while_active': _flag(body, 'skip_while_active', current('skip_while_active') if keep else True,
                                    '"Skip while a run is active"'),
     }
+    if 'category_id' in body or not keep:          # filing it is no new version (change() compares the graph and text)
+        from app.business.ai_workflow_categories import category_id_of
+        values['category_id'] = category_id_of(body.get('category_id'))
     workflow_id = stored.id if keep else None
     if 'graph' in body or not keep:
         raw = body.get('graph') if 'graph' in body else {'nodes': [], 'edges': []}
@@ -539,7 +587,8 @@ def create(body, user_id):
     on = _flag(body, 'is_enabled', False, '"On"')
     if on:
         _can_run(problems)
-    w = AiWorkflow(**values, is_enabled=on, version=1, created_by_id=user_id)
+    w = AiWorkflow(**values, is_enabled=on, version=1, created_by_id=user_id, owner_id=user_id,
+                   builders_access=aw.BUILDERS_ACCESS_DEFAULT)
     _reschedule(w)
     db.session.add(w)
     db.session.flush()
@@ -859,9 +908,11 @@ def templates():
                 continue
             settings_of = doc.get('settings') if isinstance(doc.get('settings'), dict) else {}
             order = doc.get('order') if isinstance(doc.get('order'), int) else 99
+            category = doc.get('category') if doc.get('category') in aw.LIBRARY_CATEGORY_NAMES \
+                else aw.LIBRARY_CATEGORY_DEFAULT
             out.append({'key': name[:-5], 'order': order, 'name': doc.get('name'),
-                        'description': doc.get('description'), 'graph': graph, 'settings': settings_of,
-                        'problems': problems})
+                        'description': doc.get('description'), 'category': category, 'graph': graph,
+                        'settings': settings_of, 'problems': problems})
         _templates = sorted(out, key=lambda t: (t['order'], t['name'] or ''))
     return [dict(t) for t in _templates]
 
@@ -902,6 +953,44 @@ def runs(w, user_id, status=None, before=None, limit=50):
     cache = {}
     names = _user_names(r.started_by_id for r in rows)
     return [_run_row(r, names, visible=_visible(r, user_id, cache)) for r in rows]
+
+
+def all_runs(user_id, workflow_id=None, status=None, entity_type=None, entity_id=None, before=None, limit=50,
+             visible=None):
+    """The Runs page: every workflow's runs, newest first, each with its workflow's name. Filters: a workflow, a status,
+    a case or an alert (and its number). `visible` = the ids of the workflows the viewer may see (None: every one). A
+    run on a case or an alert the viewer cannot open is listed without what it read (`_run_row`)."""
+    q = select(AiWorkflowRun)
+    if visible is not None:
+        q = q.where(AiWorkflowRun.workflow_id.in_(sorted(visible)))
+    if workflow_id is not None:
+        q = q.where(AiWorkflowRun.workflow_id == workflow_id)
+    if status is not None:
+        if status not in aw.RUN_STATUSES:
+            raise WorkflowError('Unknown status.', field='status')
+        q = q.where(AiWorkflowRun.status == status)
+    if entity_type is not None:
+        if entity_type not in aw.ENTITY_TYPES:
+            raise WorkflowError('The entity is a case or an alert.', field='entity_type')
+        q = q.where(AiWorkflowRun.entity_type == entity_type)
+    if entity_id is not None:
+        if entity_type is None:
+            raise WorkflowError('Say whether the number is a case\'s or an alert\'s.', field='entity_type')
+        q = q.where(AiWorkflowRun.entity_id == entity_id)
+    if before is not None:
+        q = q.where(AiWorkflowRun.id < before)
+    rows = db.session.scalars(q.order_by(AiWorkflowRun.id.desc()).limit(max(1, min(limit, PAGE_MAX)))).all()
+    cache = {}
+    names = _user_names(r.started_by_id for r in rows)
+    wf_ids = {r.workflow_id for r in rows}
+    wf_names = dict(db.session.execute(select(AiWorkflow.id, AiWorkflow.name).where(AiWorkflow.id.in_(wf_ids))).all()) \
+        if wf_ids else {}
+    out = []
+    for r in rows:
+        item = _run_row(r, names, visible=_visible(r, user_id, cache))
+        item['workflow_name'] = wf_names.get(r.workflow_id)
+        out.append(item)
+    return out
 
 
 def get_run(run_id):

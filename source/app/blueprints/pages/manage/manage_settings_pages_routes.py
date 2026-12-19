@@ -166,7 +166,8 @@ def manage_ai_workflows_view_route(caseid, url_redir) -> Union[str, Response]:
     """iris-ng 2026-12-16: AI workflows - the list, the graph editor, versions, test runs and the runs' inspector,
     drawn by manage.ai_workflows.js from /api/v2/manage/ai-workflows. The vocabulary, the switch of every workflow
     and whether the viewer may change it are in the page. `?workflow=<id>|new&tab=<tab>&run=<id>` opens the editor
-    (a failed run's webhook links there)."""
+    (a failed run's webhook links there); `?view=runs[&run=<id>]` the page of every run, `?view=library` the library
+    (2026-12-18)."""
     if url_redir:
         keep = {}
         for key in ('workflow', 'run'):
@@ -176,6 +177,8 @@ def manage_ai_workflows_view_route(caseid, url_redir) -> Union[str, Response]:
         tab = request.args.get('tab')
         if tab in ('graph', 'settings', 'versions', 'runs'):
             keep['tab'] = tab
+        if request.args.get('view') in ('runs', 'library'):     # the Runs page; the library dialog (2026-12-18)
+            keep['view'] = request.args.get('view')
         return redirect(url_for('manage_settings_pages.manage_ai_workflows_view_route', cid=caseid, **keep))
 
     from app.business import ai_workflows as awf

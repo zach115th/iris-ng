@@ -373,6 +373,85 @@
                                     </div>
                                 </div>
 
+                                {# iris-ng 2026-12-18: Workflows - the switch every AI workflow obeys and the day's AI token
+                                   budget of all of them (moved here from the Workflows page), read and saved at once through
+                                   /api/v2/manage/ai-workflows/settings; the inputs carry no name, so this tab's Save leaves
+                                   them alone. The Workflows page shows a line only while they are off or the budget is spent. #}
+                                <h2 class="mt-4" id="iris-awf-settings-h">Workflows {{ help_tip('ai_workflows.budget') }}</h2>
+                                <p>The switch and the budget every workflow obeys (Settings &rarr; AI &rarr; Workflows). Each change is saved at once, apart from this tab's Save.</p>
+                                <div class="row mb-3" id="iris-awf-settings" role="group" aria-labelledby="iris-awf-settings-h">
+                                    <div class="col-12">
+                                        <div class="form-check">
+                                            <label class="form-check-label" for="iris-awf-set-on">
+                                                <input class="form-check-input" type="checkbox" role="switch" id="iris-awf-set-on" disabled>
+                                                <span class="form-check-sign">Workflows run</span>
+                                            </label>
+                                            <small class="form-text text-muted d-block">Off: no workflow starts, and the runs already going stop at their next step.</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-8 mt-2">
+                                        <div class="input-group mb-1">
+                                            <label class="input-group-text" for="iris-awf-set-daily">Daily AI token budget</label>
+                                            <input class="form-control" type="number" id="iris-awf-set-daily" min="0" step="1000" disabled>
+                                            <button type="button" class="btn btn-outline-primary" id="iris-awf-set-save" disabled>Save the budget</button>
+                                        </div>
+                                        <small class="form-text text-muted">Every workflow together, per day (UTC). Once it is spent, new runs are skipped and AI steps refused until midnight UTC; 0: no AI step runs.</small>
+                                    </div>
+                                    <div class="col-12 mt-2"><span id="iris-awf-set-used" class="text-muted"></span> <span id="iris-awf-set-msg" role="status"></span></div>
+                                </div>
+                                <script>
+                                /* iris-ng 2026-12-18: the Workflows card. GET / PUT /api/v2/manage/ai-workflows/settings
+                                   (PUT: server administrators, the only ones on this page); numbers reach the page as text. */
+                                document.addEventListener('DOMContentLoaded', function () {
+                                    var on = document.getElementById('iris-awf-set-on'), daily = document.getElementById('iris-awf-set-daily'),
+                                        save = document.getElementById('iris-awf-set-save'), used = document.getElementById('iris-awf-set-used'),
+                                        msg = document.getElementById('iris-awf-set-msg'), API = '/api/v2/manage/ai-workflows/settings';
+                                    if (!on || !daily || !save) { return; }
+                                    function whole(v) { return Math.max(0, Math.floor(Number(v) || 0)); }
+                                    function n(v) { return String(whole(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+                                    function busy(b) { on.disabled = b; daily.disabled = b; save.disabled = b; }
+                                    function say(ok, text) { msg.className = ok ? 'text-success' : 'text-danger'; msg.textContent = text; }
+                                    function show(s) {
+                                        on.checked = s.enabled === true;
+                                        daily.value = String(whole(s.daily_tokens));
+                                        used.textContent = 'Used today: ' + n(s.tokens_today) + ' of ' + n(s.daily_tokens) + ' tokens.';
+                                    }
+                                    function call(method, body) {
+                                        var opts = {method: method, credentials: 'same-origin', headers: {'Accept': 'application/json'}};
+                                        if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+                                        return fetch(API, opts).then(function (r) {
+                                            return r.json().then(function (j) { return {ok: r.ok, j: j || {}}; }, function () { return {ok: false, j: {}}; });
+                                        }, function () { return {ok: false, j: {message: 'IRIS did not answer.'}}; });
+                                    }
+                                    call('GET').then(function (res) {
+                                        if (!res.ok) { say(false, res.j.message || 'The workflow settings could not be read.'); return; }
+                                        show(res.j);
+                                        busy(false);
+                                    });
+                                    on.addEventListener('change', function () {
+                                        var want = on.checked;
+                                        busy(true);
+                                        call('PUT', {enabled: want}).then(function (res) {
+                                            busy(false);
+                                            if (!res.ok) { on.checked = !want; say(false, res.j.message || 'Not saved.'); return; }
+                                            show(res.j);
+                                            say(true, want ? 'Workflows run.' : 'Workflows are paused: none starts.');
+                                        });
+                                    });
+                                    save.addEventListener('click', function () {
+                                        var t = String(daily.value).trim();
+                                        busy(true);
+                                        call('PUT', {daily_tokens: /^\d{1,12}$/.test(t) ? parseInt(t, 10) : t}).then(function (res) {
+                                            busy(false);
+                                            if (!res.ok) { daily.classList.add('is-invalid'); say(false, res.j.message || 'Not saved.'); daily.focus(); return; }
+                                            daily.classList.remove('is-invalid');
+                                            show(res.j);
+                                            say(true, 'The daily budget is saved.');
+                                        });
+                                    });
+                                });
+                                </script>
+
                                 {# iris-next: Pinecone vector-DB configuration. Powers RAG grounding for
                                    sigma_grounding (ATT&CK suggester v3) and the case-template / IOC noise
                                    flagging features. Reads via pinecone_client._config() — DB takes

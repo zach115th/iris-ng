@@ -3631,7 +3631,28 @@ from app.models import ai_workflow_vocab as _aw  # noqa: E402
 
 
 def _ai_workflow_checks(table):
-    return tuple(CheckConstraint(condition, name=name) for name, condition in _aw.CHECKS[table])
+    checks = _aw.CHECKS[table] if table in _aw.CHECKS else _aw.LIBRARY_CHECKS[table]
+    return tuple(CheckConstraint(condition, name=name) for name, condition in checks)
+
+
+def _ai_workflow_sharing_checks():
+    return tuple(CheckConstraint(condition, name=name) for name, condition in _aw.SHARING_CHECKS['ai_workflow'])
+
+
+class AiWorkflowCategory(db.Model):
+    """A category to file AI workflows under (iris-ng 2026-12-18): one list every workflow builder shares. Deleting one
+    leaves its workflows uncategorised (business.ai_workflow_categories does it; the FK's SET NULL is the backstop); it
+    never touches a workflow's graph or version."""
+    __tablename__ = 'ai_workflow_category'
+
+    id = Column(BigInteger, primary_key=True)
+    name = Column(String(_aw.CATEGORY_NAME_MAX), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    __table_args__ = _ai_workflow_checks('ai_workflow_category') + (
+        Index('uq_ai_workflow_category_name', func.lower(name), unique=True),
+    )
 
 
 class AiWorkflow(db.Model):
@@ -3643,7 +3664,9 @@ class AiWorkflow(db.Model):
     `ai_workflow_version` row. `trigger_events`, `trigger_condition`, `manual_enabled`, `schedule` and `called_enabled`
     are copied from the graph's Trigger node when it is saved, so an event finds its workflows with one small query.
     `schedule_next_at` = when its schedule fires next (NULL: no schedule), set when it is saved or switched on and each
-    time it fires. `skip_counts` = {reason: n}: events and clicks a limit refused, counted instead of stored."""
+    time it fires. `skip_counts` = {reason: n}: events and clicks a limit refused, counted instead of stored.
+    `owner_id` (its maker unless a server administrator handed it on), `builders_access` and its `ai_workflow_share`
+    rows say who else may open it (business/ai_workflow_access.py; 2026-12-18)."""
     __tablename__ = 'ai_workflow'
 
     id = Column(BigInteger, primary_key=True)
@@ -3673,12 +3696,59 @@ class AiWorkflow(db.Model):
     created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     updated_at = Column(DateTime, nullable=True)
     updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    category_id = Column(BigInteger, ForeignKey('ai_workflow_category.id', ondelete='SET NULL'), nullable=True)
+    owner_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    builders_access = Column(String(8), nullable=False, default=_aw.BUILDERS_ACCESS_DEFAULT,
+                             server_default=text("'%s'" % _aw.BUILDERS_ACCESS_DEFAULT))
 
-    __table_args__ = _ai_workflow_checks('ai_workflow') + (
+    category = relationship('AiWorkflowCategory', foreign_keys=[category_id])
+
+    __table_args__ = _ai_workflow_checks('ai_workflow') + _ai_workflow_sharing_checks() + (
         Index('uq_ai_workflow_name', func.lower(name), unique=True),
         Index('ix_ai_workflow_listening', 'id', postgresql_where=text('is_enabled')),
         Index('ix_ai_workflow_schedule_due', 'schedule_next_at',
               postgresql_where=text('is_enabled AND schedule_next_at IS NOT NULL')),
+    )
+
+
+class AiWorkflowShare(db.Model):
+    """A group an AI workflow is shared with (iris-ng 2026-12-18): its members who build workflows open and test it,
+    and with `can_edit` change it (business/ai_workflow_access.py). Deleting the workflow or the group deletes the row
+    (CASCADE)."""
+    __tablename__ = 'ai_workflow_share'
+
+    workflow_id = Column(BigInteger, ForeignKey('ai_workflow.id', ondelete='CASCADE'), primary_key=True)
+    group_id = Column(BigInteger, ForeignKey('groups.group_id', ondelete='CASCADE'), primary_key=True)
+    can_edit = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    shared_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    shared_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+
+class AiWorkflowLibrary(db.Model):
+    """A workflow published to the library (iris-ng 2026-12-18) for every builder to copy: `document` is the portable
+    file (format, name, description, limits, graph) without an HTTP request's secrets. Publishing the same workflow
+    again replaces its entry (one per `source_workflow_id`); the entry outlives the workflow (SET NULL). Its publisher
+    or a server administrator removes it."""
+    __tablename__ = 'ai_workflow_library'
+
+    id = Column(BigInteger, primary_key=True)
+    name = Column(String(_aw.NAME_MAX), nullable=False)
+    description = Column(Text, nullable=True)
+    category = Column(String(32), nullable=False, default=_aw.LIBRARY_CATEGORY_DEFAULT,
+                      server_default=text("'%s'" % _aw.LIBRARY_CATEGORY_DEFAULT))
+    document = Column(JSONB, nullable=False)
+    source_workflow_id = Column(BigInteger, ForeignKey('ai_workflow.id', ondelete='SET NULL'), nullable=True)
+    published_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    published_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    source = relationship('AiWorkflow', foreign_keys=[source_workflow_id])
+
+    __table_args__ = _ai_workflow_checks('ai_workflow_library') + (
+        Index('uq_ai_workflow_library_name', func.lower(name), unique=True),
+        Index('uq_ai_workflow_library_source', 'source_workflow_id', unique=True,
+              postgresql_where=text('source_workflow_id IS NOT NULL')),
     )
 
 

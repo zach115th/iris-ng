@@ -1,6 +1,6 @@
 {% extends "layouts/default.html" %}
 
-{% block title %} AI workflows {% endblock title %}
+{% block title %} Workflows {% endblock title %}
 
 {% block stylesheets %}
 <link rel="stylesheet" href="/static/assets/css/ai_suggestions.css">
@@ -14,7 +14,7 @@
 {# iris-ng 2026-12-16: the list, the editor, the versions and the runs are drawn by manage.ai_workflows.js (IrisAiWorkflows.mount);
    the vocabulary and the global settings are embedded for the first paint #}
 <script type="application/json" id="iris-awf-data">{{ page|tojson }}</script>
-<div role="region" aria-label="AI workflows" id="iris-awf"><div class="text-muted p-3">Loading&hellip;</div></div>
+<div role="region" aria-label="Workflows" id="iris-awf"><div class="text-muted p-3">Loading&hellip;</div></div>
 </div>
 {% endif %}
 {% endblock content %}

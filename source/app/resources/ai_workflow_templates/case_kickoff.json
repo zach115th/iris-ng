@@ -1,18 +1,19 @@
 {
   "format": "iris-ng-ai-workflow/1",
   "order": 2,
+  "category": "investigation",
   "name": "Case kickoff",
   "description": "On a new case: read its details, IOCs, assets and linked alerts, then suggest the first two investigation tasks (for the case's owner) and a few case tags.",
   "settings": {"dedup_minutes": 60, "runs_per_hour": 30, "skip_while_active": true},
   "graph": {
     "format": "iris-ng-ai-workflow/1",
     "nodes": [
-      {"id": "trigger", "type": "trigger", "x": 0, "y": 120, "label": null,
+      {"id": "trigger", "type": "trigger", "x": 0, "y": 168, "label": null,
        "config": {"events": ["case.created"], "condition": null, "manual": true,
                   "manual_label": "Plan the first steps with AI", "schedule": null, "called": false}},
-      {"id": "case", "type": "gather", "x": 240, "y": 120, "label": "Read the case",
+      {"id": "case", "type": "gather", "x": 312, "y": 168, "label": "Read the case",
        "config": {"domains": ["details", "iocs", "assets", "linked_alerts"], "leave_out_red": true}},
-      {"id": "plan", "type": "ai", "x": 480, "y": 120, "label": "Plan the first steps",
+      {"id": "plan", "type": "ai", "x": 624, "y": 168, "label": "Plan the first steps",
        "config": {
          "instructions": "A case was just opened. From its details, IOCs, assets and linked alerts, propose the first two investigation tasks an analyst should do: each a short imperative title (at most 12 words) with a one-sentence description. Then propose up to five case tags (lowercase and short, for example the kind of incident). Base everything on the data: do not invent hosts, users or values.",
          "fields": [
@@ -25,7 +26,7 @@
             "description": "Why these steps first, in one or two sentences"}
          ],
          "data_from": null, "max_tokens": 6000}},
-      {"id": "tasks", "type": "suggest", "x": 720, "y": 40, "label": "Suggest the tasks",
+      {"id": "tasks", "type": "suggest", "x": 936, "y": 56, "label": "Suggest the tasks",
        "config": {"title": "First steps for {{ entity.name }}", "rationale": "{{ nodes.plan.output.reason }}",
                   "confidence": "", "severity": null,
                   "actions": [
@@ -37,7 +38,7 @@
                                                      "assignee": "owner"}}
                   ],
                   "only_when": null, "notify": "owner"}},
-      {"id": "tags", "type": "suggest", "x": 720, "y": 200, "label": "Suggest the tags",
+      {"id": "tags", "type": "suggest", "x": 936, "y": 280, "label": "Suggest the tags",
        "config": {"title": "Tag the case", "rationale": "{{ nodes.plan.output.reason }}", "confidence": "",
                   "severity": null,
                   "actions": [{"type": "add_case_tags", "args": {"tags": "{{ nodes.plan.output.tags | tojson }}"}}],

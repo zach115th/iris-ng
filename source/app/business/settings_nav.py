@@ -121,7 +121,7 @@ GROUPS = (
     Group('ai', 'AI', (
         _item('ai_backends', 'AI backends', '/manage/settings', ADMIN, 'bot', tab='ai'),
         _item('ai_prompts', 'AI prompts', '/manage/ai-prompts', ('ai_prompts_manage',) + ADMIN, 'message'),
-        _item('ai_workflows', 'AI workflows', '/manage/ai-workflows', ('ai_workflows_manage',) + ADMIN, 'workflow'),
+        _item('ai_workflows', 'Workflows', '/manage/ai-workflows', ('ai_workflows_manage',) + ADMIN, 'workflow'),
     )),
     Group('platform', 'Platform', (
         _item('notifications', 'Notifications', '/manage/notifications', ADMIN, 'bell'),

@@ -17,7 +17,10 @@
 
 """AI workflows (iris-ng 2026-12-16).
 
-Building them and reading their runs - *AI workflows manage* or server administrator:
+Building them and reading their runs - *AI workflows manage* or server administrator, and then each workflow's own
+access (business/ai_workflow_access.py, since 2026-12-18): its owner and the administrators manage it, the groups it is
+shared with and every builder view or edit it as it says, anybody else gets 404. In the list below, [view], [edit] and
+[manage] name the level a route needs; the list, the Runs page and the category counts hold only what the viewer may see.
 
   /api/v2/manage/ai-workflows                               GET / POST
   /api/v2/manage/ai-workflows/vocab                         GET     node types, events, domains, limits
@@ -26,15 +29,28 @@ Building them and reading their runs - *AI workflows manage* or server administr
   /api/v2/manage/ai-workflows/targets                       GET ?entity_type= &q=  what a test run can be pointed at
   /api/v2/manage/ai-workflows/templates                     GET     the built-in templates New starts from
   /api/v2/manage/ai-workflows/users                         GET     the people a Notify node can name
-  /api/v2/manage/ai-workflows/<id>                          GET / PUT / DELETE
-  /api/v2/manage/ai-workflows/<id>/switch                   PUT {is_enabled}
-  /api/v2/manage/ai-workflows/<id>/versions                 GET
-  /api/v2/manage/ai-workflows/<id>/versions/<n>             GET
-  /api/v2/manage/ai-workflows/<id>/versions/<n>/restore     POST
-  /api/v2/manage/ai-workflows/<id>/test                     POST {entity_type, entity_id, allow_http, allow_notify}
-  /api/v2/manage/ai-workflows/<id>/runs                     GET ?status= &before= &limit=
-  /api/v2/manage/ai-workflows/runs/<run>                    GET
-  /api/v2/manage/ai-workflows/runs/<run>/cancel             POST
+  /api/v2/manage/ai-workflows/<id>                          GET [view] / PUT [edit: the Active switch, the category
+                                                                and the limits only as they are, unless manage] /
+                                                                DELETE [manage]
+  /api/v2/manage/ai-workflows/<id>/switch                   PUT {is_enabled} [manage]
+  /api/v2/manage/ai-workflows/<id>/versions                 GET [view]
+  /api/v2/manage/ai-workflows/<id>/versions/<n>             GET [view]
+  /api/v2/manage/ai-workflows/<id>/versions/<n>/restore     POST [edit]
+  /api/v2/manage/ai-workflows/<id>/test                     POST {entity_type, entity_id, allow_http, allow_notify} [view]
+  /api/v2/manage/ai-workflows/<id>/runs                     GET ?status= &before= &limit= [view]
+  /api/v2/manage/ai-workflows/runs/<run>                    GET [view]
+  /api/v2/manage/ai-workflows/runs/<run>/cancel             POST [edit]
+  /api/v2/manage/ai-workflows/<id>/sharing                  GET / PUT {owner_id (administrators), builders: none |
+                                                                view | edit, groups: [{id, can_edit}]} [manage]
+  /api/v2/manage/ai-workflows/runs                          GET ?workflow_id= &status= &entity_type= &entity_id=
+                                                                &before= &limit=   every workflow's runs (since 2026-12-18)
+  /api/v2/manage/ai-workflows/categories                    GET / POST {name}
+  /api/v2/manage/ai-workflows/categories/<id>               PUT {name} / DELETE (its workflows become uncategorised)
+  /api/v2/manage/ai-workflows/<id>/category                 PUT {category_id}  (null = uncategorised) [manage]
+  /api/v2/manage/ai-workflows/library                       GET     the built-in templates and the published workflows
+  /api/v2/manage/ai-workflows/library/<entry>               GET / DELETE (DELETE: its publisher or an administrator)
+  /api/v2/manage/ai-workflows/<id>/publish                  POST {name, description, category}  (again = replace)
+                                                                [manage]
 
 Running one by hand - anybody who can open the case or alert:
 
@@ -52,10 +68,14 @@ from app.blueprints.responses import response_error
 from app.blueprints.rest.endpoints import response_api_created
 from app.blueprints.rest.endpoints import response_api_deleted
 from app.blueprints.rest.endpoints import response_api_success
+from app.business import ai_workflow_access as acc
+from app.business import ai_workflow_categories as cats
+from app.business import ai_workflow_library as lib
 from app.business import ai_workflows as awf
 from app.business.ai_workflows import WorkflowError
 from app.iris_engine.ai_workflows import graph as gr
 from app.iris_engine.ai_workflows import tasks  # noqa: F401  (registers the Celery tasks at worker start)
+from app.iris_engine.access_control.utils import ac_current_user_has_permission
 from app.iris_engine.utils.tracker import track_activity
 from app.models.authorization import Permissions
 
@@ -103,10 +123,35 @@ def _number(name, default=None):
 
 # ------------------------------------------------------------------------------ building
 
+def _is_admin():
+    return bool(ac_current_user_has_permission(Permissions.server_administrator))
+
+
+def _wf(workflow_id, at_least):
+    """The workflow and the viewer's level on it, refused below `at_least` (404 when they may not see it)."""
+    w = awf.get(workflow_id)
+    return w, acc.need(w, current_user.id, _is_admin(), at_least)
+
+
+def _run(run_id, at_least):
+    """A run and the viewer's level on its workflow: a run of a workflow they may not see does not exist for them."""
+    run = awf.get_run(run_id)
+    w = awf.get(run.workflow_id)
+    if acc.level(w, current_user.id, _is_admin()) is None:
+        raise WorkflowError('No such run.', 404)
+    acc.need(w, current_user.id, _is_admin(), at_least)
+    return run
+
+
+def _visible():
+    return acc.visible_ids(current_user.id, _is_admin())
+
+
 @ai_workflows_manage_blueprint.get('')
 @ac_api_requires(*_MANAGE)
 def list_workflows():
-    return response_api_success({'workflows': awf.list_rows(), 'settings': awf.settings()})
+    return response_api_success({'workflows': awf.list_rows(current_user.id, _is_admin()), 'settings': awf.settings(),
+                                 'categories': cats.rows(_visible())})
 
 
 @ai_workflows_manage_blueprint.post('')
@@ -114,7 +159,7 @@ def list_workflows():
 def create_workflow():
     w, _problems = awf.create(_json(), current_user.id)
     track_activity('created AI workflow "%s"' % w.name, ctx_less=True)
-    return response_api_created(awf.detail(w))
+    return response_api_created(awf.detail(w, 'manage'))
 
 
 @ai_workflows_manage_blueprint.get('/vocab')
@@ -174,25 +219,28 @@ def workflow_targets():
 @ai_workflows_manage_blueprint.get('/<int:workflow_id>')
 @ac_api_requires(*_MANAGE)
 def get_workflow(workflow_id):
-    return response_api_success(awf.detail(awf.get(workflow_id)))
+    w, got = _wf(workflow_id, 'view')
+    return response_api_success(awf.detail(w, got))
 
 
 @ai_workflows_manage_blueprint.put('/<int:workflow_id>')
 @ac_api_requires(*_MANAGE)
 def update_workflow(workflow_id):
-    w = awf.get(workflow_id)
+    w, got = _wf(workflow_id, 'edit')
+    body = _json()
+    acc.guard_change(w, body, got)
     was_on = w.is_enabled
-    w, _problems = awf.change(w, _json(), current_user.id)
+    w, _problems = awf.change(w, body, current_user.id)
     track_activity('changed AI workflow "%s"' % w.name, ctx_less=True)
     if was_on != w.is_enabled:
         track_activity('switched AI workflow "%s" %s' % (w.name, 'on' if w.is_enabled else 'off'), ctx_less=True)
-    return response_api_success(awf.detail(w))
+    return response_api_success(awf.detail(w, got))
 
 
 @ai_workflows_manage_blueprint.delete('/<int:workflow_id>')
 @ac_api_requires(*_MANAGE)
 def delete_workflow(workflow_id):
-    w = awf.get(workflow_id)
+    w, _got = _wf(workflow_id, 'manage')
     name = w.name
     awf.remove(w)
     track_activity('deleted AI workflow "%s"' % name, ctx_less=True)
@@ -205,38 +253,39 @@ def switch_workflow(workflow_id):
     on = _json().get('is_enabled')
     if not isinstance(on, bool):
         raise WorkflowError('is_enabled must be true or false.', field='is_enabled')
-    w = awf.get(workflow_id)
+    w, got = _wf(workflow_id, 'manage')
     was_on = w.is_enabled
     awf.switch(w, on, current_user.id)
     if was_on != on:
         track_activity('switched AI workflow "%s" %s' % (w.name, 'on' if on else 'off'), ctx_less=True)
-    return response_api_success(awf.row(w))
+    return response_api_success(awf.row(w, access=got))
 
 
 @ai_workflows_manage_blueprint.get('/<int:workflow_id>/versions')
 @ac_api_requires(*_MANAGE)
 def workflow_versions(workflow_id):
-    return response_api_success({'versions': awf.versions(awf.get(workflow_id))})
+    return response_api_success({'versions': awf.versions(_wf(workflow_id, 'view')[0])})
 
 
 @ai_workflows_manage_blueprint.get('/<int:workflow_id>/versions/<int:number>')
 @ac_api_requires(*_MANAGE)
 def workflow_version(workflow_id, number):
-    return response_api_success(awf.version_detail(awf.get(workflow_id), number))
+    return response_api_success(awf.version_detail(_wf(workflow_id, 'view')[0], number))
 
 
 @ai_workflows_manage_blueprint.post('/<int:workflow_id>/versions/<int:number>/restore')
 @ac_api_requires(*_MANAGE)
 def restore_workflow_version(workflow_id, number):
-    w, _problems = awf.restore(awf.get(workflow_id), number, current_user.id)
+    w, got = _wf(workflow_id, 'edit')
+    w, _problems = awf.restore(w, number, current_user.id)
     track_activity('restored version %d of AI workflow "%s"' % (number, w.name), ctx_less=True)
-    return response_api_success(awf.detail(w))
+    return response_api_success(awf.detail(w, got))
 
 
 @ai_workflows_manage_blueprint.post('/<int:workflow_id>/test')
 @ac_api_requires(*_MANAGE)
 def test_workflow(workflow_id):
-    w = awf.get(workflow_id)
+    w, _got = _wf(workflow_id, 'view')
     run_id = awf.start_test(w, _json(), current_user.id)
     return response_api_created({'run_id': run_id})
 
@@ -244,7 +293,7 @@ def test_workflow(workflow_id):
 @ai_workflows_manage_blueprint.get('/<int:workflow_id>/runs')
 @ac_api_requires(*_MANAGE)
 def workflow_runs(workflow_id):
-    w = awf.get(workflow_id)
+    w, _got = _wf(workflow_id, 'view')
     status = request.args.get('status') or None
     return response_api_success({'runs': awf.runs(w, current_user.id, status=status, before=_number('before'),
                                                   limit=_number('limit', 50))})
@@ -253,14 +302,129 @@ def workflow_runs(workflow_id):
 @ai_workflows_manage_blueprint.get('/runs/<int:run_id>')
 @ac_api_requires(*_MANAGE)
 def workflow_run(run_id):
-    return response_api_success(awf.run_detail(awf.get_run(run_id), current_user.id))
+    return response_api_success(awf.run_detail(_run(run_id, 'view'), current_user.id))
 
 
 @ai_workflows_manage_blueprint.post('/runs/<int:run_id>/cancel')
 @ac_api_requires(*_MANAGE)
 def cancel_workflow_run(run_id):
-    run = awf.cancel(awf.get_run(run_id), current_user.id)
+    run = awf.cancel(_run(run_id, 'edit'), current_user.id)
     return response_api_success(awf.run_detail(run, current_user.id))
+
+
+@ai_workflows_manage_blueprint.get('/runs')
+@ac_api_requires(*_MANAGE)
+def every_run():
+    return response_api_success({'runs': awf.all_runs(
+        current_user.id, workflow_id=_number('workflow_id'), status=request.args.get('status') or None,
+        entity_type=request.args.get('entity_type') or None, entity_id=_number('entity_id'),
+        before=_number('before'), limit=_number('limit', 50), visible=_visible())})
+
+
+# ------------------------------------------------------------------------------ sharing
+
+@ai_workflows_manage_blueprint.get('/<int:workflow_id>/sharing')
+@ac_api_requires(*_MANAGE)
+def workflow_sharing(workflow_id):
+    w, _got = _wf(workflow_id, 'manage')
+    return response_api_success(acc.sharing(w, _is_admin()))
+
+
+@ai_workflows_manage_blueprint.put('/<int:workflow_id>/sharing')
+@ac_api_requires(*_MANAGE)
+def share_workflow(workflow_id):
+    w, _got = _wf(workflow_id, 'manage')
+    done = acc.save_sharing(w, _json(), current_user.id, _is_admin())
+    if done['owner'] is not None:
+        new = done['owner'][1]
+        track_activity('handed AI workflow "%s" to %s' % (w.name, awf._user_names([new]).get(new) or 'user #%d' % new),
+                       ctx_less=True)
+    if done['shared']:
+        track_activity('changed who may open AI workflow "%s"' % w.name, ctx_less=True)
+    return response_api_success(acc.sharing(w, _is_admin()))
+
+
+# ------------------------------------------------------------------------------ categories
+
+@ai_workflows_manage_blueprint.get('/categories')
+@ac_api_requires(*_MANAGE)
+def list_categories():
+    return response_api_success({'categories': cats.rows(_visible())})
+
+
+@ai_workflows_manage_blueprint.post('/categories')
+@ac_api_requires(*_MANAGE)
+def create_category():
+    c = cats.create(_json(), current_user.id)
+    track_activity('created AI workflow category "%s"' % c.name, ctx_less=True)
+    return response_api_created({'id': c.id, 'name': c.name})
+
+
+@ai_workflows_manage_blueprint.put('/categories/<int:category_id>')
+@ac_api_requires(*_MANAGE)
+def rename_category(category_id):
+    c = cats.get(category_id)
+    old = cats.rename(c, _json())
+    if old != c.name:
+        track_activity('renamed AI workflow category "%s" to "%s"' % (old, c.name), ctx_less=True)
+    return response_api_success({'id': c.id, 'name': c.name})
+
+
+@ai_workflows_manage_blueprint.delete('/categories/<int:category_id>')
+@ac_api_requires(*_MANAGE)
+def delete_category(category_id):
+    c = cats.get(category_id)
+    name = c.name
+    cats.remove(c)
+    track_activity('deleted AI workflow category "%s"' % name, ctx_less=True)
+    return response_api_deleted()
+
+
+@ai_workflows_manage_blueprint.put('/<int:workflow_id>/category')
+@ac_api_requires(*_MANAGE)
+def move_workflow(workflow_id):
+    w, got = _wf(workflow_id, 'manage')
+    before = w.category_id
+    cats.move(w, _json())
+    if before != w.category_id:
+        track_activity('filed AI workflow "%s" under %s' % (w.name, '"%s"' % w.category.name if w.category else
+                                                           'no category'), ctx_less=True)
+    return response_api_success(awf.row(w, access=got))
+
+
+# ------------------------------------------------------------------------------ the library
+
+@ai_workflows_manage_blueprint.get('/library')
+@ac_api_requires(*_MANAGE)
+def library():
+    return response_api_success({'items': lib.rows(current_user.id, _is_admin())})
+
+
+@ai_workflows_manage_blueprint.get('/library/<int:entry_id>')
+@ac_api_requires(*_MANAGE)
+def library_entry(entry_id):
+    return response_api_success(lib.detail(lib.get(entry_id), current_user.id, _is_admin()))
+
+
+@ai_workflows_manage_blueprint.delete('/library/<int:entry_id>')
+@ac_api_requires(*_MANAGE)
+def unpublish(entry_id):
+    entry = lib.get(entry_id)
+    name = entry.name
+    lib.remove(entry, current_user.id, _is_admin())
+    track_activity('removed "%s" from the AI workflow library' % name, ctx_less=True)
+    return response_api_deleted()
+
+
+@ai_workflows_manage_blueprint.post('/<int:workflow_id>/publish')
+@ac_api_requires(*_MANAGE)
+def publish(workflow_id):
+    w, _got = _wf(workflow_id, 'manage')
+    entry, created = lib.publish(w, _json(), current_user.id, _is_admin())
+    track_activity(('published AI workflow "%s" to the library as "%s"' if created else
+                    'updated the library entry of AI workflow "%s" ("%s")') % (w.name, entry.name), ctx_less=True)
+    out = lib.detail(entry, current_user.id, _is_admin())
+    return response_api_created(out) if created else response_api_success(out)
 
 
 # ------------------------------------------------------------------------------ running one by hand

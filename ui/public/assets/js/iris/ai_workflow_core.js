@@ -12,10 +12,15 @@
  *   wouldCycle(graph, from, to)       would an edge from -> to close a circle
  *   newId / defaults / addNode / removeNodes / moveNode / connect / disconnect / copy / paste   changes, in place
  *   history(max)                      undo / redo of whole-graph snapshots (text)
- *   layout(graph, V) / needsLayout    positions by depth from the trigger, for an import without them
+ *   layout(graph, V[, direction]) / needsLayout    positions by depth from the trigger (left to right or top to
+ *                                  bottom), for an import without them and for Arrange
+ *   directionOf(graph)             'LR' or 'TB' (only 'TB' is ever stored: left to right is the absence)
+ *   groups(V)                      the palette's groups, every node type in one
  *   exportDoc(workflow) / importText(text, V)   the portable file (format iris-ng-ai-workflow/1; secrets left out)
  *   summary(node, V)                  one line about a node's settings, for its box
  *   contextFields(graph, nodeId, V)   what a Condition or "only when" can name at that node
+ *   blurb(type) / guide(V, example) / guideMarkdown(sections)   the JSON guide: how to write the file, from the
+ *                                  vocabulary, as sections (the page draws them) or Markdown (Copy)
  *
  * A graph is {nodes: [{id, type, x, y, label, config}], edges: [{from, port, to}]}.
  */
@@ -105,6 +110,26 @@
         return out;
     };
     C.portLabel = function (port) { return has(PORT_LABELS, port) ? PORT_LABELS[port] : String(port); };
+    /* The palette: the vocabulary's groups in their order, each with its node types; a type no group names goes in a
+       last group of its own, so the palette always offers every type. */
+    C.groups = function (V) {
+        var byName = dict(), placed = dict(), out = [];
+        ((V && V.node_types) || []).forEach(function (t) { byName[t.name] = t; });
+        ((V && V.node_groups) || []).forEach(function (g) {
+            if (!isObj(g) || !Array.isArray(g.types)) { return; }
+            var types = g.types.filter(function (k) {                  // each type once, in the first group that names it
+                if (typeof k !== 'string' || !has(byName, k) || has(placed, k)) { return false; }
+                placed[k] = true;
+                return true;
+            });
+            if (types.length) { out.push({key: String(g.key), label: String(g.label), types: types.map(function (k) { return byName[k]; })}); }
+        });
+        var rest = ((V && V.node_types) || []).filter(function (t) { return !has(placed, t.name); });
+        if (rest.length) { out.push({key: 'other', label: 'Other', types: rest}); }
+        return out;
+    };
+    C.DIRECTIONS = ['LR', 'TB'];
+    C.directionOf = function (graph) { return isObj(graph) && graph.direction === 'TB' ? 'TB' : 'LR'; };
     function limit(V, key, fallback) { return V && V.limits && isNum(V.limits[key]) ? V.limits[key] : fallback; }
 
     /* ------------------------------------------------------------------ the structural check */
@@ -428,10 +453,17 @@
         }
         return false;
     };
-    /* Columns by the longest path from a node nothing leads to (the trigger first), rows in the graph's order; notes
-       in a column of their own on the right. */
-    C.layout = function (graph, V) {
+    /* Steps by the longest path from a node nothing leads to (the trigger first), siblings in the graph's order; notes
+       in a step of their own at the end. Left to right: a step is a column 312 px on, a sibling a row 176 px down;
+       top to bottom: a step is a row 208 px down, a sibling a column 296 px on (room for a card and its curves). */
+    C.LAYOUT = {LR: {step: 312, sibling: 176}, TB: {step: 208, sibling: 296}};
+    C.layout = function (graph, V, direction) {
         var T = C.types(V), depth = dict(), incoming = dict(), out = dict();
+        var dir = direction === 'TB' || direction === 'LR' ? direction : C.directionOf(graph), G = C.LAYOUT[dir];
+        function put(n, step, sibling) {
+            if (dir === 'TB') { n.x = 40 + sibling * G.sibling; n.y = 40 + step * G.step; }
+            else { n.x = 40 + step * G.step; n.y = 40 + sibling * G.sibling; }
+        }
         graph.nodes.forEach(function (n) { incoming[n.id] = 0; });
         graph.edges.forEach(function (e) {
             if (has(incoming, e.to) && has(incoming, e.from)) {
@@ -458,14 +490,12 @@
             var d = has(depth, n.id) ? depth[n.id] : 0;          // on a circle: the first column
             maxDepth = Math.max(maxDepth, d);
             rows[d] = (rows[d] || 0) + 1;
-            n.x = 40 + d * 256;
-            n.y = 40 + (rows[d] - 1) * 128;
+            put(n, d, rows[d] - 1);
         });
         var notes = 0;
         graph.nodes.forEach(function (n) {
             if (T[n.type] && !T[n.type].executed) {
-                n.x = 40 + (maxDepth + 1) * 256;
-                n.y = 40 + notes * 128;
+                put(n, maxDepth + 1, notes);
                 notes += 1;
             }
         });
@@ -486,10 +516,11 @@
     };
     C.exportDoc = function (w) {
         var g = w.graph || {};
+        var graph = {nodes: C.withoutSecrets(clone(g.nodes || [])), edges: clone(g.edges || [])};
+        if (C.directionOf(g) === 'TB') { graph.direction = 'TB'; }
         return {format: C.FORMAT, name: w.name, description: w.description || null,
             runs_per_hour: w.runs_per_hour, tokens_per_run: w.tokens_per_run, dedup_minutes: w.dedup_minutes,
-            skip_while_active: w.skip_while_active,
-            graph: {nodes: C.withoutSecrets(clone(g.nodes || [])), edges: clone(g.edges || [])}};
+            skip_while_active: w.skip_while_active, graph: graph};
     };
     /* A file written by exportDoc, or a bare graph. Returns {name, description, settings, graph, laidOut} or {error}. */
     C.importText = function (text, V) {
@@ -500,6 +531,7 @@
         var g = isObj(doc.graph) ? doc.graph : doc;
         if (!Array.isArray(g.nodes) || (has(g, 'edges') && !Array.isArray(g.edges))) { return {error: 'The file holds no workflow graph.'}; }
         var graph = {nodes: clone(g.nodes), edges: clone(g.edges || [])};
+        if (C.directionOf(g) === 'TB') { graph.direction = 'TB'; }
         var laidOut = false;
         if (graph.nodes.every(isObj) && C.needsLayout(graph)) { C.layout(graph, V); laidOut = true; }
         var settings = {};
@@ -631,6 +663,142 @@
         });
         var seenF = dict();
         return out.filter(function (f) { if (seenF[f]) { return false; } seenF[f] = true; return true; });
+    };
+
+    /* ------------------------------------------------------------------ the JSON guide */
+    /* what each node does, in a few words (the palette's line under each type, the guide's) */
+    C.BLURBS = {trigger: 'What starts the workflow', gather: 'Read the case or the alert', find_related: 'Cases and alerts sharing its IOCs or assets',
+        ai: 'Ask the AI; it answers in fields', condition: 'Go one way or the other', set: 'Keep values for the nodes after it',
+        suggest: 'Propose actions an analyst accepts', ask: 'A question for an analyst', http: 'Call a service you set up',
+        notify: 'A bell message and an email', delay: 'Wait before going on', run_workflow: 'Start another workflow',
+        stop: 'End the run', note: 'A comment on the canvas'};
+    C.blurb = function (type) { return has(C.BLURBS, type) ? C.BLURBS[type] : ''; };
+    /* what a node leaves for the nodes after it, as `nodes.<id>.output` (the run's context; contextFields() names them) */
+    var OUTPUTS = {trigger: 'nothing of its own: the run carries what started it as `trigger.*` and `entity.*`.',
+        gather: 'one key per domain it read (`details`, `iocs`, ...), with `<domain>_left_out` where a list was cut.',
+        find_related: '`cases`, `alerts` and `matched_on`.', ai: 'one key per reply field it asks for.',
+        condition: 'nothing: it leaves by `yes` or `no`.', set: 'its values, read as `vars.<name>`.',
+        suggest: 'nothing the next node reads: the suggestion waits for an analyst.', ask: '`answer.<field>` once somebody answers.',
+        http: '`ok`, `status`, `error` and `json` (the reply, when it is JSON).', notify: '`sent` and `told`.', delay: 'nothing.',
+        run_workflow: '`started` and `reason`.', stop: 'nothing: the run ends there.', note: 'nothing: a note never runs.'};
+    function words(list, key) { return (list || []).map(function (x) { return isObj(x) ? String(x[key || 'key']) : String(x); }); }
+    function codes(list) { return list.map(function (k) { return '`' + k + '`'; }).join(', '); }
+    function whole(v) { return isNum(v) && Math.floor(v) === v ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : null; }
+    /* [lowest, default, highest] in words, or null */
+    function span(v) {
+        return Array.isArray(v) && v.length === 3 && v.every(function (x) { return whole(x) !== null; }) ?
+            whole(v[0]) + ' to ' + whole(v[2]) + ' (default ' + whole(v[1]) + ')' : null;
+    }
+    /* the parts that are not null, joined: a clause whose number the vocabulary lacks is left out */
+    function say() { return Array.prototype.filter.call(arguments, function (x) { return x !== null && x !== ''; }).join(''); }
+    function opt(v, before, after) { return v === null || v === undefined ? null : before + v + (after || ''); }
+    /* The guide to the file this page imports and exports, for a person or for an AI writing one: its sections, each
+       {key, title, text: [paragraphs], items: [[term, what]], code, details: [{title, items}]}, every fact from the
+       vocabulary `V` (what the server checks) and the core's own defaults. `example` = a document as exportDoc writes it
+       (a built-in template's), shown whole at the end; null = none. Text is plain: `x` marks code, and the renderers
+       escape everything. */
+    C.guide = function (V, example) {
+        V = isObj(V) ? V : {};
+        var L = isObj(V.limits) ? V.limits : {}, T = C.types(V), out = [];
+        var nodeTypes = (V.node_types || []).map(function (t) { return t.name; });
+        var sched = isObj(V.schedule) ? V.schedule : {};
+        out.push({key: 'file', title: 'The file', text: [
+            'A workflow is one JSON object. Import reads it (or a bare graph, `{"nodes": [...], "edges": [...]}`); Export, the library and the JSON view write it. ' +
+            'Nothing is saved, and nothing runs, until somebody saves it in the editor; an imported workflow starts switched off.',
+            'HTTP passwords and secret header values are never in a file: enter them again after an import.'],
+            code: JSON.stringify({format: C.FORMAT, name: 'Alert triage', description: 'What it does, for the people who read the list.',
+                runs_per_hour: (L.runs_per_hour || [])[1], tokens_per_run: (L.tokens_per_run || [])[1], dedup_minutes: (L.dedup_minutes || [])[1],
+                skip_while_active: true, graph: {nodes: ['...'], edges: ['...']}}, null, 2),
+            items: [['format', 'Always `' + C.FORMAT + '`.'],
+                ['name', say('Required; ', opt(whole(L.name), 'at most ', ' characters; '), 'two workflows never share a name.')],
+                ['description', say('Optional', opt(whole(L.description), '; at most ', ' characters'), '.')],
+                ['runs_per_hour', say('How many runs may start in an hour; more are skipped.', opt(span(L.runs_per_hour), ' ', '.'))],
+                ['tokens_per_run', say('The AI tokens one run may spend; a run that needs more fails.', opt(span(L.tokens_per_run), ' ', '.'))],
+                ['dedup_minutes', say('An event on the same case or alert within this window starts nothing; 0 = off.', opt(span(L.dedup_minutes), ' ', '.'))],
+                ['skip_while_active', '`true`: an event is skipped while a run on the same case or alert has not ended.'],
+                ['graph', 'The nodes and the edges between them; `"direction": "TB"` draws it top to bottom (left to right otherwise).']]});
+        out.push({key: 'graph', title: 'Nodes and edges', text: [
+            'A node is `{"id", "type", "x", "y", "label", "config"}`. `id` starts with a lower-case letter, then lower-case letters, digits or `_`, ' +
+            'at most ' + (whole(L.node_id) || ID_MAX) + ' characters, unique in the workflow. `x` and `y` place it on the canvas (Import arranges nodes ' +
+            'that have none); `label` (at most ' + (whole(L.label) || LABEL_MAX) + ' characters, or null) replaces the type\'s name on its box.',
+            'An edge is `{"from": <node id>, "port": <one of that node\'s ports>, "to": <node id>}`. A run starts at the trigger and follows the ' +
+            'edges; a port with no edge ends that branch, except an AI step\'s `error` and an HTTP request\'s `failed`: with no edge there the run fails. ' +
+            'Edges never form a circle, and nothing leads into the trigger or a note.',
+            say('A workflow has exactly one trigger', opt(whole(L.nodes), ', at most ', ' nodes'), opt(whole(L.edges), ', at most ', ' edges'),
+                opt(whole(L.graph_bytes), ', and its graph at most ', ' bytes'), '.')]});
+        var groups = C.groups(V).map(function (g) {
+            return {title: g.label, items: g.types.map(function (t) {
+                var ports = (T[t.name] || {}).ports || [];
+                return [t.name, t.label + ': ' + say(C.blurb(t.name), '.') + ' Leaves by ' + (ports.length ? codes(ports) : 'no port') +
+                    '. Its output: ' + (has(OUTPUTS, t.name) ? OUTPUTS[t.name] : 'nothing.') + ' Its config, as a new node has it: `' +
+                    JSON.stringify(C.defaults(t.name, V)) + '`.'];
+            })};
+        });
+        out.push({key: 'nodes', title: 'The node types', text: ['`type` is one of ' + codes(nodeTypes) +
+            '. Each type below with what it does, its ports, what it leaves for the nodes after it and its config; the editor\'s panel for the node ' +
+            'shows the same fields with their help.'], details: groups});
+        var events = (V.event_groups || []).filter(isObj).map(function (g) {
+            return {title: String(g.label), items: (g.events || []).filter(isObj).map(function (e) { return [String(e.name), String(e.label)]; })};
+        });
+        var every = words(sched.every), targets = words(sched.targets);
+        out.push({key: 'trigger', title: 'The trigger', text: [
+            'The trigger\'s config says what starts a run, in any mix: `events` (names from the lists below; the run is about the event\'s case or ' +
+            'alert) with `condition` (a condition over the event, or null); `manual` (`true`: somebody can run it on a case or an alert, under ' +
+            '`manual_label`); `schedule`; `called` (`true`: another workflow\'s Run workflow node may start it' +
+            say(opt(whole(V.chain_depth_max), ', ', ' deep at most')) + ').',
+            say('`schedule` is null or `{"every", "minutes", "at", "targets", "condition", "max_targets"}`',
+                opt(every.length ? every.map(function (k) { return '"' + k + '"'; }).join(' or ') : null, ': `every` is ', ''),
+                opt(Array.isArray(sched.minutes) && sched.minutes.length ? sched.minutes.join(', ') : null, '; `minutes` one of ', ''),
+                '; `at` a time of day "HH:MM" (UTC) for a daily one',
+                opt(targets.length ? targets.map(function (k) { return '"' + k + '"'; }).join(' or ') : null, '; `targets` ', ' (open ones)'),
+                opt(span(sched.max_targets), '; `max_targets`, the runs started each time it fires, ', ''), '.')],
+            details: events});
+        var actions = (V.action_types || []).filter(isObj).map(function (a) {
+            return [String(a.name), a.label + ' (on ' + (a.entity === 'case' ? 'a case' : a.entity === 'alert' ? 'an alert' : String(a.entity)) + '). Arguments: ' +
+                ((a.args || []).length ? a.args.map(function (g) { return '`' + g.name + '` (' + g.kind + (g.required ? ', required' : '') + ')'; }).join(', ') : 'none') + '.'];
+        });
+        out.push({key: 'suggest', title: 'What a Suggest node can propose', text: [
+            say('A Suggest node\'s `actions` is a list of ', opt(whole(L.actions), 'at most ', ' '), '`{"type", "args"}`; an analyst sees them, may edit them, ' +
+                'and accepts or dismisses them. Nothing happens before somebody accepts, and then it happens as that person, with their access. An ' +
+                'argument\'s value may be a template.')], items: actions});
+        out.push({key: 'templates', title: 'Templates and conditions', text: [
+            'Text in a node\'s config (an AI step\'s instructions, a suggestion\'s title, an HTTP body...) is a template: `{{ ... }}` reads the run, ' +
+            '`{% if ... %}` decides. A template cannot reach anything else.',
+            'A Condition node, a Suggest node\'s `only_when` and a schedule\'s condition name these fields; the trigger\'s condition names the event\'s.'],
+            items: (V.context_fields || []).filter(function (f) { return typeof f === 'string'; }).map(function (f) {
+                return [f + (f.charAt(f.length - 1) === '.' ? '...' : ''), f === 'nodes.' ? 'An earlier node\'s output: `nodes.<id>.output.<field>`.' :
+                    f === 'vars.' ? 'A value a Set variables node kept: `vars.<name>`.' : f === 'trigger.record.' ? 'A scheduled run\'s case or alert, its fields.' :
+                    f === 'trigger.vars.' ? 'What the calling workflow passed on.' : 'What started the run, or the run itself.'];
+            })});
+        var limitItems = [
+            ['A run', say('At most', opt(whole(L.run_nodes), ' ', ' nodes executed'), opt(whole(L.run_ai_steps), ', ', ' AI steps'),
+                opt(whole(L.run_suggestions), ', ', ' suggestions and questions'), '; its tokens within `tokens_per_run`.')],
+            ['An AI step', say(opt(whole(L.fields), 'At most ', ' reply fields; '), opt(whole(L.instructions), 'instructions of at most ', ' characters; '),
+                opt(span(L.ai_tokens), '`max_tokens` ', '; '), 'field types ' + codes(words(V.field_types)) + '.')],
+            ['A question', say(opt(whole(L.form_fields), 'At most ', ' fields; '), 'field types ' + codes(words(V.form_field_types)),
+                opt(span(L.question_hours), '; it waits ', ' hours'), '.')],
+            ['A Delay', say(opt(whole(L.delay_minutes), 'At most ', ' minutes; '), 'units ' + codes(words(V.delay_units)) + '.')],
+            ['Set variables', say(opt(whole(L.vars), 'At most ', ' values.'))],
+            ['Versions', say('Each save keeps a version', opt(whole(L.versions_kept), '; the newest ', ' are kept'), '.')]];
+        out.push({key: 'limits', title: 'Limits', items: limitItems.filter(function (it) { return it[1] && it[1] !== 'At most; its tokens within `tokens_per_run`.'; })});
+        if (isObj(example)) {
+            out.push({key: 'example', title: 'An example', text: ['The built-in workflow "' + String(example.name || '') + '" as Export writes it.'],
+                code: JSON.stringify(example, null, 2)});
+        }
+        return out;
+    };
+    /* the guide as Markdown (what Copy puts on the clipboard, for an AI to read) */
+    C.guideMarkdown = function (sections) {
+        var md = ['# Writing an IRIS-NG workflow as JSON', ''];
+        function items(list) { (list || []).forEach(function (it) { md.push('- `' + it[0] + '`: ' + it[1]); }); }
+        (sections || []).forEach(function (s) {
+            md.push('## ' + s.title, '');
+            (s.text || []).forEach(function (p) { md.push(p, ''); });
+            if (s.code) { md.push('```json', s.code, '```', ''); }
+            if (s.items && s.items.length) { items(s.items); md.push(''); }
+            (s.details || []).forEach(function (d) { md.push('### ' + d.title, ''); items(d.items); md.push(''); });
+        });
+        return md.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
     };
 
     root.IrisWorkflowCore = C;
