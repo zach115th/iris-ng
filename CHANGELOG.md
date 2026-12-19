@@ -11,6 +11,41 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.50.1] — 2026-12-19
+
+A fix release for the Suggestions page. **No migration** - the database head stays at `a6d3f9c2e7b5`. Only the app
+image changes (two Python files, the Suggestions page's template, script and stylesheet, and one help text file); the
+nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Fixed
+- **The Suggestions page follows workflow sharing.** It was written before 2.50.0 let workflows be shared, and it
+  showed builders what the workflows page hides from them:
+  - The Workflow filter listed every workflow's name to everybody holding *AI workflows manage*. It now lists the
+    workflows the viewer may open: their own, those open to every builder and those shared with one of their groups;
+    a server administrator still sees every one.
+  - A dry run (what a test run left) is shown only to a builder who may open its workflow, as well as what it is about:
+    in the To review and Dry runs tabs, by its link, and when answering its question. Before, every builder who could
+    open the case or alert saw it.
+  - The *Why?* link to the run that made a suggestion is drawn only when the viewer may open that run; before, it could
+    lead to a page answering "not found".
+  - Open suggestions are unchanged: whoever sees one still sees its workflow's name.
+- **The switched-off note** named the switch's old place (Settings -> AI -> AI workflows). It now says that a server
+  administrator switches AI workflows on again in Server settings -> AI, as a link for a server administrator.
+
+### Compatibility
+- **API:** a suggestion in the replies of `GET /api/v2/ai-suggestions`, `GET /api/v2/ai-suggestions/<id>` and the
+  accept, dismiss and answer routes carries `run_open` (true when the viewer may open the run that made it). For
+  somebody who is not a server administrator, `status=test` and `status=review` leave out the dry runs of workflows
+  they may not open, and such a dry run answers 404 by its id, its question's answer too. Every other call answers as
+  before.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.50.1`, the 2.50.1 images, or chart 1.50.1. No migration. An install on 2.49.x
+  or earlier also takes 2.50.0's migration `a6d3f9c2e7b5`, and the older migrations its entry names: dump the
+  database first (`update.sh` does).
+
+---
+
 ## [IRIS-NG-v2.50.0] — 2026-12-19
 
 The AI workflows page rebuilt - categories, a library of workflows to start from, sharing with groups, a page of every
