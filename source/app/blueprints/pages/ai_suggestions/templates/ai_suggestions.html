@@ -24,8 +24,9 @@
             </button>
         </div>
         {% if not sg_state.switched_on %}
-        <p class="iris-sg-off" id="iris-sg-off">AI workflows are switched off in Settings &rarr; AI &rarr; AI workflows: nothing
-            new is suggested until they are switched on again. What is listed here can still be decided.</p>
+        <p class="iris-sg-off" id="iris-sg-off">AI workflows are switched off: nothing new is suggested until a server
+            administrator switches them on again in {% if can_switch %}<a href="/manage/settings?tab=ai" id="iris-sg-off-link">Server settings &rarr; AI</a>{% else %}Server settings &rarr; AI{% endif %}.
+            What is listed here can still be decided.</p>
         {% endif %}
         <div class="iris-sg-bar">
             <div class="iris-sg-segs" role="tablist" aria-label="Which suggestions">

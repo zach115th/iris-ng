@@ -20,9 +20,12 @@
 **Who sees one.** Somebody who can open its case (read or full access) or its alert (*Alerts read* and the alert's
 customer) and every object it cites (`refs`: a case, an asset or an IOC through its case, a war room by its members
 and readers); a server administrator sees every one. A ref that is gone, or that the viewer cannot open, hides the
-suggestion. A test run's suggestions (a dry run's) are seen only by somebody who builds workflows and can open what
-they are about: with the run (`ai_workflows.run_detail`) and in the list's dry runs (`status` `test` / `review`); they
-are never accepted, and their questions are answered by them.
+suggestion. A test run's suggestions (a dry run's) are seen only by somebody who builds workflows, may open the
+workflow (`ai_workflow_access`: its owner, shared with every builder or with one of their groups; a server
+administrator every one - since 2026-12-19) and can open what they are about: with the run (`ai_workflows.run_detail`)
+and in the list's dry runs (`status` `test` / `review`); they are never accepted, and their questions are answered by
+them. The same rule names the workflows of the Suggestions page's filter and says whether a row's "Why?" link (its run,
+`run_open`) leads anywhere; an open suggestion's workflow name stays on its row for whoever sees the row.
 
 **Accepting.** In the analyst's own request: the edits checked as the node's values were (`suggest.clean_args`), an id
 only one the suggestion cites, the row claimed with one UPDATE (`open` -> `accepted`), then each action in order as the
@@ -60,6 +63,9 @@ _STATUS_GROUPS = dict({'open': ('open',), 'decided': aw.DECIDED_STATUSES,
                       **{s: (s,) for s in aw.SUGGESTION_STATUSES if s != 'open'})
 
 
+_UNREAD = object()                  # a Viewer's workflow ids before they are read
+
+
 class SuggestionError(Exception):
     def __init__(self, message, status=400, field=None):
         super().__init__(message)
@@ -90,6 +96,22 @@ class Viewer:
         self.read_all_rooms = has(Permissions.war_rooms_read_all)
         self.manager = self.admin or has(Permissions.ai_workflows_manage)
         self._cache = {}
+        self._workflows = _UNREAD
+
+    def workflow_ids(self):
+        """The ids of the workflows the viewer may open (the workflows page's rule); None = every one (a server
+        administrator); an empty set for somebody who does not build workflows. Read once per viewer."""
+        if not self.manager:
+            return set()
+        if self._workflows is _UNREAD:
+            from app.business import ai_workflow_access
+            self._workflows = ai_workflow_access.visible_ids(self.user_id, self.admin)
+        return self._workflows
+
+    def sees_workflow(self, workflow_id):
+        """The viewer may open this workflow (and so its runs); a deleted one (None) only a server administrator."""
+        ids = self.workflow_ids()
+        return ids is None or (workflow_id is not None and workflow_id in ids)
 
     @classmethod
     def of_user(cls, user_id):
@@ -135,8 +157,9 @@ class Viewer:
         return self._sees_objects(s)
 
     def sees_test(self, s):
-        """A dry run's suggestion: somebody who builds workflows and can open what it is about and cites."""
-        return s.status == 'test' and self.manager and self._sees_objects(s)
+        """A dry run's suggestion: somebody who builds workflows, may open its workflow, and can open what it is about
+        and cites."""
+        return s.status == 'test' and self.manager and self.sees_workflow(s.workflow_id) and self._sees_objects(s)
 
     def _sees_objects(self, s):
         entity_type, entity_id = entity_of(s)
@@ -174,7 +197,9 @@ def _names(rows):
     return wf, us, entities
 
 
-def row(s, names=None):
+def row(s, names=None, viewer=None):
+    """A suggestion as the API answers it. `run_open`: the viewer may open the run that made it (they build workflows
+    and may open its workflow) - the "Why?" link; false when no viewer is given."""
     wf, us, entities = names if names is not None else _names([s])
     entity_type, entity_id = entity_of(s)
     actions = []
@@ -188,6 +213,7 @@ def row(s, names=None):
         'id': s.id, 'kind': s.kind, 'status': s.status, 'entity_type': entity_type, 'entity_id': entity_id,
         'entity_name': entities.get((entity_type, entity_id)),
         'workflow_id': s.workflow_id, 'workflow_name': wf.get(s.workflow_id), 'run_id': s.run_id,
+        'run_open': bool(viewer is not None and s.run_id is not None and viewer.sees_workflow(s.workflow_id)),
         'node_id': s.node_id, 'title': s.title, 'rationale': s.rationale, 'confidence': s.confidence,
         'severity': s.severity, 'actions': actions, 'refs': s.refs or [], 'form': s.form, 'answer': s.answer,
         'results': s.results, 'dismiss_reason': s.dismiss_reason, 'decided_by_id': s.decided_by_id,
@@ -292,16 +318,19 @@ def list_rows(viewer, entity_type=None, entity_id=None, status='open', kind=None
     else:
         next_before = None
     names = _names(out)
-    return {'suggestions': [row(s, names) for s in out], 'next_before': next_before, 'manager': viewer.manager}
+    return {'suggestions': [row(s, names, viewer) for s in out], 'next_before': next_before, 'manager': viewer.manager}
 
 
 def workflow_names(viewer):
-    """The Suggestions page's workflow filter, for somebody who builds workflows: every workflow, by name (others
-    read the names off the suggestions they see)."""
-    if not viewer.manager:
+    """The Suggestions page's workflow filter, for somebody who builds workflows: the workflows they may open, by
+    name (everybody also reads the names off the suggestions they see)."""
+    ids = viewer.workflow_ids()
+    if ids is not None and not ids:
         return []
-    return [{'id': i, 'name': n} for i, n in db.session.execute(
-        select(AiWorkflow.id, AiWorkflow.name).order_by(AiWorkflow.name, AiWorkflow.id)).all()]
+    q = select(AiWorkflow.id, AiWorkflow.name)
+    if ids is not None:
+        q = q.where(AiWorkflow.id.in_(sorted(ids)))
+    return [{'id': i, 'name': n} for i, n in db.session.execute(q.order_by(AiWorkflow.name, AiWorkflow.id)).all()]
 
 
 def count_open(viewer, entity_type, entity_id):
@@ -343,7 +372,7 @@ def _get(viewer, suggestion_id, test_ok=False):
 
 def detail(viewer, suggestion_id):
     """One suggestion; a dry run's too, for somebody who builds workflows (the Suggestions page's Dry runs)."""
-    return row(_get(viewer, suggestion_id, test_ok=True))
+    return row(_get(viewer, suggestion_id, test_ok=True), viewer=viewer)
 
 
 # ------------------------------------------------------------------------------ deciding
@@ -474,7 +503,7 @@ def accept(viewer, suggestion_id, body):
     tail = ' (%d of %d actions done%s)' % (done, len(results), ', %d skipped' % len(skip) if skip else '') \
         if failed or skip else ''
     _record(s, 'accepted AI suggestion', tail)
-    return row(s)
+    return row(s, viewer=viewer)
 
 
 def dismiss(viewer, suggestion_id, body):
@@ -494,7 +523,7 @@ def dismiss(viewer, suggestion_id, body):
     listener.suggestion_decided(s, accepted=False)
     db.session.commit()
     _record(s, 'dismissed AI suggestion')
-    return row(s)
+    return row(s, viewer=viewer)
 
 
 def answer(viewer, suggestion_id, body):
@@ -517,4 +546,4 @@ def answer(viewer, suggestion_id, body):
     db.session.refresh(s)
     if not test:
         _record(s, 'answered AI question')
-    return row(s)
+    return row(s, viewer=viewer)

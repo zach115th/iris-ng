@@ -231,6 +231,7 @@
     font-size: 12px; color: #f4c430; background: rgba(244,196,48,0.08); border: 1px solid rgba(244,196,48,0.3);
     border-radius: 8px; padding: 7px 11px; margin: 0 0 12px;
 }
+.iris-sg-off a { color: inherit; text-decoration: underline; }
 .iris-sg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
 .iris-sg-segs {
     display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 9px;

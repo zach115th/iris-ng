@@ -89,7 +89,7 @@
     },
     "ai_workflows.suggestions": {
       "title": "Suggestions",
-      "text": "What AI workflows propose and ask on a case or an alert. To review holds the open ones, with the dry runs for those who build workflows; Addressed to me keeps the cases you own or are on the team of and the alerts you own.\n\nAccept asks first: untick an action of a bundle to leave it out. What runs runs in order, as you and with your access; Edit and accept changes the values first. Dismiss hides it for 30 days. A dry run can never be accepted. You see a suggestion only when you can open its case or alert and everything it names.",
+      "text": "What AI workflows propose and ask on a case or an alert. To review holds the open ones and, for those who build workflows, the dry runs of the workflows they may open; Addressed to me keeps the cases you own or are on the team of and the alerts you own.\n\nAccept asks first: untick an action of a bundle to leave it out. What runs runs in order, as you and with your access; Edit and accept changes the values first. Dismiss hides it for 30 days. A dry run can never be accepted. You see a suggestion only when you can open its case or alert and everything it names.",
       "aka": ["accept", "dismiss", "inbox", "recommendations", "dry run", "AI suggestions"]
     },
     "ai_workflows.library": {

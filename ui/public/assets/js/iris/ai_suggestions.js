@@ -10,7 +10,8 @@
  *   IrisSuggestions.card(row, opts)     one suggestion or question as a row that unfolds:
  *       showEntity   the workflow, the case or alert and the day as columns (the page, the run inspector)
  *       expanded     unfolded from the start; focus: unfolded and outlined (the one a link names)
- *       manager      a "Why?" link to the run that made it (somebody who builds workflows)
+ *       manager      a "Why?" link to the run that made it (somebody who builds workflows), on a row whose
+ *                    run_open says they may open its workflow
  *       onDecided    called with the row once it was accepted, dismissed or answered here
  *
  * Accept asks first: a dialog lists what will run, a bundle's actions each with a tick box (the unticked ones are sent
@@ -456,7 +457,7 @@
             if (row.workflow_name) { bits.push(el('span', {text: 'From ' + String(row.workflow_name)})); }
             if (row.created_at) { bits.push(el('span', {text: utc(row.created_at)})); }
             if (askable(row) && row.expires_at) { bits.push(el('span', {text: 'Expires ' + utc(row.expires_at)})); }
-            if (opts.manager && int(row.workflow_id) && int(row.run_id)) {
+            if (opts.manager && row.run_open === true && int(row.workflow_id) && int(row.run_id)) {
                 bits.push(el('a', {cls: 'iris-sg-whylink', target: '_blank', rel: 'noopener',
                                    href: EDITOR + '?workflow=' + int(row.workflow_id) + '&tab=runs&run=' + int(row.run_id),
                                    title: 'The run that made it: what each step read and what the AI answered'}, ['Why?', icon('link', 11)]));

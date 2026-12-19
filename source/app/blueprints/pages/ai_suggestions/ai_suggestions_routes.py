@@ -20,8 +20,10 @@ cases and alerts the viewer can open - to review, by status, workflow, case or a
 for somebody who builds workflows, what test runs left (dry runs). Open to anybody signed in; /api/v2/ai-suggestions
 decides which rows each viewer sees. A notification about an alert's suggestion links here (?suggestion=<id>).
 
-The page carries what its first paint needs (`sg_state`): whether the viewer builds workflows (the Dry runs tab, the
-"Why?" links), whether AI workflows are switched on, and, for them, every workflow's name for the filter."""
+The page carries what its first paint needs (`sg_state`): whether the viewer builds workflows (the Dry runs tab),
+whether AI workflows are switched on, and, for a builder, the names of the workflows they may open for the filter
+(each row says itself whether its "Why?" link leads anywhere). While they are switched off a note says where the
+switch is, a link for a server administrator (`can_switch`)."""
 
 from typing import Union
 
@@ -53,4 +55,4 @@ def suggestions_page(caseid, url_redir) -> Union[str, Response]:
     viewer = sgs.Viewer(current_user.id)
     state = {'manager': viewer.manager, 'switched_on': engine.switched_on(),
              'workflows': sgs.workflow_names(viewer)}
-    return render_template('ai_suggestions.html', form=FlaskForm(), sg_state=state)
+    return render_template('ai_suggestions.html', form=FlaskForm(), sg_state=state, can_switch=viewer.admin)
