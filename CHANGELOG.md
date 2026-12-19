@@ -11,6 +11,78 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.50.0] — 2026-12-19
+
+The AI workflows page rebuilt: categories, a library of workflows to start from, sharing with groups, a page of every
+run, a Run dialog and a guide to the workflow file. **One migration**, `a6d3f9c2e7b5` (additive: three tables and three
+columns). Only the app image changes (Python code, templates, static scripts and styles, the workflow templates and
+help texts); the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Added
+- **Categories.** Workflows are filed under categories from one list every workflow builder shares (at most 100, names
+  up to 64 characters). Any builder adds, renames or deletes a category; deleting one leaves its workflows
+  uncategorised. Filing a workflow is its owner's.
+- **The library** (*Library* on the page, `?view=library`): the five built-in templates and the workflows builders
+  publish for each other, under fixed categories (Triage, Investigation, Enrichment, Hunting, Reporting, Operations,
+  Other), with a search. A published entry never carries an HTTP request's password or secret header values. Adding
+  one opens it in the editor as a new workflow, not saved yet and switched off. Publishing a workflow is its owner's;
+  an entry is replaced or removed by its publisher or a server administrator, and stays after its workflow is
+  deleted.
+- **Sharing with groups.** Every workflow has an owner - its maker; a server administrator can hand it to someone
+  else. Besides the owner and the server administrators, a workflow is open to every builder (nobody, view and test,
+  or edit) and to the groups it is shared with (each to view or to edit, at most 50). Viewing lets you open it, test
+  it, export it and duplicate it; editing also lets you change its graph, name and description, restore a version and
+  cancel a run. Its Active switch, category, limits and sharing, publishing it and deleting it stay the owner's. A
+  workflow nobody shared with you is left out of the lists, the Runs page and the category counts. A new workflow is
+  its owner's alone until shared.
+- **Runs** (`?view=runs`, `?view=runs&run=<id>`): every run of the workflows you can open, filtered by workflow,
+  status, case or alert, each with its steps.
+- **A Run dialog.** Run makes a test run by default. A run for real is offered only when workflows are switched on,
+  the workflow is switched on and its trigger lets it be run by hand; otherwise the dialog says why not. Either kind
+  of run needs a case or alert you can open.
+- **JSON guide:** a description of the workflow file - its fields, every node type with its settings, the events,
+  the actions a Suggest node proposes, the fields a template can read and the limits - built from the same vocabulary
+  the server checks against, with an example (the built-in template with the fewest nodes) and Copy.
+- **The canvas** lays a graph out left to right or top to bottom (stored as `"direction": "TB"` in the graph; left to
+  right stores nothing), with a minimap, Fit, cut and duplicate; the node palette is in groups (Trigger, AI, Logic,
+  Integration, Human, IRIS, Flow), with a search, and a node is dragged from it onto the canvas.
+- **API** (`/api/v2/manage/ai-workflows`): `GET /runs` (`workflow_id`, `status`, `entity_type`, `entity_id`, `before`,
+  `limit`); `GET` and `PUT /<id>/sharing`; `GET` and `POST /categories`, `PUT` and `DELETE /categories/<id>`, `PUT
+  /<id>/category`; `GET /library`, `GET` and `DELETE /library/<id>`, `POST /<id>/publish`. A workflow in a reply
+  carries `owner_id`, `owner`, `builders_access`, `shares`, `category_id`, `published_id` and the caller's `access`
+  (`view`, `edit` or `manage`).
+
+### Changed
+- **The page** (Settings -> AI -> Workflows; the menu entry was *AI workflows*): the list shows each workflow's switch,
+  category, triggers, owner, version, runs and open suggestions, with its buttons, which wrap onto two rows when the
+  panel is narrow.
+- **The AI workflows switch and the daily token budget** moved to Server settings -> AI. The Workflows page shows a
+  line only while workflows are switched off or the day's budget is used up.
+- The built-in templates are filed under the library's categories and spaced for the new canvas.
+
+### Compatibility
+- **Database:** one migration, `a6d3f9c2e7b5`, additive - `ai_workflow_category`, `ai_workflow_library`,
+  `ai_workflow_share`, and `ai_workflow.category_id` / `owner_id` / `builders_access`. The only change to existing
+  rows: each workflow's owner becomes its maker, and every builder may edit it. 2.49.x does not start on the migrated
+  database: going back needs the dump taken before.
+- **Who may do what:** before, anybody holding *AI workflows manage* could change, switch and delete every workflow.
+  A workflow made before 2.50.0 stays open to every builder to view, test and edit, but switching it on or off, its
+  category, its limits, its sharing, publishing and deleting it are now its maker's or a server administrator's (a
+  server administrator's alone when its maker's account is gone).
+- **API:** new routes and fields. For somebody who is not a server administrator, a workflow they may not open is
+  left out of the lists and answers 404, and a change their level does not allow - an owner-only field (`is_enabled`,
+  `category_id`, `runs_per_hour`, `tokens_per_run`, `dedup_minutes`, `skip_while_active`), switching, deleting,
+  publishing or sharing - answers 403 naming it. Every other existing call answers as before. Runs started by an
+  event, a schedule, by hand from a case or an alert, or by another workflow are unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.50.0`, the 2.50.0 images, or chart 1.50.0. **One migration** at the first start:
+  `update.sh` dumps the database first; with the images or the chart, take a dump yourself. An install on 2.48.x or
+  earlier also takes 2.49.0's migration `f2c7a9e4b6d1`, and one on 2.45.x or earlier 2.46.0's `d5b9e3f7a1c4` (their
+  entries below).
+
+---
+
 ## [IRIS-NG-v2.49.1] — 2026-12-18
 
 A dependency release: Python 3.14.11 and four Python packages for the app, the browser libraries, and Node 26.15.0 for
