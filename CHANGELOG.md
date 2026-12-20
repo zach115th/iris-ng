@@ -11,6 +11,68 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.51.0] — 2026-12-20
+
+The keystore: API keys and other values that AI workflows and webhooks read as `{{ key('NAME') }}`, kept in one place
+instead of copied into each one. **One migration**, `e4c7b1d9f3a8` (additive: two tables and one column). Only the
+app image changes (Python code, a new page with its template, script and stylesheet, the workflow editor's and the
+webhooks page's scripts, and two help text files); the nginx and database images, the chart's templates and the
+guest-portal tunnel agent do not.
+
+### Added
+- **Settings -> AI -> Keystore** (for anybody holding *AI workflows manage*, and server administrators): entries with
+  a name (A-Z, 0-9 and _, up to 64 characters), a value, a description, and a switch saying whether the value is a
+  secret. A secret's value is stored sealed and never shown again - the list says only that it is set, and an edit
+  that leaves the value empty keeps it. A plain entry may be made secret, never the other way round; the name and the
+  scope stay as they were made. The list shows each entry's scope, allowed hosts and when a workflow step or a webhook
+  delivery last used it, with *Copy key()*, edit and delete.
+- **Personal and shared entries.** Anybody on the page adds personal entries; only the workflows they own read them,
+  and only they or a server administrator change or delete them. A server administrator adds shared entries, read by
+  every webhook and by every workflow, or only by the workflows whose owner is in one of the groups the entry names
+  (at most 50). A shared secret must name the hosts it may be sent to (at most 50; `example.org`, or `*.example.org`
+  for every host below it). A server administrator sees every entry, never a secret value; anybody else sees their own
+  entries and the shared ones their workflows may read, a shared one marked when their own entry of the same name
+  takes its place. At most 2,000 entries, values up to 8,192 characters, descriptions up to 2,000.
+- **`{{ key('NAME') }}` in AI workflows and webhooks**, written as a whole `{{ }}` and nothing else inside it:
+  - A **secret** entry fills in only an HTTP request - a workflow's HTTP request node or a webhook - either as a whole
+    secret field (the token or password, a secret header or query value, a webhook's signing secret) or inside the
+    address, a header or the body. A **plain** entry fills in any template.
+  - Webhooks read shared entries only.
+  - It is checked when you save and again before each request is sent: the entry exists and may be used there, and a
+    secret goes only to a host its entry allows. A workflow that names a missing entry, or a host the entry does not
+    allow, saves but cannot be switched on until that is fixed; a secret used outside an HTTP request is refused. A
+    webhook is refused at save for either.
+  - The value is masked in a run's steps and in the webhooks' delivery log, inside an address too. A secret shorter
+    than four characters is still sent but is not masked.
+  - A webhook delivery whose entry is missing, unreadable or no longer allowed for its host waits and is tried again,
+    as one whose own secret cannot be read does.
+- **A workflow reads its owner's keystore**, once the owner has saved it or switched it on. Anybody else who may edit
+  it - a server administrator too - cannot add a `key()` reference to it, send a request that reads one to another
+  scheme or host, or stop such a request checking its receiver's certificate (403). A workflow handed to a new owner
+  reads no entry until that owner saves it or switches it on, and one that was switched on and reads entries is
+  switched off as it changes hands.
+- The workflow editor and the webhooks page show a secret field that holds `{{ key('NAME') }}` as text, and say
+  where to add an entry. Two help texts describe the keystore.
+
+### Compatibility
+- **Database:** one migration, `e4c7b1d9f3a8`, additive - `ai_keystore_entry`, `ai_keystore_share` and
+  `ai_workflow.keystore_owner_id`. The only change to existing rows: each workflow reads its owner's keystore from the
+  start. 2.50.x does not start on the migrated database: going back needs the dump taken before.
+- **API:** new routes - `GET` and `POST /api/v2/manage/ai-keystore`, `GET`, `PUT` and `DELETE
+  /api/v2/manage/ai-keystore/<id>` (*AI workflows manage* or server administrator; a secret value is never in a
+  reply) - and `switched_off` in the reply of a workflow's sharing route when a change of owner switched it off.
+  Typed secrets keep working as before; export and the library keep a `key()` reference (a name, never a value) and
+  still leave typed secrets out. Every other call answers as before.
+- `scripts/import_vanilla_db.sh` lists the two new tables.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.51.0`, the 2.51.0 images, or chart 1.51.0. **One migration** at the first start:
+  `update.sh` dumps the database first; with the images or the chart, take a dump yourself. An install on 2.49.x or
+  earlier also takes 2.50.0's migration `a6d3f9c2e7b5`, one on 2.48.x or earlier 2.49.0's `f2c7a9e4b6d1`, and one on
+  2.45.x or earlier 2.46.0's `d5b9e3f7a1c4` (their entries below).
+
+---
+
 ## [IRIS-NG-v2.50.1] — 2026-12-19
 
 A fix release for the Suggestions page. **No migration** - the database head stays at `a6d3f9c2e7b5`. Only the app
