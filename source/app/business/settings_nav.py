@@ -77,6 +77,9 @@ _ICONS = {
                 '2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
     'workflow': '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/>'
                 '<rect width="8" height="8" x="13" y="13" rx="2"/>',
+    'key': '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 '
+           '1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/>'
+           '<circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
     'cpu': '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/>'
            '<path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/>'
            '<path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
@@ -122,6 +125,7 @@ GROUPS = (
         _item('ai_backends', 'AI backends', '/manage/settings', ADMIN, 'bot', tab='ai'),
         _item('ai_prompts', 'AI prompts', '/manage/ai-prompts', ('ai_prompts_manage',) + ADMIN, 'message'),
         _item('ai_workflows', 'Workflows', '/manage/ai-workflows', ('ai_workflows_manage',) + ADMIN, 'workflow'),
+        _item('ai_keystore', 'Keystore', '/manage/ai-keystore', ('ai_workflows_manage',) + ADMIN, 'key'),
     )),
     Group('platform', 'Platform', (
         _item('notifications', 'Notifications', '/manage/notifications', ADMIN, 'bell'),

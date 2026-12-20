@@ -35,6 +35,8 @@ from sqlalchemy.exc import IntegrityError
 from app import db
 from app.business.condition_eval import evaluate_tree
 from app.business.condition_eval import validate_tree
+from app.iris_engine.keystore import ref_name
+from app.iris_engine.keystore import template_refs
 from app.iris_engine.utils.instance_url import clean_instance_url
 from app.iris_engine.webhooks import delivery
 from app.iris_engine.webhooks import emit
@@ -99,13 +101,23 @@ def _host(url):
     return urlsplit(url or '').netloc or None
 
 
+def _ref(value):
+    """`{{ key('NAME') }}` as a secret field stores it (a name, not a secret: shown as written), else None."""
+    return value.strip() if ref_name(value) else None
+
+
+def _readable(value):
+    return _ref(value) is not None or readable(value)
+
+
 def _pairs_out(items):
-    """Headers / query values for the editor: a secret one says only that it is set, and whether it still opens."""
+    """Headers / query values for the editor: a secret one says only that it is set, and whether it still opens; one
+    that names a keystore entry shows that name."""
     out = []
     for p in items or []:
         if p.get('secret'):
-            out.append({'name': p['name'], 'secret': True, 'value': None, 'set': True,
-                        'readable': readable(p.get('value'))})
+            out.append({'name': p['name'], 'secret': True, 'value': _ref(p.get('value')), 'set': True,
+                        'readable': _readable(p.get('value'))})
         else:
             out.append({'name': p['name'], 'secret': False, 'value': p.get('value') or ''})
     return out
@@ -113,10 +125,10 @@ def _pairs_out(items):
 
 def _lost_secrets(w):
     """The stored secrets SECRET_KEY no longer opens, in words."""
-    lost = [] if readable(w.auth_secret) else ['the password or token']
-    lost += [] if readable(w.signing_secret) else ['the signing secret']
+    lost = [] if _readable(w.auth_secret) else ['the password or token']
+    lost += [] if _readable(w.signing_secret) else ['the signing secret']
     lost += ['the value of %s' % p['name'] for p in list(w.headers or []) + list(w.query_values or [])
-             if p.get('secret') and not readable(p.get('value'))]
+             if p.get('secret') and not _readable(p.get('value'))]
     return lost
 
 
@@ -176,6 +188,7 @@ def detail(w):
     out.update({
         'url': w.url, 'query': _pairs_out(w.query_values), 'headers': _pairs_out(w.headers), 'conditions': w.conditions,
         'auth_type': w.auth_type, 'auth_username': w.auth_username, 'auth_secret_set': bool(w.auth_secret),
+        'auth_secret': _ref(w.auth_secret), 'signing_secret': _ref(w.signing_secret),
         'signing_secret_set': bool(w.signing_secret), 'body_mode': w.body_mode, 'body_template': w.body_template,
         'content_type': w.content_type, 'verify_tls': w.verify_tls, 'use_proxy': w.use_proxy,
         'timeout_seconds': w.timeout_seconds, 'retry_for': w.retry_for, 'legacy': w.legacy})
@@ -257,6 +270,52 @@ def _is_blank(value):
     return value is None or value == MASK or (isinstance(value, str) and not value.strip())
 
 
+def _stored_secret(value, label, field):
+    """A typed secret as stored: `{{ key('NAME') }}` alone as written (the keystore entry is read at each request),
+    anything else sealed."""
+    ref = _ref(value) if isinstance(value, str) else None
+    return ref if ref is not None else seal(_secret(value, label, field))
+
+
+def _check_keys(out):
+    """Every keystore entry the webhook names is a shared one, used rightly, and allows the webhook's host."""
+    from app.iris_engine.keystore import entries_for
+    from app.iris_engine.keystore import host_matches
+    named = []                                                   # (field, name)
+
+    def template(text, field, what):
+        names, problem = template_refs(text or '')
+        if problem:
+            raise WebhookError('The %s: %s' % (what, problem), field=field)
+        named.extend((field, n) for n in names)
+
+    template(render.split_url(out['url'])[1], 'url', 'address')
+    for key, items in (('query', out['query_values']), ('headers', out['headers'])):
+        for p in items:
+            if p['secret']:
+                if _ref(p['value']):
+                    named.append((key, ref_name(p['value'])))
+            else:
+                template(p['value'], key, 'value of %s' % p['name'])
+    if out['body_mode'] == 'template':
+        template(out['body_template'], 'body_template', 'body')
+    for key in ('auth_secret', 'signing_secret'):
+        if out.get(key) and _ref(out[key]):
+            named.append((key, ref_name(out[key])))
+    if not named:
+        return
+    known = entries_for(webhooks=True)
+    host = urlsplit(out['url']).hostname
+    for field, name in named:
+        entry = known.get(name)
+        if entry is None:
+            raise WebhookError('No shared keystore entry %s: add it in Settings -> AI -> Keystore first.' % name,
+                               field=field)
+        if entry.allowed_hosts and not any(host_matches(host, p) for p in entry.allowed_hosts):
+            raise WebhookError('The keystore entry %s may not be sent to %s: its allowed hosts are %s.'
+                               % (name, host, ', '.join(entry.allowed_hosts[:5])), field=field)
+
+
 def _pairs(body, key, label, stored, header):
     """Headers or query values. A secret one left blank keeps what is stored under its name."""
     value = body.get(key) or []
@@ -287,7 +346,7 @@ def _pairs(body, key, label, stored, header):
             out.append({'name': name, 'value': kept[same], 'secret': True})
             continue
         if secret:
-            out.append({'name': name, 'value': seal(_secret(text, name, key)), 'secret': True})
+            out.append({'name': name, 'value': _stored_secret(text, name, key), 'secret': True})
             continue
         text = '' if text is None else text
         if not isinstance(text, str) or len(text) > wv.VALUE_MAX:
@@ -354,17 +413,18 @@ def clean(body, stored=None):
     if out['auth_type'] != 'none':
         typed = body.get('auth_secret')
         if not _is_blank(typed):
-            out['auth_secret'] = seal(_secret(typed, 'The password or token', 'auth_secret'))
+            out['auth_secret'] = _stored_secret(typed, 'The password or token', 'auth_secret')
         elif stored is not None and stored.auth_secret and stored.auth_type == out['auth_type']:
             out['auth_secret'] = stored.auth_secret
         elif out['auth_type'] == 'bearer':
             raise WebhookError('Enter the token.', field='auth_secret')
     typed = body.get('signing_secret')
     if not _is_blank(typed):
-        out['signing_secret'] = seal(_secret(typed, 'The signing secret', 'signing_secret'))
+        out['signing_secret'] = _stored_secret(typed, 'The signing secret', 'signing_secret')
     else:
         keep = stored is not None and body.get('clear_signing_secret') is not True
         out['signing_secret'] = stored.signing_secret if keep else None
+    _check_keys(out)
     return out
 
 

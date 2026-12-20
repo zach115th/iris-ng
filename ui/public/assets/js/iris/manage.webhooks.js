@@ -3,7 +3,9 @@
  * window.IrisWebhooks.mount(el). Reads and writes /api/v2/manage/webhooks (payload-direct; errors {message, data:{field}};
  * a POST carries csrf_token in its JSON body). `?webhook=<id>|new&tab=<tab>` opens the editor, as the failure
  * notification's link does. The editor works on S.form; every change goes through changed(), which marks it unsaved and
- * asks for a new preview. A secret never comes back from the server: an empty secret field keeps the stored one.
+ * asks for a new preview. A secret never comes back from the server: an empty secret field keeps the stored one. A secret
+ * field may hold a keystore entry instead, {{ key('NAME') }} alone (since 2026-12-19): that comes back as written and is
+ * shown as text (isRef()).
  * Everything reaches markup through esc(); ids through num(); tabs, statuses and choices through the tables below.
  */
 (function () {
@@ -258,6 +260,17 @@
             'Slack, Teams, Jira, n8n or any other service what happens in IRIS.</p></div>') + '</div>', at);
     }
 
+    /* {{ key('NAME') }} alone: a keystore entry in a secret field, stored as written (the server's keystore.ref_name). */
+    function isRef(v) {
+        var s = String(v == null ? '' : v).trim();
+        if (s.length > 110 || s.slice(0, 2) !== '{{' || s.slice(-2) !== '}}') { return false; }
+        s = s.slice(2, -2).trim();
+        if (s.slice(0, 4) !== 'key(' || s.slice(-1) !== ')') { return false; }
+        s = s.slice(4, -1).trim();
+        return s.length > 2 && (s[0] === "'" || s[0] === '"') && s[s.length - 1] === s[0] && /^[A-Z0-9_]{1,64}$/.test(s.slice(1, -1));
+    }
+    var KEY_HINT = 'Or a keystore entry: <code>{{ key(\'NAME\') }}</code> (Settings &rarr; AI &rarr; Keystore).';
+
     /* ------------------------------------------------------------------ the editor's data */
     function blank() {
         var d = S.vocab.defaults;
@@ -376,7 +389,7 @@
             var stored = p.secret && p.set;
             return '<div class="iris-wh-pair" data-pair="' + key + '" data-i="' + i + '">' +
                 '<input type="text" class="form-control form-control-sm" data-p="name" value="' + esc(p.name) + '" placeholder="Name" aria-label="' + (header ? 'Header name' : 'Query name') + '">' +
-                '<input type="' + (p.secret ? 'password' : 'text') + '" class="form-control form-control-sm" data-p="value" value="' + esc(p.value) + '" autocomplete="new-password" placeholder="' +
+                '<input type="' + (p.secret && !isRef(p.value) ? 'password' : 'text') + '" class="form-control form-control-sm" data-p="value" value="' + esc(p.value) + '" autocomplete="new-password" placeholder="' +
                 (stored ? (p.readable ? 'Stored. Type to replace it' : 'No longer readable. Enter it again') : 'Value') + '" aria-label="' + (header ? 'Header value' : 'Query value') + '">' +
                 '<label class="iris-wh-check"><input type="checkbox" data-p="secret"' + (p.secret ? ' checked' : '') + '><span>Secret</span></label>' +
                 '<button type="button" class="btn btn-xs btn-outline-danger" data-wh="pair-del" aria-label="' + esc('Remove ' + (p.name || 'this row')) + '">Remove</button></div>';
@@ -385,10 +398,10 @@
     function drawPairs(key) { draw(q('[data-pairs="' + key + '"]'), pairRows(key)); }
     function authFields() {
         var f = S.form, stored = f.auth_secret_set && S.w && S.w.auth_type === f.auth_type;
-        var secretAttrs = 'type="password" autocomplete="new-password" placeholder="' + (stored ? 'Stored. Type to replace it' : '') + '"';
+        var secretAttrs = 'type="' + (isRef(f.auth_secret) ? 'text' : 'password') + '" autocomplete="new-password" placeholder="' + (stored ? 'Stored. Type to replace it' : '') + '"';
         if (f.auth_type === 'none') { return ''; }
         return (f.auth_type === 'basic' ? field('auth_username', 'User name', input('auth_username', f.auth_username, 'type="text" autocomplete="off"')) : '') +
-            field('auth_secret', f.auth_type === 'basic' ? 'Password' : 'Token', input('auth_secret', f.auth_secret, secretAttrs));
+            field('auth_secret', f.auth_type === 'basic' ? 'Password' : 'Token', input('auth_secret', f.auth_secret, secretAttrs), KEY_HINT);
     }
     function drawAuth() { q('[data-wh="auth"]').innerHTML = authFields(); }
     function requestPane() {
@@ -404,8 +417,8 @@
             '<div class="iris-wh-field"><span class="iris-wh-lab">Headers' + IrisHelp.icon('webhooks.secrets') + '</span><div data-pairs="headers">' + pairRows('headers') + '</div>' +
             '<button type="button" class="btn btn-xs btn-outline-secondary" data-wh="pair-add" data-key="headers">+ Header</button><div class="iris-wh-err" data-err="headers" role="alert"></div></div>' +
             '<div class="iris-wh-sect">Sign-in</div>' + field('auth_type', 'How IRIS signs in', select('auth_type', AUTH, f.auth_type)) + '<div class="iris-wh-grid2" data-wh="auth">' + authFields() + '</div>' +
-            field('signing_secret', 'Signing secret', input('signing_secret', f.signing_secret, 'type="password" autocomplete="new-password" placeholder="' +
-                (f.signing_secret_set ? 'Stored. Type to replace it' : 'None') + '"'), 'With it, every request carries a signature the receiver can check.', IrisHelp.icon('webhooks.signature')) +
+            field('signing_secret', 'Signing secret', input('signing_secret', f.signing_secret, 'type="' + (isRef(f.signing_secret) ? 'text' : 'password') + '" autocomplete="new-password" placeholder="' +
+                (f.signing_secret_set ? 'Stored. Type to replace it' : 'None') + '"'), 'With it, every request carries a signature the receiver can check. ' + KEY_HINT, IrisHelp.icon('webhooks.signature')) +
             (f.signing_secret_set ? check('clear_signing_secret', f.clear_signing_secret, 'Remove the stored signing secret') : '') +
             '<div class="iris-wh-sect">Connection</div>' +
             check('verify_tls', f.verify_tls, 'Check the certificate of the receiver', 'Switch off only for a receiver of your own with a self-signed certificate.') +

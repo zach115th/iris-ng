@@ -89,7 +89,7 @@
     },
     "webhooks.secrets": {
       "title": "Secret values",
-      "text": "Tick Secret for a key or a token. It is stored encrypted, shown to nobody again, and masked in the preview and the log. Leave the field empty to keep what is stored, or type to replace it.\n\nThe key for that encryption comes from SECRET_KEY in the configuration of IRIS. If it changes, IRIS cannot read the stored secrets any more and asks for them again.",
+      "text": "Tick Secret for a key or a token. It is stored encrypted, shown to nobody again, and masked in the preview and the log. Leave the field empty to keep what is stored, or type to replace it.\n\nThe key for that encryption comes from SECRET_KEY in the configuration of IRIS. If it changes, IRIS cannot read the stored secrets any more and asks for them again.\n\nOr write {{ key('NAME') }} alone in a secret field (the address, the headers and the body may call it too): a shared entry of the keystore, Settings -> AI -> Keystore, read when the request is made.",
       "aka": [
         "api key",
         "token",

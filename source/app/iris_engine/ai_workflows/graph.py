@@ -60,6 +60,10 @@ def _number(value):
 class _Problems:
     def __init__(self):
         self.items = []
+        self.refs = []          # {node, field, name, http}: every key('NAME') the graph reads (iris_engine/keystore.py)
+
+    def ref(self, node, field, name, http):
+        self.refs.append({'node': node, 'field': field, 'name': name, 'http': http})
 
     def add(self, level, message, node=None, field=None):
         self.items.append({'level': level, 'node': node, 'field': field, 'message': message})
@@ -74,8 +78,10 @@ class _Problems:
         self.add('warning', message, node, field)
 
 
-def _template(problems, value, node, field, limit, label, required=False):
-    """A template field: text within `limit` whose syntax parses. Returns the cleaned text."""
+def _template(problems, value, node, field, limit, label, required=False, http=False):
+    """A template field: text within `limit` whose syntax parses. Returns the cleaned text. The keystore entries it
+    reads are recorded (`http`: it fills in an HTTP request, where a secret one may be used)."""
+    from app.iris_engine.keystore import template_refs
     from app.iris_engine.webhooks.render import RenderError
     from app.iris_engine.webhooks.render import check_syntax
     if value is None:
@@ -94,6 +100,12 @@ def _template(problems, value, node, field, limit, label, required=False):
         check_syntax(value, label.lower())
     except RenderError as e:
         problems.error(str(e), node, field)
+        return value
+    names, problem = template_refs(value)
+    if problem:
+        problems.error('%s: %s' % (label, problem), node, field)
+    for name in names:
+        problems.ref(node, field, name, http)
     return value
 
 
@@ -563,12 +575,17 @@ def _one_line(value):
 
 def _secret_value(problems, node_id, value, field, label):
     """A secret as the business layer stored it (sealed) or as the editor shows it (masked): only its presence and
-    type are checked here."""
+    type are checked here. `{{ key('NAME') }}` alone names a keystore entry instead (stored as written)."""
+    from app.iris_engine.keystore import ref_name
     if value is None or value == '':
         return ''
     if not isinstance(value, str) or len(value) > wv.VALUE_MAX * 4:
         problems.error('%s must be text.' % label, node_id, field)
         return ''
+    name = ref_name(value)
+    if name:
+        problems.ref(node_id, field, name, True)
+        return value.strip()
     return value
 
 
@@ -613,7 +630,7 @@ def _http_headers(problems, node_id, headers):
                 problems.incomplete('Enter the value of %s.' % name, node_id, where + '.value')
         else:
             value = _template(problems, header.get('value'), node_id, where + '.value', wv.VALUE_MAX,
-                              'The value of %s' % name)
+                              'The value of %s' % name, http=True)
             if not _one_line(value):
                 problems.error('The value of %s holds a line break.' % name, node_id, where + '.value')
                 value = ' '.join(value.split())
@@ -628,7 +645,7 @@ def _http(problems, node_id, config):
     if method not in wv.METHODS:
         problems.error('The method is one of %s.' % ', '.join(wv.METHODS), node_id, 'method')
         method = 'GET'
-    url = _template(problems, config.get('url'), node_id, 'url', wv.URL_MAX, 'The address', required=True)
+    url = _template(problems, config.get('url'), node_id, 'url', wv.URL_MAX, 'The address', required=True, http=True)
     if url.strip():
         if not _one_line(url):
             problems.error('The address holds a line break.', node_id, 'url')
@@ -638,7 +655,7 @@ def _http(problems, node_id, config):
             except RenderError as e:
                 problems.error(str(e), node_id, 'url')
     headers = _http_headers(problems, node_id, config.get('headers'))
-    body = _template(problems, config.get('body'), node_id, 'body', wv.TEMPLATE_MAX, 'The body')
+    body = _template(problems, config.get('body'), node_id, 'body', wv.TEMPLATE_MAX, 'The body', http=True)
     content_type = _text(problems, config.get('content_type'), node_id, 'content_type', wv.CONTENT_TYPE_MAX,
                          'The content type') or wv.DEFAULT_CONTENT_TYPE
     if not _one_line(content_type):
@@ -752,8 +769,9 @@ def _has_cycle(ids, out_edges, edges):
     return taken != len(ids)
 
 
-def check(graph):
-    """(the graph as stored, problems). Raises GraphError when it is not a graph at all."""
+def check(graph, refs=None):
+    """(the graph as stored, problems). Raises GraphError when it is not a graph at all. `refs`, a list, receives
+    every keystore entry the graph reads: {node, field, name, http} (business/ai_workflows.py judges them)."""
     if not isinstance(graph, dict) or not isinstance(graph.get('nodes', []), list) \
             or not isinstance(graph.get('edges', []), list):
         raise GraphError('A workflow graph is an object with a list of nodes and a list of edges.')
@@ -855,6 +873,8 @@ def check(graph):
     out = {'format': aw.FORMAT, 'nodes': nodes, 'edges': edges}
     if graph.get('direction') == aw.DIRECTION_STORED:       # how the canvas lays it out; left to right is not stored
         out['direction'] = aw.DIRECTION_STORED
+    if refs is not None:
+        refs.extend(problems.refs)
     return out, problems.items
 
 

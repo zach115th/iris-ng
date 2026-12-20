@@ -126,6 +126,11 @@
       "title": "JSON guide",
       "text": "How a workflow is written as JSON, built from what this server accepts: the file, the graph, every node with its ports, settings and output, the events and schedules, the suggestion actions, what a template can read, the limits, and one complete example. Copy takes it as Markdown, to write a workflow by hand or with another tool; Import reads the result.",
       "aka": ["format", "schema", "documentation", "reference"]
+    },
+    "ai_workflows.keystore": {
+      "title": "Keystore",
+      "text": "Values workflows and webhooks read by name: write {{ key('NAME') }} where the value goes, and IRIS fills it in when the request is made.\n\nA secret entry is stored encrypted, never shown again, masked in run logs, and fills in only an HTTP request: a workflow's HTTP request node or a webhook. A plain entry works in any template.\n\nA personal entry is yours: only workflows you own use it. A server administrator adds shared entries, used by every webhook and by every workflow or only those whose owner is in chosen groups. Allowed hosts limit where an entry may be sent.",
+      "aka": ["api key", "secret", "token", "credential", "key()", "vault"]
     }
   }
 }

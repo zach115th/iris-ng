@@ -340,16 +340,20 @@ def drive(run_id):
 
 
 def _run_node(run, p, node, step, queue):
+    from app.iris_engine import keystore as ks
     started = time.monotonic()
     error = None
+    keys = ks.Keys.for_workflow(run.workflow_id)            # what key('NAME') gives this node (its owner's keystore)
     try:
-        port, output = RUNNERS[node['type']](node, run, run.context or {})
+        with ks.bound(keys):
+            port, output = RUNNERS[node['type']](node, run, run.context or {})
     except st.StepError as e:
         port, output, error = None, None, str(e)
     except Exception as e:  # noqa: BLE001 - a node's own failure ends the run, never the worker
         db.session.rollback()
         log.exception(f'ai workflows: node {node["id"]} of run {run.id} failed')
         port, output, error = None, None, 'The node failed (%s).' % e.__class__.__name__
+    keys.touch()
     elapsed = time.monotonic() - started
     if not _still_running(run):
         _interrupt(step, 'The run was cancelled while this step ran.')
@@ -631,10 +635,14 @@ def run_ai_step(run_id, step_id):
     if client is None:
         return _finish_ai(run_id, step_id, error='No AI backend is configured (Server settings -> AI backends).')
     system_prompt = _system_prompt()
+    from app.iris_engine import keystore as ks
+    keys = ks.Keys.for_workflow(run.workflow_id)
     try:
-        messages, _size = st.ai_messages(node, run.context or {}, system_prompt)
+        with ks.bound(keys):
+            messages, _size = st.ai_messages(node, run.context or {}, system_prompt)
     except st.StepError as e:
         return _finish_ai(run_id, step_id, error=str(e))
+    keys.touch()
     step.ai_request = st.snapshot(messages)
     step.model = client.model
     step.prompt_id = prompt_stamp(aw.PROMPT_ID, system_prompt, aw.PROMPT_KEY)

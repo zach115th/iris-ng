@@ -42,6 +42,7 @@ from sqlalchemy import select
 from app import db
 from app.business.ai_workflows import WorkflowError
 from app.business.ai_workflows import _user_names
+from app.business.ai_workflows import key_uses
 from app.models import ai_workflow_vocab as aw
 from app.models.models import AiWorkflow
 from app.models.models import AiWorkflowShare
@@ -190,7 +191,8 @@ def _whole(value):
 
 def save_sharing(w, body, user_id, is_admin):
     """Change who may open the workflow. Returns {owner: (before, after) or None, shared: whether what every builder
-    may do or the groups changed}. Everything is checked before anything is written."""
+    may do or the groups changed, switched_off: a workflow that reads the keystore was switched off as it changed hands
+    (it reads its new owner's entries from then on)}. Everything is checked before anything is written."""
     if not isinstance(body, dict):
         raise WorkflowError('The body must be a JSON object.')
     builders_access = body.get('builders', w.builders_access)
@@ -238,7 +240,11 @@ def save_sharing(w, body, user_id, is_admin):
         elif row.can_edit != can_edit:
             row.can_edit = can_edit
     w.builders_access = builders_access
+    switched_off = False
     if owner is not None:
         w.owner_id = owner[1]
+        if w.is_enabled and key_uses(w.graph)[0]:
+            # it reads its new owner's keystore only once they save it or switch it back on (keystore_owner_id)
+            w.is_enabled, w.schedule_next_at, switched_off = False, None, True
     db.session.commit()
-    return {'owner': owner, 'shared': shared}
+    return {'owner': owner, 'shared': shared, 'switched_off': switched_off}

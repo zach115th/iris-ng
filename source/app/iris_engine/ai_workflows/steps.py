@@ -45,12 +45,15 @@ def template_values(context):
 
 
 def render(template, context, what, limit=RENDER_MAX):
+    """A template outside an HTTP request: `key('NAME')` gives a plain keystore entry, never a secret one (the engine
+    binds the workflow's keystore to the node it runs - iris_engine/keystore.py)."""
+    from app.iris_engine import keystore as ks
     from app.iris_engine.webhooks.render import RenderError
     from app.iris_engine.webhooks.render import render_text
     if not template:
         return ''
     try:
-        return render_text(template, template_values(context), limit=limit, what=what)
+        return render_text(template, dict(template_values(context), key=ks.plain_function()), limit=limit, what=what)
     except RenderError as e:
         raise StepError(str(e)) from e
 

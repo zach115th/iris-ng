@@ -81,18 +81,21 @@ def _failure(error, retry):
 
 def attempt(webhook, delivery_uuid, payload, proxies_of=None):
     """Build and send one request. Returns (Result, the log's view of the request or None); never raises."""
+    from app.iris_engine.keystore import Keys
     view = None
+    keys = Keys.for_webhooks()
     try:
         spec = render.spec_of(webhook)
-        prepared = render.prepare(spec, payload, str(delivery_uuid))
+        prepared = render.prepare(spec, payload, str(delivery_uuid), keys=keys)
         view = prepared.view
         result = sender.send(prepared, webhook.timeout_seconds, webhook.verify_tls,
-                             sender.proxies_for(prepared.url, webhook.use_proxy, proxies_of), render.secrets_of(spec))
+                             sender.proxies_for(prepared.url, webhook.use_proxy, proxies_of), prepared.secrets)
+        keys.touch()
         return result, view
     except SecretUnreadable:
         return _failure(SECRET_ERROR, True), view
-    except render.RenderError as e:
-        return _failure(str(e), False), view
+    except render.RenderError as e:     # a keystore entry missing, unreadable or not allowed there waits as a secret does
+        return _failure(str(e), render.keystore_problem(e)), view
     except Exception as e:  # noqa: BLE001 - one event must not stop the ones behind it
         log.exception('webhooks: a request could not be built or sent')
         return _failure('The request could not be built (%s).' % e.__class__.__name__, False), view

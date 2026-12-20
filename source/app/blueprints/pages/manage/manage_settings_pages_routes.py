@@ -188,6 +188,22 @@ def manage_ai_workflows_view_route(caseid, url_redir) -> Union[str, Response]:
     return render_template('manage_ai_workflows.html', form=FlaskForm(), page=page)
 
 
+@manage_settings_pages_blueprint.route('/manage/ai-keystore', methods=['GET'])
+@ac_requires(Permissions.ai_workflows_manage, Permissions.server_administrator, no_cid_required=True)
+def manage_ai_keystore_view_route(caseid, url_redir) -> Union[str, Response]:
+    """iris-ng 2026-12-19: the keystore - values workflows and webhooks read as {{ key('NAME') }}, drawn by
+    manage.ai_keystore.js from /api/v2/manage/ai-keystore. The rows and what the viewer may do are in the page."""
+    if url_redir:
+        return redirect(url_for('manage_settings_pages.manage_ai_keystore_view_route', cid=caseid))
+
+    from flask_login import current_user
+    from app.business import ai_keystore as aks
+    from app.iris_engine.access_control.utils import ac_current_user_has_permission
+    admin = bool(ac_current_user_has_permission(Permissions.server_administrator))
+    page = dict(aks.page_data(current_user.id, admin), entries=aks.list_rows(current_user.id, admin))
+    return render_template('manage_ai_keystore.html', form=FlaskForm(), page=page)
+
+
 @manage_settings_pages_blueprint.route('/manage/war-room-teams', methods=['GET'])
 @ac_requires(Permissions.server_administrator, no_cid_required=True)
 def manage_war_room_teams_view_route(caseid, url_redir) -> Union[str, Response]:

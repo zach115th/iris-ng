@@ -62,7 +62,8 @@ _SECRET_NAME = re.compile(r'(key|token|secret|sig|signature|password|pass|pwd|co
 # One value of a webhook with its secrets opened. `query` / `headers` = [(name, value, is_secret)].
 Spec = namedtuple('Spec', 'method url query headers auth_type auth_username auth_secret signing_secret body_mode '
                           'body_template content_type')
-Prepared = namedtuple('Prepared', 'method url headers body view')
+# `secrets`: what the log must not show, the keystore's values included (None: secrets_of(spec) alone).
+Prepared = namedtuple('Prepared', 'method url headers body view secrets', defaults=(None,))
 
 
 class RenderError(Exception):
@@ -172,7 +173,14 @@ def _problem(e):
 
 
 def render_text(template, values, env=_TEXT, limit=wv.RENDERED_MAX, what='body'):
-    """A template rendered as text, bounded in size and time."""
+    """A template rendered as text, bounded in size and time. Where `key` is offered, the template calls it only as a
+    whole `{{ key('NAME') }}` (iris_engine/keystore.py; checked when it was saved, and here again for a template saved
+    before that rule)."""
+    if 'key' in values and isinstance(template, str) and 'key' in template:
+        from app.iris_engine.keystore import template_refs
+        problem = template_refs(template)[1]
+        if problem:
+            raise RenderError('The %s template: %s' % (what, problem))
     started, size, out = time.monotonic(), 0, []
     try:
         for chunk in env.from_string(template).generate(values):
@@ -241,7 +249,7 @@ def render_body(spec, values):
     if spec.body_mode == 'none' or spec.method in wv.BODYLESS_METHODS:
         return None
     if spec.body_mode == 'event':
-        event = {k: v for k, v in values.items() if not k.startswith('summary_')}
+        event = {k: v for k, v in values.items() if not k.startswith('summary_') and k != 'key'}
         return _dumps(event)
     template = spec.body_template or ''
     report = (values.get('data') or {}).get('file') if isinstance(values.get('data'), dict) else None
@@ -306,15 +314,52 @@ def mask_url(url, secret_names=()):
 
 # ------------------------------------------------------------------------------ the request
 
+def open_secret(value):
+    """A stored secret field opened: sealed text unsealed, `{{ key('NAME') }}` (stored as written) left for
+    `resolve_secrets`. Raises SecretUnreadable."""
+    from app.iris_engine.keystore import ref_name
+    return value if ref_name(value) else unseal(value)
+
+
 def spec_of(webhook):
     """A `webhook` row with its secrets opened. Raises SecretUnreadable."""
     def pairs(items):
-        return [(p['name'], unseal(p['value']) if p.get('secret') else p.get('value') or '', bool(p.get('secret')))
-                for p in items or []]
+        return [(p['name'], open_secret(p['value']) if p.get('secret') else p.get('value') or '',
+                 bool(p.get('secret'))) for p in items or []]
     return Spec(webhook.method, webhook.url, pairs(webhook.query_values), pairs(webhook.headers), webhook.auth_type,
-                webhook.auth_username, unseal(webhook.auth_secret) if webhook.auth_secret else None,
-                unseal(webhook.signing_secret) if webhook.signing_secret else None, webhook.body_mode,
+                webhook.auth_username, open_secret(webhook.auth_secret) if webhook.auth_secret else None,
+                open_secret(webhook.signing_secret) if webhook.signing_secret else None, webhook.body_mode,
                 webhook.body_template, webhook.content_type)
+
+
+def resolve_secrets(spec, keys):
+    """The spec with each secret field that is `{{ key('NAME') }}` replaced by the entry's value. Raises
+    RenderError (its cause the KeystoreError)."""
+    from app.iris_engine.keystore import KeystoreError
+    try:
+        def pairs(items):
+            return [(n, keys.resolve(v) if secret else v, secret) for n, v, secret in items]
+        return spec._replace(query=pairs(spec.query), headers=pairs(spec.headers),
+                             auth_secret=keys.resolve(spec.auth_secret) if spec.auth_secret else spec.auth_secret,
+                             signing_secret=keys.resolve(spec.signing_secret) if spec.signing_secret
+                             else spec.signing_secret)
+    except KeystoreError as e:
+        raise RenderError(str(e)) from e
+
+
+def check_keys_host(keys, url):
+    """RenderError when an entry given for this request does not allow its host."""
+    from app.iris_engine.keystore import KeystoreError
+    try:
+        keys.check_host(url)
+    except KeystoreError as e:
+        raise RenderError(str(e)) from e
+
+
+def keystore_problem(e):
+    """Whether a RenderError came from the keystore (an entry missing, unreadable or not allowed there)."""
+    from app.iris_engine.keystore import KeystoreError
+    return isinstance(getattr(e, '__cause__', None), KeystoreError)
 
 
 def secrets_of(spec):
@@ -337,9 +382,14 @@ def signature(secret, timestamp, body):
                                 hashlib.sha256).hexdigest()
 
 
-def prepare(spec, payload, delivery_id, now=None):
-    """The request for one event. Raises RenderError."""
-    values = context(payload, delivery_id)
+def prepare(spec, payload, delivery_id, now=None, keys=None):
+    """The request for one event. Raises RenderError. `keys`: the keystore as webhooks read it (its own when not
+    given); the request may go only to a host every entry it used allows."""
+    if keys is None:
+        from app.iris_engine.keystore import Keys
+        keys = Keys.for_webhooks()
+    spec = resolve_secrets(spec, keys)
+    values = dict(context(payload, delivery_id), key=keys.function(True))
     url = build_url(spec, values)
     text = render_body(spec, values)
     body = text.encode('utf-8') if text is not None else None
@@ -370,8 +420,9 @@ def prepare(spec, payload, delivery_id, now=None):
     if spec.signing_secret:
         headers['X-IRIS-Signature'] = signature(spec.signing_secret, timestamp, body)
     headers = {k: v.encode('latin-1', 'replace').decode('latin-1') for k, v in headers.items()}
+    check_keys_host(keys, url)
 
-    secrets = secrets_of(spec)
+    secrets = sorted(set(secrets_of(spec)) | set(keys.masks()), key=len, reverse=True)
     shown = text
     report = (payload.get('data') or {}).get('file') if isinstance(payload.get('data'), dict) else None
     if shown and isinstance(report, str) and report:
@@ -380,10 +431,11 @@ def prepare(spec, payload, delivery_id, now=None):
         shown = hide(shown, secrets)
     view = {
         'method': spec.method,
-        'url': hide(mask_url(url, {n for n, _v, secret in spec.query if secret}), secrets),
+        # a secret first (a keystore entry can sit in the path), then what merely looks like a key
+        'url': hide(mask_url(hide(url, secrets), {n for n, _v, secret in spec.query if secret}), secrets),
         'headers': {k: MASK if k.lower() in hidden else hide(v, secrets) for k, v in headers.items()},
         'body': shown if shown is None else shown[:wv.LOG_BODY_MAX],
         'body_cut': bool(shown) and len(shown) > wv.LOG_BODY_MAX,
         'body_bytes': len(body) if body is not None else 0,
     }
-    return Prepared(spec.method, url, headers, body, view)
+    return Prepared(spec.method, url, headers, body, view, secrets)

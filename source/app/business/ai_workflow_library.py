@@ -42,16 +42,18 @@ from app.models.models import AiWorkflowLibrary
 
 
 def without_secrets(graph):
-    """A copy of a stored graph with each HTTP request's password and secret header values emptied."""
+    """A copy of a stored graph with each HTTP request's password and secret header values emptied; a keystore
+    reference (`{{ key('NAME') }}`) is kept - it names an entry, never holds a value."""
+    from app.iris_engine.keystore import ref_name
     g = copy.deepcopy(graph) if isinstance(graph, dict) else {}
     for node in g.get('nodes') or []:
         if not isinstance(node, dict) or node.get('type') != 'http' or not isinstance(node.get('config'), dict):
             continue
         config = node['config']
-        if 'password' in config:
+        if 'password' in config and not ref_name(config.get('password')):
             config['password'] = ''
         for h in config.get('headers') or []:
-            if isinstance(h, dict) and h.get('secret') is True:
+            if isinstance(h, dict) and h.get('secret') is True and not ref_name(h.get('value')):
                 h['value'] = ''
     return g
 

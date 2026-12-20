@@ -33,6 +33,15 @@ An HTTP request node's secrets (a header marked secret, the password or token) a
 checked and stored (`iris_engine/webhooks/secret_box.py`), and never sent back: the API shows a stored one as the mask,
 and a save that sends the mask or nothing keeps what is stored for the same node and name. A version's graph keeps
 them sealed, so a restore keeps them. The trigger's schedule is copied to the workflow with the time it fires next.
+
+The keystore (iris_engine/keystore.py, since 2026-12-19): a secret field may hold `{{ key('NAME') }}` alone - stored and
+shown as written, never sealed - and any template may call `key('NAME')`. Each check judges those against the keystore
+of the workflow's OWNER (the entries a run will read): an entry it may not use, or one whose allowed hosts leave out
+the request's host, makes the graph incomplete; a secret entry outside an HTTP request is an error. Only the owner adds
+a `key()` to a workflow, moves an HTTP request that holds one to another address or turns its TLS check off
+(`_guard_keys`): anybody else who may edit it would otherwise spend the owner's entries. For the same reason a workflow
+handed to a new owner reads no entry until that owner saves it or switches it on (`keystore_owner_id`,
+`keystore_reader`).
 """
 
 import datetime
@@ -46,6 +55,7 @@ from sqlalchemy import text as sa_text
 from sqlalchemy.exc import IntegrityError
 
 from app import db
+from app.iris_engine import keystore as ks
 from app.iris_engine.ai_workflows import engine
 from app.iris_engine.ai_workflows import graph as gr
 from app.iris_engine.ai_workflows import schedule as sc
@@ -207,6 +217,8 @@ def _sealed(value, stored, label):
     if not isinstance(value, str):
         return value                                    # the check refuses it
     value = value.strip()
+    if ks.ref_name(value):
+        return value                                    # {{ key('NAME') }}: read from the keystore at each request
     if len(value) > wv.VALUE_MAX:
         raise WorkflowError('%s is longer than %d characters.' % (label, wv.VALUE_MAX), field='graph')
     if any(ord(c) < 32 or ord(c) == 127 for c in value):
@@ -241,8 +253,16 @@ def seal_secrets(graph, stored_graph=None):
     return dict(graph, nodes=nodes)
 
 
+def _shown(value, mask):
+    """A stored secret field as the API shows it: `{{ key('NAME') }}` as written, a sealed value as the mask."""
+    if not value:
+        return ''
+    return value if ks.ref_name(value) else mask
+
+
 def masked(graph):
-    """A stored graph as the API shows it: each secret as the mask when there is one, else empty."""
+    """A stored graph as the API shows it: each secret as the mask when there is one, else empty; a keystore
+    reference as written."""
     if not isinstance(graph, dict) or not isinstance(graph.get('nodes'), list):
         return graph
     mask = _mask()
@@ -252,10 +272,10 @@ def masked(graph):
             nodes.append(node)
             continue
         config = dict(node['config'])
-        config['headers'] = [dict(h, value=mask if h.get('value') else '') if isinstance(h, dict) and h.get('secret')
+        config['headers'] = [dict(h, value=_shown(h.get('value'), mask)) if isinstance(h, dict) and h.get('secret')
                              else h for h in config.get('headers') or []]
         if 'password' in config:
-            config['password'] = mask if config.get('password') else ''
+            config['password'] = _shown(config.get('password'), mask)
         nodes.append(dict(node, config=config))
     return dict(graph, nodes=nodes)
 
@@ -265,7 +285,7 @@ def _unreadable_secrets(graph):
     from app.iris_engine.webhooks.secret_box import readable
     out = []
     for (node_id, *what), value in _stored_secrets(graph).items():
-        if not readable(value):
+        if not ks.ref_name(value) and not readable(value):
             label = 'the password or token' if what == ['password'] else 'the value of the header %s' % what[1]
             out.append({'level': 'incomplete', 'node': node_id, 'field': 'password' if what == ['password'] else
                         'headers', 'message': 'The server can no longer read %s (its key changed): enter it again.'
@@ -312,11 +332,120 @@ def _user_problems(graph):
             for n in gr.nodes_of(graph, 'notify') for uid in n['config'].get('users') or [] if uid not in active]
 
 
-def check_graph(raw, workflow_id=None):
+def _http_hosts(graph):
+    """{HTTP node id: the host of its address} (an address the check refused is left out)."""
+    from urllib.parse import urlsplit
+    from app.iris_engine.webhooks.render import RenderError
+    from app.iris_engine.webhooks.render import split_url
+    out = {}
+    for n in gr.nodes_of(graph, 'http'):
+        try:
+            out[n['id']] = urlsplit(split_url(n['config'].get('url') or '')[0]).hostname
+        except (RenderError, ValueError):
+            continue
+    return out
+
+
+HANDED = object()          # a workflow its owner has not saved or switched on since it was handed to them
+
+
+def keystore_reader(w, user_id=None):
+    """Whose keystore a stored workflow reads: its owner's once they saved it or switched it on since it became
+    theirs - a save or a switch by the owner (`user_id`) is that -, HANDED otherwise."""
+    if user_id is not None and user_id == w.owner_id:
+        return w.owner_id
+    return w.owner_id if w.keystore_owner_id == w.owner_id else HANDED
+
+
+def _keystore_problems(graph, refs, owner_id):
+    """What the keystore says of the `key('NAME')` a graph reads, for a workflow owned by `owner_id` (see the
+    module's text; HANDED: none can be read)."""
+    if not refs:
+        return []
+    if owner_id is HANDED:
+        out, seen = [], set()
+        for r in refs:
+            if (r['node'], r['field'], r['name']) not in seen:
+                seen.add((r['node'], r['field'], r['name']))
+                out.append({'level': 'incomplete', 'node': r['node'], 'field': r['field'],
+                            'message': ks.HANDED % r['name']})
+        return out
+    entries = ks.entries_for(owner_id)
+    hosts = _http_hosts(graph)
+    out, seen = [], set()
+    for r in refs:
+        if (r['node'], r['field'], r['name']) in seen:
+            continue
+        seen.add((r['node'], r['field'], r['name']))
+        entry = entries.get(r['name'])
+        if entry is None:
+            out.append({'level': 'incomplete', 'node': r['node'], 'field': r['field'], 'message': (
+                'No keystore entry %s that this workflow may use: a personal entry of its owner, or a shared one '
+                '(Settings -> AI -> Keystore).' % r['name'])})
+        elif entry.is_secret and not r['http']:
+            out.append({'level': 'error', 'node': r['node'], 'field': r['field'],
+                        'message': ks.NOT_HERE % r['name']})
+        elif r['http'] and entry.allowed_hosts and hosts.get(r['node']) \
+                and not any(ks.host_matches(hosts[r['node']], p) for p in entry.allowed_hosts):
+            out.append({'level': 'incomplete', 'node': r['node'], 'field': r['field'], 'message': (
+                'The keystore entry %s may not be sent to %s: its allowed hosts are %s.'
+                % (r['name'], hosts[r['node']], ', '.join(entry.allowed_hosts[:5])
+                   + (' and more' if len(entry.allowed_hosts) > 5 else '')))})
+    return out
+
+
+def key_uses(graph):
+    """({(node id, NAME)} every keystore entry a graph reads, {HTTP node id: (its scheme and host, whether it checks
+    the receiver's TLS certificate)} of each request that reads one). An unreadable graph reads nothing."""
+    from app.iris_engine.webhooks.render import RenderError
+    from app.iris_engine.webhooks.render import split_url
+    refs = []
+    try:
+        gr.check(graph or {}, refs)
+    except gr.GraphError:
+        return set(), {}
+    uses = {(r['node'], r['name']) for r in refs}
+    origins = {}
+    for n in gr.nodes_of(graph or {}, 'http'):
+        if any(node == n.get('id') for node, _name in uses):
+            verify = n['config'].get('verify_tls', True) is not False if isinstance(n.get('config'), dict) else True
+            try:
+                origins[n['id']] = (split_url(n['config'].get('url') or '')[0].lower(), verify)
+            except (RenderError, AttributeError, TypeError):
+                origins[n['id']] = (None, verify)
+    return uses, origins
+
+
+KEYS_OWNER_ONLY = ("Only the owner of this workflow adds a keystore entry to it (key('NAME')), sends a request that "
+                   "reads one to another address or stops checking its receiver's certificate: the workflow reads its "
+                   "owner's keystore.")
+
+
+def _guard_keys(stored_graph, new_graph):
+    """For a save by anybody but the owner: no `key('NAME')` the stored graph does not read already, and no HTTP
+    request that reads one sent to another scheme or host, or no longer checking the receiver's TLS certificate."""
+    before, origins_before = key_uses(stored_graph)
+    after, origins_after = key_uses(new_graph)
+    added = sorted(after - before)
+    if added:
+        raise WorkflowError(KEYS_OWNER_ONLY + ' (%s in %s)' % (added[0][1], added[0][0]), 403, 'graph')
+    for node_id, (origin, verify) in sorted(origins_after.items()):
+        was_origin, was_verify = origins_before.get(node_id, (None, True))
+        if origin != was_origin:
+            raise WorkflowError(KEYS_OWNER_ONLY + ' (the address of %s)' % node_id, 403, 'graph')
+        if was_verify and not verify:
+            raise WorkflowError(KEYS_OWNER_ONLY + ' (the certificate check of %s)' % node_id, 403, 'graph')
+
+
+def check_graph(raw, workflow_id=None, owner_id=None):
     """`graph.check` and what only the database can say: the workflows a Run workflow node names, the people a
-    Notify node names. Raises GraphError as `graph.check` does."""
-    graph, problems = gr.check(raw)
-    return graph, problems + _call_problems(graph, workflow_id) + _user_problems(graph)
+    Notify node names, the keystore entries it reads (as the workflow's owner, `owner_id`, may use them; HANDED: as a
+    workflow its owner has not saved since it was handed to them - `keystore_reader`). Raises GraphError as
+    `graph.check` does."""
+    refs = []
+    graph, problems = gr.check(raw, refs)
+    return graph, (problems + _call_problems(graph, workflow_id) + _user_problems(graph)
+                   + _keystore_problems(graph, refs, owner_id))
 
 
 # ------------------------------------------------------------------------------ settings (Server settings' part)
@@ -435,7 +564,7 @@ def list_rows(user_id, is_admin):
 
 def detail(w, access=None):
     out = row(w, access=access)
-    _graph, problems = check_graph(w.graph or {}, w.id)
+    _graph, problems = check_graph(w.graph or {}, w.id, keystore_reader(w))
     out['graph'] = masked(w.graph)
     out['problems'] = problems + _unreadable_secrets(w.graph)
     return out
@@ -478,10 +607,11 @@ def _flag(body, key, default, label):
     return value
 
 
-def clean(body, stored=None, sealed=False):
+def clean(body, stored=None, sealed=False, owner_id=None):
     """The workflow's settings and checked graph from a request body; raises WorkflowError. Returns (values,
     problems): a graph with errors is refused here, an incomplete one is kept. `sealed`: the graph's secrets are sealed
-    already (a version restored)."""
+    already (a version restored). `owner_id`: for a new workflow its maker, whose keystore it reads; for a stored one
+    the user saving it (see `keystore_reader`)."""
     if not isinstance(body, dict):
         raise WorkflowError('The body must be a JSON object.')
     keep = stored is not None
@@ -507,18 +637,19 @@ def clean(body, stored=None, sealed=False):
         from app.business.ai_workflow_categories import category_id_of
         values['category_id'] = category_id_of(body.get('category_id'))
     workflow_id = stored.id if keep else None
+    owner = keystore_reader(stored, owner_id) if keep else owner_id
     if 'graph' in body or not keep:
         raw = body.get('graph') if 'graph' in body else {'nodes': [], 'edges': []}
         if not sealed:
             raw = seal_secrets(raw, stored.graph if keep else None)
-        graph, problems = check_graph(raw, workflow_id)
+        graph, problems = check_graph(raw, workflow_id, owner)
         errors = gr.blocking(problems, 'error')
         if errors:
             raise WorkflowError('The workflow has %d error%s.' % (len(errors), '' if len(errors) == 1 else 's'),
                                 field='graph', problems=problems)
         values['graph'] = graph
     else:
-        values['graph'], problems = check_graph(stored.graph or {}, workflow_id)
+        values['graph'], problems = check_graph(stored.graph or {}, workflow_id, owner)
     events, condition, manual, _label = gr.trigger_of(values['graph'])
     config = gr.trigger_config(values['graph'])
     values.update(trigger_events=events, trigger_condition=condition, manual_enabled=manual,
@@ -581,14 +712,14 @@ def _prune_versions(w):
 def create(body, user_id):
     if db.session.scalar(select(func.count()).select_from(AiWorkflow)) >= aw.WORKFLOWS_MAX:
         raise WorkflowError('There are %d workflows already; delete one first.' % aw.WORKFLOWS_MAX, 409)
-    values, problems = clean(body)
+    values, problems = clean(body, owner_id=user_id)
     if _name_taken(values['name']):
         raise WorkflowError('Another workflow has this name.', 409, 'name')
     on = _flag(body, 'is_enabled', False, '"On"')
     if on:
         _can_run(problems)
     w = AiWorkflow(**values, is_enabled=on, version=1, created_by_id=user_id, owner_id=user_id,
-                   builders_access=aw.BUILDERS_ACCESS_DEFAULT)
+                   keystore_owner_id=user_id, builders_access=aw.BUILDERS_ACCESS_DEFAULT)
     _reschedule(w)
     db.session.add(w)
     db.session.flush()
@@ -601,7 +732,9 @@ def change(w, body, user_id, sealed=False):
     """A save from the editor. The graph, name or description changed = a new version."""
     before = (w.graph, w.name, w.description)
     schedule_before, was_on = w.schedule, w.is_enabled
-    values, problems = clean(body, stored=w, sealed=sealed)
+    values, problems = clean(body, stored=w, sealed=sealed, owner_id=user_id)
+    if user_id != w.owner_id and values['graph'] != w.graph:
+        _guard_keys(w.graph, values['graph'])
     if values['name'].lower() != w.name.lower() and _name_taken(values['name'], w.id):
         raise WorkflowError('Another workflow has this name.', 409, 'name')
     on = _flag(body, 'is_enabled', w.is_enabled, '"On"')
@@ -610,6 +743,8 @@ def change(w, body, user_id, sealed=False):
     for key, value in values.items():
         setattr(w, key, value)
     w.is_enabled = on
+    if user_id is not None and user_id == w.owner_id:
+        w.keystore_owner_id = user_id              # its owner saved it: from now on it reads their keystore
     _reschedule(w, schedule_before, was_on)
     if (w.graph, w.name, w.description) != before:
         w.version += 1
@@ -624,8 +759,10 @@ def change(w, body, user_id, sealed=False):
 def switch(w, on, user_id):
     was_on = w.is_enabled
     if on:
-        _graph, problems = check_graph(w.graph or {}, w.id)
+        _graph, problems = check_graph(w.graph or {}, w.id, keystore_reader(w, user_id))
         _can_run(problems + _unreadable_secrets(w.graph))
+        if user_id is not None and user_id == w.owner_id:
+            w.keystore_owner_id = user_id          # its owner switched it on: from now on it reads their keystore
     w.is_enabled, w.updated_at, w.updated_by_id = on, engine.utcnow(), user_id
     _reschedule(w, w.schedule, was_on)
     _save()
@@ -677,7 +814,7 @@ def restore(w, number, user_id):
     """An older version's graph, name and description become a new version. The workflow keeps its switch unless the
     restored graph cannot run."""
     v = version(w, number)
-    problems = check_graph(v.graph or {}, w.id)[1] + _unreadable_secrets(v.graph)
+    problems = check_graph(v.graph or {}, w.id, keystore_reader(w, user_id))[1] + _unreadable_secrets(v.graph)
     body = {'name': v.name, 'description': v.description, 'graph': v.graph,
             'is_enabled': w.is_enabled and not gr.blocking(problems, 'incomplete')}
     return change(w, body, user_id, sealed=True)

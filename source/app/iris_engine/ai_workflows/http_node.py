@@ -23,7 +23,10 @@ its refused networks, no redirect and the node's timeout. What a webhook adds of
 id, the signature) is not sent.
 
 A secret (a header marked secret, the password or token) is sealed in the stored graph and opened only here; the
-request, the reply and the parsed reply the run keeps show it masked. The node leaves by `ok` on a 2xx answer, else by
+request, the reply and the parsed reply the run keeps show it masked. A secret field may hold `{{ key('NAME') }}` alone
+instead (stored as written), and the address, a header and the body may call `key('NAME')`: the keystore the engine
+bound to this node gives the entry (a secret one only in a request like this), refuses a host the entry does not allow,
+and every form of a secret it gave is masked as well (iris_engine/keystore.py). The node leaves by `ok` on a 2xx answer, else by
 `failed` - a run whose `failed` port is connected to nothing fails (the engine's FAIL_PORTS). A test run sends nothing
 unless its dialog allowed it: the request is built (so a mistake in it shows) and kept, and the node leaves by `ok`.
 """
@@ -47,13 +50,13 @@ SECRET_UNREADABLE = ('A secret of this request cannot be read any more (the serv
 def spec_of(config):
     """The node's request as the webhooks' `Spec`, its secrets opened. Raises StepError when one cannot be read."""
     from app.iris_engine.webhooks.render import Spec
+    from app.iris_engine.webhooks.render import open_secret
     from app.iris_engine.webhooks.secret_box import SecretUnreadable
-    from app.iris_engine.webhooks.secret_box import unseal
     auth = config.get('auth') or 'none'
     try:
-        headers = [(h['name'], unseal(h['value']) if h.get('secret') else h.get('value') or '', bool(h.get('secret')))
-                   for h in config.get('headers') or []]
-        password = unseal(config['password']) if auth != 'none' and config.get('password') else None
+        headers = [(h['name'], open_secret(h['value']) if h.get('secret') else h.get('value') or '',
+                    bool(h.get('secret'))) for h in config.get('headers') or []]
+        password = open_secret(config['password']) if auth != 'none' and config.get('password') else None
     except SecretUnreadable as e:
         raise st.StepError(SECRET_UNREADABLE) from e
     body = config.get('body') or ''
@@ -62,10 +65,16 @@ def spec_of(config):
                 config.get('content_type') or wv.DEFAULT_CONTENT_TYPE)
 
 
-def prepare(spec, values):
-    """(Prepared, secrets). Raises StepError when the address, a header or the body cannot be filled in."""
+def prepare(spec, values, keys=None):
+    """(Prepared, secrets). Raises StepError when the address, a header or the body cannot be filled in, or a keystore
+    entry cannot be given (`keys`: the workflow's keystore; None = key() is not available)."""
+    from app.iris_engine import keystore as ks
     from app.iris_engine.webhooks import render as rd
+    if keys is None:
+        keys = ks.Keys.none()
     try:
+        spec = rd.resolve_secrets(spec, keys)
+        values = dict(values, key=keys.function(True))
         url = rd.build_url(spec, values)
         text = rd.render_body(spec, values)
         version = str(app.config.get('IRIS_VERSION') or '').removeprefix('IRIS-NG-v')
@@ -87,14 +96,15 @@ def prepare(spec, values):
             headers[name] = ' '.join(value.split()) if not secret else value.strip()
             if secret:
                 hidden.add(name.lower())
+        rd.check_keys_host(keys, url)
     except rd.RenderError as e:
         raise st.StepError(str(e)) from e
     headers = {k: v.encode('latin-1', 'replace').decode('latin-1') for k, v in headers.items()}
-    secrets = rd.secrets_of(spec)
+    secrets = sorted(set(rd.secrets_of(spec)) | set(keys.masks()), key=len, reverse=True)
     shown = rd.hide(text, secrets) if text is not None else None
     view = {
         'method': spec.method,
-        'url': rd.hide(rd.mask_url(url), secrets),
+        'url': rd.hide(rd.mask_url(rd.hide(url, secrets)), secrets),     # a secret first, then what looks like a key
         'headers': {k: rd.MASK if k.lower() in hidden else rd.hide(v, secrets) for k, v in headers.items()},
         'body': shown if shown is None else shown[:VIEW_BODY_MAX],
         'body_cut': bool(shown) and len(shown) > VIEW_BODY_MAX,
@@ -124,9 +134,11 @@ def _parsed(reply):
 
 
 def run_http(node, run, context):
+    from app.iris_engine import keystore as ks
     config = node['config']
     spec = spec_of(config)
-    prepared, secrets = prepare(spec, st.template_values(context))
+    keys = ks.current() or ks.Keys.for_workflow(run.workflow_id)
+    prepared, secrets = prepare(spec, st.template_values(context), keys)
     allowed = ((context.get('run') or {}).get('allow_http') is True)
     if run.is_test and not allowed:
         return 'ok', {'sent': False, 'test': True, 'request': prepared.view}

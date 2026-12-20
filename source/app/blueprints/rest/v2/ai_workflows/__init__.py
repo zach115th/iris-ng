@@ -193,7 +193,14 @@ def check_workflow():
     workflow_id = body.get('workflow_id')
     if workflow_id is not None and (not isinstance(workflow_id, int) or isinstance(workflow_id, bool)):
         raise WorkflowError('workflow_id is a workflow number.', field='workflow_id')
-    _graph, problems = awf.check_graph(body.get('graph'), workflow_id)
+    from app.models.models import AiWorkflow
+    owner_id = current_user.id               # a new workflow reads its maker's keystore
+    if workflow_id is not None:
+        w = db.session.get(AiWorkflow, workflow_id)
+        if w is not None and acc.level(w, current_user.id, _is_admin()) is not None:
+            owner_id = awf.keystore_reader(w, current_user.id)  # a stored one its owner's (as a save now would judge
+            # it; one the caller cannot see tells nothing)
+    _graph, problems = awf.check_graph(body.get('graph'), workflow_id, owner_id)
     return response_api_success({'problems': problems})
 
 
@@ -339,9 +346,12 @@ def share_workflow(workflow_id):
         new = done['owner'][1]
         track_activity('handed AI workflow "%s" to %s' % (w.name, awf._user_names([new]).get(new) or 'user #%d' % new),
                        ctx_less=True)
+        if done.get('switched_off'):
+            track_activity('switched AI workflow "%s" off: it reads the keystore of its new owner' % w.name,
+                           ctx_less=True)
     if done['shared']:
         track_activity('changed who may open AI workflow "%s"' % w.name, ctx_less=True)
-    return response_api_success(acc.sharing(w, _is_admin()))
+    return response_api_success(dict(acc.sharing(w, _is_admin()), switched_off=bool(done.get('switched_off'))))
 
 
 # ------------------------------------------------------------------------------ categories

@@ -35,6 +35,7 @@ from app.blueprints.rest.v2.webhooks import webhooks_blueprint
 from app.blueprints.rest.v2.ai_workflows import ai_workflows_blueprint
 from app.blueprints.rest.v2.ai_workflows import ai_workflows_manage_blueprint
 from app.blueprints.rest.v2.ai_suggestions import ai_suggestions_blueprint
+from app.blueprints.rest.v2.ai_keystore import ai_keystore_blueprint
 
 
 # Create root /api/v2 blueprint
@@ -77,3 +78,4 @@ rest_v2_blueprint.register_blueprint(webhooks_blueprint)
 rest_v2_blueprint.register_blueprint(ai_workflows_manage_blueprint)
 rest_v2_blueprint.register_blueprint(ai_workflows_blueprint)
 rest_v2_blueprint.register_blueprint(ai_suggestions_blueprint)
+rest_v2_blueprint.register_blueprint(ai_keystore_blueprint)

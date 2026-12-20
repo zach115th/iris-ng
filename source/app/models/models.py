@@ -3698,6 +3698,9 @@ class AiWorkflow(db.Model):
     updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     category_id = Column(BigInteger, ForeignKey('ai_workflow_category.id', ondelete='SET NULL'), nullable=True)
     owner_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    # whose save last let the graph read the keystore (iris-ng 2026-12-19): a run reads it only while this is the owner,
+    # so a workflow handed to somebody reads nothing of theirs until they save it or switch it on
+    keystore_owner_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     builders_access = Column(String(8), nullable=False, default=_aw.BUILDERS_ACCESS_DEFAULT,
                              server_default=text("'%s'" % _aw.BUILDERS_ACCESS_DEFAULT))
 
@@ -3722,6 +3725,52 @@ class AiWorkflowShare(db.Model):
     can_edit = Column(Boolean, nullable=False, default=False, server_default=text('false'))
     shared_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
     shared_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+
+from app.models import keystore_vocab as _ks  # noqa: E402
+
+
+class AiKeystoreEntry(db.Model):
+    """A value AI workflows and webhooks read as `{{ key('NAME') }}` (iris-ng 2026-12-19; models/keystore_vocab.py).
+
+    `value` is sealed (iris_engine/webhooks/secret_box.py) when `is_secret`, plain text otherwise; a secret never
+    leaves the server again. A personal entry belongs to `owner_id` (CASCADE: it goes with its user) and only the
+    workflows that user owns read it; a shared one (`owner_id` NULL) is a server administrator's, read by every webhook
+    and by every workflow (`every_workflow`) or only by the workflows whose owner is in one of its groups
+    (`ai_keystore_share`; a deleted group narrows it, never widens it). `allowed_hosts`: the hosts an HTTP request
+    carrying it may go to (`*.example.com` = any subdomain; empty = any)."""
+    __tablename__ = 'ai_keystore_entry'
+
+    id = Column(BigInteger, primary_key=True)
+    name = Column(String(_ks.NAME_MAX), nullable=False)
+    value = Column(Text, nullable=False)
+    is_secret = Column(Boolean, nullable=False, default=True, server_default=text('true'))
+    description = Column(Text, nullable=True)
+    scope = Column(String(16), nullable=False, default=_ks.PERSONAL, server_default=text("'%s'" % _ks.PERSONAL))
+    owner_id = Column(BigInteger, ForeignKey('user.id', ondelete='CASCADE'), nullable=True)
+    every_workflow = Column(Boolean, nullable=False, default=False, server_default=text('false'))
+    allowed_hosts = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    last_used_at = Column(DateTime, nullable=True)
+
+    __table_args__ = tuple(CheckConstraint(c, name=n) for n, c in _ks.CHECKS['ai_keystore_entry']) + (
+        Index('uq_ai_keystore_entry_personal', 'owner_id', 'name', unique=True,
+              postgresql_where=text("scope = 'personal'")),
+        Index('uq_ai_keystore_entry_shared', 'name', unique=True, postgresql_where=text("scope = 'shared'")),
+    )
+
+
+class AiKeystoreShare(db.Model):
+    """A group whose members' workflows may read a shared keystore entry that is not for every workflow (iris-ng
+    2026-12-19). Deleting the entry or the group deletes the row (CASCADE); an entry left with no group is read by no
+    workflow (webhooks still read it)."""
+    __tablename__ = 'ai_keystore_share'
+
+    entry_id = Column(BigInteger, ForeignKey('ai_keystore_entry.id', ondelete='CASCADE'), primary_key=True)
+    group_id = Column(BigInteger, ForeignKey('groups.group_id', ondelete='CASCADE'), primary_key=True)
 
 
 class AiWorkflowLibrary(db.Model):

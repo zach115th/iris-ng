@@ -19,7 +19,8 @@
  * drag on it moves the view. Keyboard: Tab goes through the cards, arrows move the chosen ones, Enter opens the panel,
  * Delete removes, Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D, Ctrl+A, Escape. The panel's Connections part
  * connects without a mouse. All text reaches markup through esc(); what the graph decides is IrisWorkflowCore's. The
- * icons are Lucide's (ISC licence, https://lucide.dev): constant markup, never data.
+ * icons are Lucide's (ISC licence, https://lucide.dev): constant markup, never data. A secret field holding a keystore
+ * entry, {{ key('NAME') }} alone, comes back as written and is shown as text (isRef(), since 2026-12-19).
  */
 (function () {
     'use strict';
@@ -814,7 +815,9 @@
             return '<div class="iris-awf-fld"><label for="' + forId + '">' + esc(label) + '</label>' + control +
                 (hint ? '<div class="iris-awf-hint2">' + esc(hint) + '</div>' : '') + '</div>';
         }
-        var TEMPLATE_HINT = 'A template: {{ entity.name }}, {{ nodes.<id>.output.<field> }}, {{ vars.<name> }}, {{ trigger.event }}.';
+        var TEMPLATE_HINT = 'A template: {{ entity.name }}, {{ nodes.<id>.output.<field> }}, {{ vars.<name> }}, {{ trigger.event }}, ' +
+            '{{ key(\'NAME\') }} (a plain keystore entry).';
+        var KEY_HINT = 'Or {{ key(\'NAME\') }} alone: an entry of the keystore (Settings \u2192 AI \u2192 Keystore), read when the request is sent.';
 
         function triggerForm(n, c, pid) {
             var chosen = Array.isArray(c.events) ? c.events : [];
@@ -896,10 +899,19 @@
             html += '<div class="iris-awf-hint2">The run\'s own case or alert is left out; the rest are ranked by what they share. An AI step reads the result as data.</div>';
             return html;
         }
+        /* {{ key('NAME') }} alone: a keystore entry in a secret field, stored as written (the server's keystore.ref_name). */
+        function isRef(v) {
+            var s = String(v == null ? '' : v).trim();
+            if (s.length > 110 || s.slice(0, 2) !== '{{' || s.slice(-2) !== '}}') { return false; }
+            s = s.slice(2, -2).trim();
+            if (s.slice(0, 4) !== 'key(' || s.slice(-1) !== ')') { return false; }
+            s = s.slice(4, -1).trim();
+            return s.length > 2 && (s[0] === "'" || s[0] === '"') && s[s.length - 1] === s[0] && /^[A-Z0-9_]{1,64}$/.test(s.slice(1, -1));
+        }
         function secretInput(id, f, p, value, label) {
             var MASK = (V.http || {}).mask || '';
             var kept = !!value && value === MASK;
-            return '<input type="password" class="form-control form-control-sm" id="' + id + '" data-f="' + esc(f) + '" data-p="' + esc(p) + '" autocomplete="new-password" value="' +
+            return '<input type="' + (isRef(value) ? 'text' : 'password') + '" class="form-control form-control-sm" id="' + id + '" data-f="' + esc(f) + '" data-p="' + esc(p) + '" autocomplete="new-password" value="' +
                 esc(value == null ? '' : value) + '" aria-label="' + esc(label) + '"' + (kept ? ' placeholder="Saved"' : ' placeholder="Not set"') + dis() + '>';
         }
         function httpForm(n, c, pid) {
@@ -925,7 +937,7 @@
                         : inputHtml(id + 'v', b + 'value', p + '.value', h.value, ' aria-label="' + esc('Header ' + (i + 1) + ' value') + '" placeholder="Value (a template)"')) + '</div>';
             });
             html += '</div>' + (ro || hs.length >= (H.headers || 20) ? '' : '<button type="button" class="btn btn-xs btn-outline-secondary" data-add-row="config.headers">+ Header</button>') +
-                '<div class="iris-awf-hint2">A secret value is stored sealed and never shown again; left as it is, the saved value is kept.</div></div>';
+                '<div class="iris-awf-hint2">A secret value is stored sealed and never shown again; left as it is, the saved value is kept. ' + esc(KEY_HINT) + '</div></div>';
             if (!bodyless) {
                 html += row('Body', pid + '-bo', areaHtml(pid + '-bo', 'config.body', 'body', c.body, 5, ' maxlength="' + whole(H.body, 65536) + '"'), TEMPLATE_HINT);
                 html += row('Content type', pid + '-ct', inputHtml(pid + '-ct', 'config.content_type', 'content_type', c.content_type, ' maxlength="200" placeholder="' + esc(H.content_type || 'application/json') + '"'));
@@ -937,7 +949,7 @@
             }
             if (c.auth === 'basic' || c.auth === 'bearer') {
                 html += row(c.auth === 'basic' ? 'Password' : 'Token', pid + '-pw', secretInput(pid + '-pw', 'config.password', 'password', c.password,
-                    c.auth === 'basic' ? 'Password' : 'Token'), 'Stored sealed; left as it is, the saved value is kept.');
+                    c.auth === 'basic' ? 'Password' : 'Token'), 'Stored sealed; left as it is, the saved value is kept. ' + KEY_HINT);
             }
             html += '<div class="iris-awf-fld" data-p="verify_tls">' + checkHtml(pid + '-tls', 'config.verify_tls', 'verify_tls', c.verify_tls !== false,
                 'Check the receiver\'s certificate') + '</div>';
