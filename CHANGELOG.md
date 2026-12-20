@@ -11,6 +11,34 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.51.1] — 2026-12-20
+
+Export and Duplicate keep a keystore reference. No migration (the database head stays `e4c7b1d9f3a8`). Only the app
+image changes (three scripts of the AI workflows page and one help text); the nginx and database images, the chart's
+templates and the guest-portal tunnel agent do not.
+
+### Fixed
+- **AI workflows: Export and Duplicate keep `{{ key('NAME') }}`.** An HTTP request's password or secret header that
+  holds a keystore reference alone was emptied by Export (from the list and from the editor) and by Duplicate, as a
+  typed secret is - 2.51.0's entry says an export keeps it, but only the library did. A reference names an entry and
+  never holds a value: Export and Duplicate now keep it, as the library does, and still leave typed secrets out.
+  Duplicate says secrets were not copied only when one was left out.
+- The workflow editor shows a secret field as a reference only when the server reads it as one (the same length limit
+  and white space).
+- The library's notice, the JSON guide and the HTTP request node's help text say a reference stays.
+
+### Compatibility
+- **Database:** no migration.
+- **API:** unchanged. A file exported by 2.51.0 holds an empty value where a password or secret header held a
+  reference: write the reference again after importing it.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.51.1`, the 2.51.1 images, or chart 1.51.1. No migration from 2.51.0. An install
+  on 2.50.x or earlier takes 2.51.0's migration `e4c7b1d9f3a8` (and the earlier ones its entry names): `update.sh`
+  dumps the database first; with the images or the chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.51.0] — 2026-12-20
 
 The keystore: API keys and other values that AI workflows and webhooks read as `{{ key('NAME') }}`, kept in one place
