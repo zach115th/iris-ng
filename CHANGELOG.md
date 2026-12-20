@@ -11,6 +11,39 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.51.2] — 2026-12-20
+
+Help icons and glossary brought up to date. No migration (the database head stays `e4c7b1d9f3a8`). Only the app image
+changes (fifteen glossary files, two page templates, two scripts and one stylesheet); the nginx and database
+images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Changed
+- **"Learn more" links.** 145 glossary terms gain a link to their wiki section: AI workflows, webhooks,
+  vulnerabilities, asset flags, tutorials, war-room decisions and scope, the alert queue, the case queue, dashboards,
+  search, global tasks, IRIS's address and the AI prompts.
+- **Ten new terms, each with its (i) icon:** in the keystore dialog *Name*, *Secret*, *Scope*, *Which workflows may
+  use it* and *Allowed hosts*; on the Suggestions page the tabs and *Addressed to me*; on the workflows page *Export,
+  Import and Duplicate* (beside Import) and *Versions*; on a webhook's Deliveries tab *Deliveries*. The glossary
+  holds 571 terms.
+- *Workflow templates*, a term that had no icon anywhere, sits in the Library dialog.
+
+### Fixed
+- Eleven help texts named pages under "Manage" that the Settings menu holds since 2.41.0 (Report templates, DIM
+  tasks, Modules, Case objects, Customers, Case templates); the *AI workflows manage* permission's line names
+  Settings -> AI -> Workflows and Keystore.
+- The keystore dialog keeps a label and its help icon on one line.
+
+### Compatibility
+- **Database:** no migration.
+- **API:** unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.51.2`, the 2.51.2 images, or chart 1.51.2. No migration from 2.51.0 or 2.51.1.
+  An install on 2.50.x or earlier takes 2.51.0's migration `e4c7b1d9f3a8` (and the earlier ones its entry names):
+  `update.sh` dumps the database first; with the images or the chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.51.1] — 2026-12-20
 
 Export and Duplicate keep a keystore reference. No migration (the database head stays `e4c7b1d9f3a8`). Only the app
