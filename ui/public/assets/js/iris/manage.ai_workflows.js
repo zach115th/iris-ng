@@ -72,7 +72,7 @@
     }
     function pretty(v) { try { return JSON.stringify(v, null, 2); } catch (e) { return String(v); } }
     function ico(name) { return window.IrisWorkflowEditor && window.IrisWorkflowEditor.icon ? window.IrisWorkflowEditor.icon(name) : ''; }
-    function help(term) { return window.IrisHelp ? window.IrisHelp.icon(term) : ''; }
+    var IrisHelp = window.IrisHelp || {icon: function () { return ''; }};
     /* what the user may do with a workflow (the server's `access`: view, edit or manage); a row not found may do nothing */
     function can(w, at) { return !!w && LEVEL.hasOwnProperty(w.access) && LEVEL[w.access] >= LEVEL[at]; }
     /* the editor's: a workflow not saved yet is the user's own */
@@ -332,7 +332,7 @@
     function catsHtml() {
         var rows = S.rows || [], counts = {}, none = 0;
         rows.forEach(function (w) { var c = num(w.category_id); if (c === null) { none += 1; } else { counts[c] = (counts[c] || 0) + 1; } });
-        var html = '<nav class="iris-awf-panel iris-awf-cats" aria-label="Categories"><div class="iris-awf-catsh"><span>Categories' + help('ai_workflows.categories') +
+        var html = '<nav class="iris-awf-panel iris-awf-cats" aria-label="Categories"><div class="iris-awf-catsh"><span>Categories' + IrisHelp.icon('ai_workflows.categories') +
             '</span>' + ibtn('new', 'New category', 'data-act="cat-add"', 'iris-awf-ib', true) + '</div>' +
             catButton('all', 'All', rows.length, 'workflow') + catButton('none', 'Uncategorised', none, 'folder');
         S.cats.forEach(function (c) {
@@ -359,10 +359,10 @@
     function drawList() {
         closeMenu();
         var html = '<div class="iris-awf-top"><div class="iris-awf-tt"><span class="iris-awf-tile" aria-hidden="true">' + ico('workflow') + '</span><div>' +
-            '<h1 class="iris-awf-h">Workflows' + help('ai_workflows.workflow') + '</h1><p class="iris-awf-muted iris-awf-lead">Graphs of AI steps, HTTP calls, ' +
+            '<h1 class="iris-awf-h">Workflows' + IrisHelp.icon('ai_workflows.workflow') + '</h1><p class="iris-awf-muted iris-awf-lead">Graphs of AI steps, HTTP calls, ' +
             'conditions and analyst questions, fired by events, a schedule or by hand. They suggest; an analyst decides.</p></div></div>' +
             '<div class="iris-awf-acts">' + ibtn('runs', 'Runs', 'data-act="runs-page"') + ibtn('book', 'JSON guide', 'data-act="guide"') +
-            ibtn('library', 'Library', 'data-act="library"') + ibtn('refresh', 'Refresh', 'data-act="refresh"') + ibtn('import', 'Import', 'data-act="import"') +
+            ibtn('library', 'Library', 'data-act="library"') + ibtn('refresh', 'Refresh', 'data-act="refresh"') + ibtn('import', 'Import', 'data-act="import"') + IrisHelp.icon('ai_workflows.export') +
             ibtn('new', 'New workflow', 'data-act="new"', 'btn btn-sm btn-primary iris-awf-btn') +
             '<input type="file" accept=".json,application/json" id="awf-import" hidden aria-label="A workflow file to import"></div></div>' + noticeLine() +
             '<div class="iris-awf-listwrap">' + catsHtml() + '<div class="iris-awf-listmain"><div class="iris-awf-listbar"><div class="iris-awf-find">' + ico('search') +
@@ -567,8 +567,8 @@
     function openLibrary(opener) {
         closeMenu();
         var m = openModal('awf-lib-h', '<div class="iris-awf-dlghead"><h2 class="iris-awf-h2" id="awf-lib-h"><span class="iris-awf-tile is-small" aria-hidden="true">' + ico('library') +
-            '</span>Workflow library' + help('ai_workflows.library') + '</h2>' + ibtn('close', 'Close', 'data-close', 'iris-awf-ib', true) + '</div>' +
-            '<p class="iris-awf-small iris-awf-muted">The built-in templates and the workflows builders published. Add to my workflows opens a copy in the editor, not saved and ' +
+            '</span>Workflow library' + IrisHelp.icon('ai_workflows.library') + '</h2>' + ibtn('close', 'Close', 'data-close', 'iris-awf-ib', true) + '</div>' +
+            '<p class="iris-awf-small iris-awf-muted">The built-in templates' + IrisHelp.icon('ai_workflows.templates') + ' and the workflows builders published. Add to my workflows opens a copy in the editor, not saved and ' +
             'switched off: nothing runs until you save it and switch it on. A published workflow never carries its HTTP passwords or secret headers.</p>' +
             '<div class="iris-awf-libbar"><div class="iris-awf-find">' + ico('search') + '<input type="search" class="form-control form-control-sm" id="awf-lib-q" ' +
             'placeholder="Search the library" aria-label="Search the library" autocomplete="off"></div><div class="iris-awf-libcats" role="group" aria-label="Category"></div></div>' +
@@ -716,7 +716,7 @@
             var entry = res && res.ok ? res.j : null;
             var name = entry ? entry.name : w.name, desc = entry ? (entry.description || '') : (w.description || ''), cat = entry ? entry.category : 'other';
             var max = limits('name') || 128, dmax = limits('description') || 2000;
-            openModal('awf-pub-h', '<h2 class="iris-awf-h2" id="awf-pub-h">' + ico('publish') + (entry ? 'In the library' : 'Publish to the library') + help('ai_workflows.library') + '</h2>' +
+            openModal('awf-pub-h', '<h2 class="iris-awf-h2" id="awf-pub-h">' + ico('publish') + (entry ? 'In the library' : 'Publish to the library') + IrisHelp.icon('ai_workflows.library') + '</h2>' +
                 '<p class="iris-awf-small">' + (entry ? 'Every builder finds this workflow in the library. Publish again to replace the entry with the workflow as saved now.'
                     : 'Every builder will find "' + esc(w.name) + '" in the library and can add a copy of it, as saved now.') +
                 ' Its HTTP passwords and secret header values are left out.' + (entry && entry.published_by ? ' Published by ' + esc(entry.published_by) + '.' : '') + '</p>' +
@@ -1004,7 +1004,7 @@
             (limits('description') || 2000) + '"' + ro + '>' + esc(f.description) + '</textarea></div>' +
             '<div class="iris-awf-fld"><label for="awf-s-category_id">Category</label><select class="form-control form-control-sm" id="awf-s-category_id" data-s="category_id"' + lock + '>' +
             categoryOptions(f.category_id) + '</select><div class="iris-awf-hint2">Where the list files it. Saved with the workflow; it makes no new version.</div></div>' +
-            '<div class="iris-awf-lbl">Limits' + help('ai_workflows.limits') + '</div>' +
+            '<div class="iris-awf-lbl">Limits' + IrisHelp.icon('ai_workflows.limits') + '</div>' +
             '<div class="iris-awf-fld"><label for="awf-s-runs_per_hour">Runs per hour</label><input type="number" class="form-control form-control-sm" id="awf-s-runs_per_hour" data-s="runs_per_hour" min="' +
             r[0] + '" max="' + r[2] + '" step="1" value="' + esc(f.runs_per_hour) + '"' + lock + '><div class="iris-awf-hint2">More are skipped. ' + r[0] + ' to ' + r[2] + '.</div></div>' +
             '<div class="iris-awf-fld"><label for="awf-s-tokens_per_run">AI tokens per run</label><input type="number" class="form-control form-control-sm" id="awf-s-tokens_per_run" data-s="tokens_per_run" min="' +
@@ -1115,7 +1115,7 @@
     }
     function openJson(opener) {
         if (!S.ed) { return; }
-        openModal('awf-json-h', '<div class="iris-awf-dlghead"><h2 class="iris-awf-h2" id="awf-json-h">' + ico('json') + 'JSON' + help('ai_workflows.json') + '</h2>' +
+        openModal('awf-json-h', '<div class="iris-awf-dlghead"><h2 class="iris-awf-h2" id="awf-json-h">' + ico('json') + 'JSON' + IrisHelp.icon('ai_workflows.json') + '</h2>' +
             ibtn('close', 'Close', 'data-close', 'iris-awf-ib', true) + '</div>' +
             '<p class="iris-awf-small">' + esc(edLevel() === 'view' ? 'The workflow as text: its name, settings and graph. It is shared with you to view: copy it, or ' +
                 'export it; Apply is not offered.' : 'The workflow as text: its name, settings and graph. Change it and Apply: IRIS checks it first, and an Apply is ' +
@@ -1197,7 +1197,7 @@
         var box = q('#awf-pane-versions');
         if (S.versions.ed) { S.versions.ed.destroy(); S.versions.ed = null; }
         var rows = S.versions.rows || [];
-        box.innerHTML = '<div class="iris-awf-panel"><table class="iris-awf-table"><thead><tr><th scope="col">Version</th><th scope="col">Name</th><th scope="col">Saved</th>' +
+        box.innerHTML = '<div class="iris-awf-panel"><table class="iris-awf-table"><thead><tr><th scope="col">Version' + IrisHelp.icon('ai_workflows.versions') + '</th><th scope="col">Name</th><th scope="col">Saved</th>' +
             '<th scope="col">By</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>' + rows.map(function (v) {
                 var n = num(v.version);
                 return '<tr data-version="' + n + '"><td>' + esc(n) + (v.current ? ' <span class="iris-awf-chip ok">Current</span>' : '') + '</td><td>' + esc(v.name) + '</td>' +
@@ -1420,7 +1420,7 @@
         S.w = null;
         S.runs = {status: '', wf: '', etype: '', eid: '', rows: null, more: false, open: num(runId), detail: null, timer: null, seq: S.runs.seq + 1};
         S.el.innerHTML = '<div class="iris-awf-top"><div class="iris-awf-tt">' + ibtn('back', 'All workflows', 'data-act="back"', 'iris-awf-ib iris-awf-back', true) +
-            '<span class="iris-awf-tile" aria-hidden="true">' + ico('runs') + '</span><div><h1 class="iris-awf-h">Runs' + help('ai_workflows.runs') + '</h1>' +
+            '<span class="iris-awf-tile" aria-hidden="true">' + ico('runs') + '</span><div><h1 class="iris-awf-h">Runs' + IrisHelp.icon('ai_workflows.runs') + '</h1>' +
             '<p class="iris-awf-muted iris-awf-lead">Every workflow\'s runs, newest first: what started each, on which case or alert, and what each node read, sent and gave back.</p></div></div></div>' +
             '<div class="iris-awf-pane" id="awf-pane-runs" role="region" aria-label="Runs"></div>';
         setAddress();
@@ -1459,9 +1459,9 @@
         closeMenu();
         if (!w || num(w.id) === null) { return; }
         var f = runFacts(w), refusal = realRefusal(f);
-        var m = openModal('awf-test-h', '<h2 class="iris-awf-h2" id="awf-test-h">' + ico('play') + 'Run "' + esc(w.name) + '"' + help('ai_workflows.run') + '</h2>' +
+        var m = openModal('awf-test-h', '<h2 class="iris-awf-h2" id="awf-test-h">' + ico('play') + 'Run "' + esc(w.name) + '"' + IrisHelp.icon('ai_workflows.run') + '</h2>' +
             '<div class="iris-awf-runmode"><label class="iris-awf-active" for="awf-run-test"><input type="checkbox" role="switch" class="iris-awf-switch" id="awf-run-test" checked' +
-            (refusal ? ' disabled aria-describedby="awf-run-why"' : '') + '> Test run</label>' + help('ai_workflows.test_run') +
+            (refusal ? ' disabled aria-describedby="awf-run-why"' : '') + '> Test run</label>' + IrisHelp.icon('ai_workflows.test_run') +
             (refusal ? '<span class="iris-awf-small iris-awf-muted" id="awf-run-why">A run for real is not offered. ' + esc(refusal) + '</span>' : '') + '</div>' +
             '<p class="iris-awf-small" data-run-text>' + esc(RUN_TEXT.test) + '</p>' + testOptions(f) +
             (S.view === 'edit' && dirty() ? '<p class="iris-awf-note">You have unsaved changes: Start saves them first.</p>' : '') +
@@ -1592,7 +1592,7 @@
                 ownerHtml = '<div class="iris-awf-fld"><div class="iris-awf-lbl">Owner</div><div class="iris-awf-ro">' + esc(d.owner || (owner !== null ? 'User #' + owner : 'Nobody')) +
                     '</div><div class="iris-awf-hint2">An administrator can hand it on to another builder.</div></div>';
             }
-            openModal('awf-share-h', '<h2 class="iris-awf-h2" id="awf-share-h">' + ico('users') + 'Share "' + esc(w.name) + '"' + help('ai_workflows.sharing') + '</h2>' +
+            openModal('awf-share-h', '<h2 class="iris-awf-h2" id="awf-share-h">' + ico('users') + 'Share "' + esc(w.name) + '"' + IrisHelp.icon('ai_workflows.sharing') + '</h2>' +
                 '<p class="iris-awf-small">Its owner and the administrators may do everything with it. Who else may open it: every builder, or the groups ' +
                 'below. Runs on cases and alerts, and what they leave there, do not change.</p>' + ownerHtml +
                 '<div class="iris-awf-fld"><label for="awf-sh-builders">Every builder</label><select class="form-control form-control-sm" id="awf-sh-builders">' +
@@ -1680,7 +1680,7 @@
     }
     function openGuide(opener) {
         closeMenu();
-        var m = openModal('awf-guide-h', '<div class="iris-awf-dlghead"><h2 class="iris-awf-h2" id="awf-guide-h">' + ico('book') + 'JSON guide' + help('ai_workflows.guide') + '</h2>' +
+        var m = openModal('awf-guide-h', '<div class="iris-awf-dlghead"><h2 class="iris-awf-h2" id="awf-guide-h">' + ico('book') + 'JSON guide' + IrisHelp.icon('ai_workflows.guide') + '</h2>' +
             ibtn('close', 'Close', 'data-close', 'iris-awf-ib', true) + '</div>' +
             '<p class="iris-awf-small iris-awf-muted">How a workflow is written as a file, for Import or for an AI asked to write one. Every name and limit below is what ' +
             'this IRIS checks. Copy puts the whole guide on the clipboard as Markdown.</p>' +

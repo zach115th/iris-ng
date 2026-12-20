@@ -9,7 +9,8 @@
         "detection",
         "alert queue",
         "triage"
-      ]
+      ],
+      "wiki": "Alerts"
     },
     "alert.filters": {
       "title": "Alert filters",
@@ -18,7 +19,8 @@
         "search",
         "filter",
         "query"
-      ]
+      ],
+      "wiki": "Alerts#the-filter-panel"
     },
     "alert.search": {
       "title": "Searching alerts",
@@ -54,7 +56,8 @@
         "query language",
         "is:open",
         "owner:me"
-      ]
+      ],
+      "wiki": "Alerts#searching"
     },
     "alert.views": {
       "title": "Alert views",
@@ -78,7 +81,8 @@
         "kanban",
         "split view",
         "triage"
-      ]
+      ],
+      "wiki": "Alerts#views"
     },
     "alert.queue_clusters": {
       "title": "Clusters in the queue",
@@ -86,7 +90,8 @@
       "aka": [
         "cluster row",
         "grouped alerts"
-      ]
+      ],
+      "wiki": "Alerts#clusters-in-the-queue"
     },
     "alert.new_alert": {
       "title": "New alert",
@@ -94,7 +99,8 @@
       "aka": [
         "manual alert",
         "create alert"
-      ]
+      ],
+      "wiki": "Alerts#new-alert"
     },
     "alert.keyboard": {
       "title": "Keyboard triage",
@@ -128,7 +134,8 @@
       "aka": [
         "shortcuts",
         "hotkeys"
-      ]
+      ],
+      "wiki": "Alerts#keyboard"
     },
     "alert.source": {
       "title": "Alert source",
@@ -197,7 +204,8 @@
       "aka": [
         "json filter",
         "advanced filter"
-      ]
+      ],
+      "wiki": "Alerts#the-filter-panel"
     },
     "alert.saved_filters": {
       "title": "Saved filters",
@@ -206,7 +214,8 @@
         "preset",
         "saved search",
         "private filter"
-      ]
+      ],
+      "wiki": "Alerts#saved-filters"
     },
     "alert.linked_cases": {
       "title": "Linked cases",
@@ -215,7 +224,8 @@
         "case id",
         "merged in case",
         "unlink"
-      ]
+      ],
+      "wiki": "Alerts#the-detail-pane"
     },
     "alert.escalate_merge": {
       "title": "Escalate or merge into a case",
@@ -235,7 +245,8 @@
         "merge",
         "new case",
         "existing case"
-      ]
+      ],
+      "wiki": "Alerts#escalating-to-a-case"
     },
     "alert.import_iocs_assets": {
       "title": "IOCs and assets to import",
@@ -243,7 +254,8 @@
       "aka": [
         "import iocs",
         "import assets"
-      ]
+      ],
+      "wiki": "Alerts#escalating-to-a-case"
     },
     "alert.escalation_note": {
       "title": "Escalation note",
@@ -251,7 +263,8 @@
       "aka": [
         "note",
         "reason"
-      ]
+      ],
+      "wiki": "Alerts#escalating-to-a-case"
     },
     "alert.import_as_event": {
       "title": "Alerts as timeline events",
@@ -260,7 +273,8 @@
         "timeline",
         "add as event",
         "import as event"
-      ]
+      ],
+      "wiki": "Alerts#escalating-to-a-case"
     },
     "alert.case_template": {
       "title": "Case template",
@@ -268,7 +282,8 @@
       "aka": [
         "template",
         "playbook"
-      ]
+      ],
+      "wiki": "Alerts#escalating-to-a-case"
     },
     "alert.template_suggestion": {
       "title": "AI case-template suggestion",
@@ -320,7 +335,8 @@
         "similar alerts",
         "related alerts",
         "graph"
-      ]
+      ],
+      "wiki": "Alerts#the-detail-pane"
     },
     "alert.context": {
       "title": "Alert context",
@@ -328,7 +344,8 @@
       "aka": [
         "alert_context",
         "metadata"
-      ]
+      ],
+      "wiki": "Alerts#the-detail-pane"
     },
     "alert.raw_alert": {
       "title": "Raw alert",
@@ -337,7 +354,8 @@
         "source content",
         "alert_source_content",
         "json"
-      ]
+      ],
+      "wiki": "Alerts#the-detail-pane"
     },
     "alert.enrichment": {
       "title": "Enrichment",
@@ -345,7 +363,8 @@
       "aka": [
         "view enrichment",
         "reputation"
-      ]
+      ],
+      "wiki": "Alerts#the-detail-pane"
     }
   }
 }

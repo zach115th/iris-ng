@@ -14,7 +14,7 @@
     },
     "tpl.classification": {
       "title": "Template classification",
-      "text": "The exact name of an existing case classification, in the family:value form listed under Manage -> Case objects (for example malicious-code:ransomware). A case created with the template gets that classification, replacing the one picked in the form. A name that matches no classification is ignored without a warning, and an alert escalation keeps the alert's classification.",
+      "text": "The exact name of an existing case classification, in the family:value form listed under Settings -> Case objects (for example malicious-code:ransomware). A case created with the template gets that classification, replacing the one picked in the form. A name that matches no classification is ignored without a warning, and an alert escalation keeps the alert's classification.",
       "aka": [
         "classification name",
         "category"

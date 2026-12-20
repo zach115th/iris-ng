@@ -118,7 +118,7 @@
     },
     "case.reports": {
       "title": "Reports",
-      "text": "Generate report fills an Investigation report template with this case's data and downloads the result; Activity report does the same with an Activities template and the case's activity log. Timeline events taken out of the summary are left out of the investigation report. An image in the case's Markdown is added only when it is stored in this case's datastore; any other image (a web address, a file on the server, another case's file) is left out, with a note in its place. Safe Mode generates without images. Text in the case that looks like a template tag, such as {{ ... }}, is printed as written. Templates are added under Manage > Report Templates.",
+      "text": "Generate report fills an Investigation report template with this case's data and downloads the result; Activity report does the same with an Activities template and the case's activity log. Timeline events taken out of the summary are left out of the investigation report. An image in the case's Markdown is added only when it is stored in this case's datastore; any other image (a web address, a file on the server, another case's file) is left out, with a note in its place. Safe Mode generates without images. Text in the case that looks like a template tag, such as {{ ... }}, is printed as written. Templates are added under Settings > Report templates.",
       "aka": [
         "report",
         "docx",
@@ -130,7 +130,7 @@
     },
     "case.pipelines": {
       "title": "Pipelines",
-      "text": "Sends files you upload to a processing pipeline offered by an enabled module (an importer, for example), which processes them in the background to update this case; follow its progress under Manage > DIM Tasks. Which pipelines exist depends on the modules enabled under Manage > Modules; some ask for extra arguments, and the required ones must be filled in. Running a pipeline needs full access to the case.",
+      "text": "Sends files you upload to a processing pipeline offered by an enabled module (an importer, for example), which processes them in the background to update this case; follow its progress under Settings > DIM tasks. Which pipelines exist depends on the modules enabled under Settings > Modules; some ask for extra arguments, and the required ones must be filled in. Running a pipeline needs full access to the case.",
       "aka": [
         "import",
         "upload",
@@ -140,7 +140,7 @@
     },
     "case.processors": {
       "title": "Processors",
-      "text": "Actions that enabled modules offer on a whole case, for example sending it to another tool. Picking one queues that module's task for this case; it runs in the background and its progress is listed under Manage > DIM Tasks. The list is empty when no enabled module offers a case action.",
+      "text": "Actions that enabled modules offer on a whole case, for example sending it to another tool. Picking one queues that module's task for this case; it runs in the background and its progress is listed under Settings > DIM tasks. The list is empty when no enabled module offers a case action.",
       "aka": [
         "modules",
         "hooks",
@@ -258,7 +258,7 @@
     },
     "case.sectors": {
       "title": "Critical infrastructure sectors",
-      "text": "The sector(s) of the affected organization, mostly from the DHS CIIP taxonomy. Each is stored as a MISP tag on the case and counted in the Sectors card on the Metrics page. Picking a customer fills this in from the customer's own sectors; you can change it.\n\nAt least one is required here. A case created through the API without one inherits the customer's sectors, or is accepted and flagged in its activity; a case opened by escalating an alert gets neither. Administrators manage the list under Manage > Case Objects > Sectors.",
+      "text": "The sector(s) of the affected organization, mostly from the DHS CIIP taxonomy. Each is stored as a MISP tag on the case and counted in the Sectors card on the Metrics page. Picking a customer fills this in from the customer's own sectors; you can change it.\n\nAt least one is required here. A case created through the API without one inherits the customer's sectors, or is accepted and flagged in its activity; a case opened by escalating an alert gets neither. Administrators manage the list under Settings > Case objects > Sectors.",
       "aka": [
         "sector",
         "dhs ciip",

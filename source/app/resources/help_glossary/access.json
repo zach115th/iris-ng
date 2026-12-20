@@ -12,8 +12,8 @@
         {"name": "alerts_write", "text": "Edit, assign, comment on, merge, unmerge and escalate alerts, create alerts through the API, and work alert clusters (with the same customer limit)."},
         {"name": "alerts_delete", "text": "Delete alerts."},
         {"name": "search_across_cases", "text": "Use the Search page. It searches the IOCs, notes, comments, assets and more of every case on the server, including cases the user cannot open, and names the case and customer of each match."},
-        {"name": "customers_read / customers_write", "text": "Open Manage -> Customers and the customer pages, for the customers the user is associated with (server administrators see them all) / also add, edit and delete customers and their contacts."},
-        {"name": "case_templates_read / case_templates_write", "text": "Open Manage -> Case templates and read the templates / also add, edit, import and delete them."},
+        {"name": "customers_read / customers_write", "text": "Open Settings -> Customers and the customer pages, for the customers the user is associated with (server administrators see them all) / also add, edit and delete customers and their contacts."},
+        {"name": "case_templates_read / case_templates_write", "text": "Open Settings -> Case templates and read the templates / also add, edit, import and delete them."},
         {"name": "activities_read", "text": "Open the Activities page: the newest 10,000 recorded actions of every user, for every case. The list is not limited by case access."},
         {"name": "all_activities_read", "text": "Open the Activities page and also see the entries not tied to a case and normally hidden (sign-ins, failed sign-ins and the like), with Show non case related activity."},
         {"name": "war_rooms_create", "text": "Create a war room, and promote a correlation cluster into one. Every group had it when it was introduced, since every signed-in user could create rooms before."},
@@ -28,7 +28,7 @@
         {"name": "banners_manage", "text": "Open Settings -> Banners: add, edit and delete the announcement banners."},
         {"name": "ai_prompts_manage", "text": "Open Settings -> AI prompts: edit, restore and revert the system prompts the AI features send. A prompt shapes the AI output every analyst sees, on every case."},
         {"name": "graph_relations_manage", "text": "Open Settings -> Graph relations: add, edit, reorder and delete the relation types analysts draw on the case graphs (the built-ins are never deleted), and see how many relations use each."},
-        {"name": "ai_workflows_manage", "text": "Open Settings -> AI workflows: build, test, switch on and delete workflows, and read their runs. A run reads its case or alert with the server's access; a run's steps are shown only to those who can open its case or alert."}
+        {"name": "ai_workflows_manage", "text": "Open Settings -> AI -> Workflows and Keystore: build, test, switch on and delete workflows, read their runs, and keep keystore entries of their own. A run reads its case or alert with the server's access; a run's steps are shown only to those who can open its case or alert."}
       ],
       "aka": ["rights", "roles", "privileges", "standard_user", "server_administrator", "admin"]
     },

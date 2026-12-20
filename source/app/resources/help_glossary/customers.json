@@ -9,7 +9,7 @@
     },
     "customer.sectors": {
       "title": "Customer sectors",
-      "text": "The critical-infrastructure sectors this customer works in, from the sector catalog (Manage -> Case objects -> Sectors; enabled sectors only). A case created for this customer from Create case or the API that has no sector tag of its own gets these sectors as tags; a case opened by escalating an alert does not. Changing the list later retags no existing case. Sector tags feed the dashboard's sector metrics.",
+      "text": "The critical-infrastructure sectors this customer works in, from the sector catalog (Settings -> Case objects -> Sectors; enabled sectors only). A case created for this customer from Create case or the API that has no sector tag of its own gets these sectors as tags; a case opened by escalating an alert does not. Changing the list later retags no existing case. Sector tags feed the dashboard's sector metrics.",
       "wiki": "Dashboard-Analytics#sectors-card",
       "aka": ["sector", "dhs ciip", "critical infrastructure", "industry"]
     },

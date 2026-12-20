@@ -16,7 +16,8 @@
     "settings.instance_url": {
       "title": "IRIS address",
       "text": "The address people open IRIS at, such as https://iris.example.org. IRIS cannot know it by itself when it works in the background, so without it the links in webhooks and in notification e-mails stay incomplete.\n\nEnter it as the browser shows it, with the port when there is one. It changes links only, not where IRIS listens.",
-      "aka": ["instance url", "base url", "public address", "hostname", "links"]
+      "aka": ["instance url", "base url", "public address", "hostname", "links"],
+      "wiki": "Webhooks#before-you-start-iriss-address"
     },
     "settings.prevent_post_mod_repush": {
       "title": "Prevent re-registering default modules at boot",
@@ -118,22 +119,26 @@
     "aib.prompts": {
       "title": "AI prompts",
       "text": "The system prompt each AI feature sends with its request: what to do with the case data, and the exact format of the reply. Settings -> AI prompts lists every feature's prompts; a customized prompt is used instead of the shipped one until it is reverted. AI answers are cached by their prompt: after a change the next run asks the model again, and reverting finds the answers cached for the shipped prompt. The Prompts column of the per-feature table says which features run a customized prompt.",
-      "aka": ["prompt", "system prompt", "instructions", "custom prompt", "prompt engineering"]
+      "aka": ["prompt", "system prompt", "instructions", "custom prompt", "prompt engineering"],
+      "wiki": "AI-Features#custom-prompts"
     },
     "aip.reply_format": {
       "title": "What the feature reads from the reply",
       "text": "The keys and markers the feature's code reads from the model's reply, as the shipped prompt names them. A key counts as mentioned when it is written in quotes or backticks. Saving a prompt that no longer mentions one asks first: the model may stop writing it, and the feature then fails with its usual error or leaves out what it could not read. Prose features (profiles, narratives, chat answers) have none.",
-      "aka": ["reply format", "json", "output format", "contract"]
+      "aka": ["reply format", "json", "output format", "contract"],
+      "wiki": "AI-Features#custom-prompts"
     },
     "aip.versions": {
       "title": "Prompt versions",
       "text": "Every save, restore and revert of the prompt, newest first, with who made it and when. The short code is the start of the text's SHA-256: AI output made with a customized prompt records it in its prompt id (for example TimelineNarrativeSystemPrompt-v5+custom.1a2b3c4d), so you can tell which text produced it. Restore makes an earlier text the prompt again; Revert to default goes back to the shipped prompt.",
-      "aka": ["history", "revisions", "restore", "undo"]
+      "aka": ["history", "revisions", "restore", "undo"],
+      "wiki": "AI-Features#custom-prompts"
     },
     "aip.default_changed": {
       "title": "Default updated",
       "text": "An IRIS-NG release changed this prompt's shipped default after it was customized. The customized text stays in use: compare it with the new default and take over what you want, or revert to the default.",
-      "aka": ["upgrade", "new default", "release"]
+      "aka": ["upgrade", "new default", "release"],
+      "wiki": "AI-Features#custom-prompts"
     },
     "settings.pinecone": {
       "title": "Vector database (Pinecone)",

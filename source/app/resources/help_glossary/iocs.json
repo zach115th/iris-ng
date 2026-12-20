@@ -32,7 +32,7 @@
     },
     "ioc.enrichment": {
       "title": "Module enrichment",
-      "text": "What enrichment modules (VirusTotal, for example) have written into this IOC. Run enrichment lists the modules that offer a manual action for IOCs and starts the chosen one for this IOC in the background; its results arrive as extra tabs of the IOC, shown here and in the full editor, once the module finishes. A module may send the IOC's value to an outside service. Modules are installed and configured by administrators under Manage -> Modules.",
+      "text": "What enrichment modules (VirusTotal, for example) have written into this IOC. Run enrichment lists the modules that offer a manual action for IOCs and starts the chosen one for this IOC in the background; its results arrive as extra tabs of the IOC, shown here and in the full editor, once the module finishes. A module may send the IOC's value to an outside service. Modules are installed and configured by administrators under Settings -> Modules.",
       "aka": ["virustotal", "modules", "intel", "custom attributes", "run enrichment"]
     },
     "ioc.misp_sync": {

@@ -706,7 +706,7 @@
         }).join('');
         var html = note + '<div class="iris-wh-filters px-0 pt-0">' + FILTERS.map(function (f, i) {
             return '<button type="button" class="btn btn-xs btn-outline-secondary" data-wh="filter" data-i="' + i + '" aria-pressed="' + (f[0] === L.status) + '">' + f[1] + '</button>';
-        }).join('') + '<span class="ms-auto iris-wh-acts">' + (w.waiting && w.is_enabled ? '<span class="iris-wh-muted iris-wh-small">' + esc(w.waiting) + ' waiting</span>' +
+        }).join('') + IrisHelp.icon('webhooks.deliveries') + '<span class="ms-auto iris-wh-acts">' + (w.waiting && w.is_enabled ? '<span class="iris-wh-muted iris-wh-small">' + esc(w.waiting) + ' waiting</span>' +
             '<button type="button" class="btn btn-xs btn-outline-secondary" data-wh="retry">Try now</button>' : '') +
             '<button type="button" class="btn btn-xs btn-outline-secondary" data-wh="log-refresh">Refresh</button></span></div>' +
             (L.error ? '<div class="iris-wh-err">' + esc(L.error) + '</div>' : '') +

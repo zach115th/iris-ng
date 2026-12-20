@@ -40,6 +40,7 @@
                 <button type="button" role="tab" class="iris-sg-seg" id="iris-sg-t-expired" data-sg-status="expired" aria-controls="iris-sg-inbox-list">Expired</button>
                 <button type="button" role="tab" class="iris-sg-seg" id="iris-sg-t-all" data-sg-status="all" aria-controls="iris-sg-inbox-list">All</button>
             </div>
+            {{ help_tip('suggestions.status') }}
         </div>
         <div class="iris-sg-filters">
             <label class="iris-sg-flabel" for="iris-sg-f-workflow">Workflow</label>
@@ -66,7 +67,7 @@
             </select>
             <label class="iris-sg-mine" title="Cases you own or are on the team of, and alerts you own">
                 <input type="checkbox" id="iris-sg-f-mine"> Addressed to me
-            </label>
+            </label>{{ help_tip('suggestions.mine') }}
             <button type="button" class="iris-sg-reset" id="iris-sg-reset" hidden>Reset</button>
             <span class="iris-sg-count" id="iris-sg-count" aria-live="polite"></span>
         </div>

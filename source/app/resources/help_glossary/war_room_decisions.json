@@ -12,42 +12,49 @@
         {"name": "Superseded", "text": "A later decision that replaces it was approved."}
       ],
       "guest": true,
-      "aka": ["decisions", "D-1", "approval", "/decision", "pending"]
+      "aka": ["decisions", "D-1", "approval", "/decision", "pending"],
+      "wiki": "War-Rooms#decisions"
     },
     "decision.approvers": {
       "title": "Approvers",
       "text": "Room members who must approve the decision: it is approved once every one of them approves, and rejected as soon as one rejects. With no approver, a lead or the owner approves or rejects it. Approvers are fixed once the decision is decided.",
       "guest": true,
-      "aka": ["vote", "approve", "reject"]
+      "aka": ["vote", "approve", "reject"],
+      "wiki": "War-Rooms#decisions"
     },
     "decision.status": {
       "title": "Status when proposing",
       "text": "Pending puts the decision to its approvers - or, when it has none, to a lead or its owner. Approved records a call already made: it is offered only without approvers, and only a lead or the decision's owner can record it.",
-      "aka": ["pending", "record as approved"]
+      "aka": ["pending", "record as approved"],
+      "wiki": "War-Rooms#decisions"
     },
     "decision.applies_to": {
       "title": "Applies to",
       "text": "The whole war room, or chosen cases and assets of the attached cases. An asset flag that requires a decision, or a vulnerability finding, can cite an approved decision that applies to the room, to the asset's case or to the asset. A case you cannot open shows as restricted.",
       "guest": true,
-      "aka": ["scope", "cases", "assets"]
+      "aka": ["scope", "cases", "assets"],
+      "wiki": "War-Rooms#decisions"
     },
     "decision.target": {
       "title": "Target",
       "text": "When the decision should be carried out (UTC). An open decision - proposed, or approved and not implemented - past its target shows as overdue and on the Board.",
       "guest": true,
-      "aka": ["deadline", "overdue", "due"]
+      "aka": ["deadline", "overdue", "due"],
+      "wiki": "War-Rooms#decisions"
     },
     "decision.implementation": {
       "title": "Implementation",
       "text": "A lead or the owner marks an approved decision implemented (and can reopen it). An implemented decision is no longer open.",
       "guest": true,
-      "aka": ["implemented", "done"]
+      "aka": ["implemented", "done"],
+      "wiki": "War-Rooms#decisions"
     },
     "room.board": {
       "title": "Board",
       "text": "The war room at a glance: a row of indicator tiles (compromised assets, open decisions, exceptions, open tasks, flags, open vulnerabilities and more), then panels: one card per attached case, open decisions, what needs attention and open tasks. Needs attention lists what nobody has triaged yet. Figures cover the attached cases you can open and refresh every minute; a tile opens the matching tab, filtered. A lead sets the widgets for everyone (Edit board); anyone can hide, reorder or move them just for themselves (Customize, kept in this browser).",
       "guest": true,
-      "aka": ["dashboard", "widgets", "overview", "tiles"]
+      "aka": ["dashboard", "widgets", "overview", "tiles"],
+      "wiki": "War-Rooms#the-board"
     },
     "room.scope": {
       "title": "Scope",
@@ -58,27 +65,32 @@
         {"name": "Copy", "text": "Copies a group's assets as a table (pick the columns) to paste into a sheet or a note, or downloads them as CSV."},
         {"name": "Flag board", "text": "One column per flag. Drag an asset's card onto a flag to set it; a flag that needs a reason or a decision asks for it first."}
       ],
-      "aka": ["assets", "room assets", "scope", "bulk", "push"]
+      "aka": ["assets", "room assets", "scope", "bulk", "push"],
+      "wiki": "War-Rooms#scope"
     },
     "room.scope_iocs": {
       "title": "Scope IOCs",
       "text": "Every IOC of the attached cases you can open, deduplicated: one row per indicator (same type, same value once defanged spellings and letter case are set aside), one column per case. A tick means the case holds it; a dashed cell is a case missing it, and clicking it copies the IOC there (value, type, TLP, description and tags). A row's TLP is the most restrictive of its cases'. Select rows to push several at once.",
-      "aka": ["indicators", "push IOC", "IOC matrix"]
+      "aka": ["indicators", "push IOC", "IOC matrix"],
+      "wiki": "War-Rooms#scope"
     },
     "room.scope_customers": {
       "title": "Scope customers",
       "text": "The scope summed per customer of the attached cases you can open: its cases, assets, compromised assets, assets with a done flag, IOCs (distinct per case, summed) and open vulnerability findings. The button shows that customer's assets.",
-      "aka": ["customers", "clients"]
+      "aka": ["customers", "clients"],
+      "wiki": "War-Rooms#scope"
     },
     "room.scope_staging": {
       "title": "Staging",
       "text": "Assets and IOCs typed into the war room before they land in a case (Add asset or Add IOC with Stage for later), kept with the cases they are meant for. Push creates one in the selected cases through each case's own path; the row goes once every target case holds it. Discard drops one that was never pushed. Responders and leads of an open room change the inbox; every member reads it.",
-      "aka": ["inbox", "stage for later", "staged"]
+      "aka": ["inbox", "stage for later", "staged"],
+      "wiki": "War-Rooms#scope"
     },
     "room.scope_registry": {
       "title": "Attached from the Assets Manager",
       "text": "Assets of the customer registry put in this room's scope, with or without one of its cases. You see the ones of customers you have access to, and a count of the others. Push copies one into attached cases as a case asset (name, type, compromise status, and the IP, domain, tags and description of its latest sighting), where flags and statuses apply. Detach removes it from the room; it stays in the Assets Manager.",
-      "aka": ["registry", "assets manager", "attach", "customer assets"]
+      "aka": ["registry", "assets manager", "attach", "customer assets"],
+      "wiki": "War-Rooms#scope"
     },
     "room.scope_export": {
       "title": "Export the scope's IOCs",
@@ -88,7 +100,8 @@
         {"name": "CSV", "text": "Value, type, TLP, description, tags, cases and customers. TLP:RED is left out unless Include TLP:RED is ticked."},
         {"name": "STIX 2.1", "text": "TLP:GREEN and TLP:CLEAR only, whatever is ticked: an IOC with no TLP or a stricter one is not shareable. How many were left out is shown after the download."}
       ],
-      "aka": ["export", "blocklist", "csv", "stix", "tlp"]
+      "aka": ["export", "blocklist", "csv", "stix", "tlp"],
+      "wiki": "War-Rooms#scope"
     }
   }
 }

@@ -5,132 +5,225 @@
     "ai_workflows.workflow": {
       "title": "Workflow",
       "text": "A chain of steps IRIS runs on one case or alert: it reads data, asks the AI, decides, and leaves suggestions an analyst accepts or dismisses. A workflow never changes a case or an alert by itself: what it proposes is done only when somebody accepts it, with that person's own access.\n\nA workflow starts switched off. Server administrators and the groups given AI workflows manage build them; each workflow's runs are under Runs in its editor, and every workflow's on the Runs page.",
-      "aka": ["automation", "playbook", "workflow", "node", "graph", "suggestions"]
+      "aka": ["automation", "playbook", "workflow", "node", "graph", "suggestions"],
+      "wiki": "AI-Workflows"
     },
     "ai_workflows.trigger": {
       "title": "Trigger",
       "text": "What starts a run. Any of four, together:\n\nEvents: something saved in IRIS, such as a new alert or a case update, optionally only when the event matches a condition.\n\nA schedule: on the open cases or alerts that match, at set times.\n\nBy hand: from the Suggestions panel and the item menus of a case or an alert.\n\nAnother workflow: its Run workflow node.\n\nBefore a run starts IRIS checks the workflow is on, the per-hour cap, the day's token budget, and that the same case or alert did not start it moments ago.",
-      "aka": ["event", "start", "manual", "called"]
+      "aka": ["event", "start", "manual", "called"],
+      "wiki": "AI-Workflows#starting-a-run"
     },
     "ai_workflows.schedule": {
       "title": "Schedule",
       "text": "Runs the workflow every few minutes or hours (counted from midnight UTC), or every day at a time in UTC, once for each open case or open alert that matches the condition.\n\nCases idle longest and alerts oldest come first, up to the number you set each time it fires. A run reads the matching values as trigger.record, for example trigger.record.idle_days.\n\nA schedule only fires while the workflow is switched on.",
-      "aka": ["cron", "daily", "every", "timer", "stale"]
+      "aka": ["cron", "daily", "every", "timer", "stale"],
+      "wiki": "AI-Workflows#starting-a-run"
     },
     "ai_workflows.gather": {
       "title": "Gather data",
       "text": "Reads the run's case or alert for the AI step: details, IOCs, assets, tasks, notes, timeline, evidence and more for a case; the alert, its IOCs, assets, cluster and similar alerts for an alert. Each part is capped in size.\n\nTLP:RED IOCs are left out unless you untick it. The data is sent to the AI backend chosen for AI workflows, so read what your backend's terms allow.",
-      "aka": ["read", "context", "data"]
+      "aka": ["read", "context", "data"],
+      "wiki": "AI-Workflows#steps"
     },
     "ai_workflows.find_related": {
       "title": "Find related",
       "text": "Lists other cases and recent alerts that share IOC values or asset names with the run's case or alert, ranked by how much they share. By default only the same customer, and only open cases.\n\nThe run's own case or alert is left out, and TLP:RED IOCs are not matched on unless you untick it. An AI step reads the list as data: an alert triage can then suggest merging into one of those cases.",
-      "aka": ["correlate", "similar", "shared iocs", "merge candidates"]
+      "aka": ["correlate", "similar", "shared iocs", "merge candidates"],
+      "wiki": "AI-Workflows#steps"
     },
     "ai_workflows.ai_step": {
       "title": "AI step",
       "text": "Sends your instructions and the data read before it to the AI, and asks for a reply holding the fields you list (a verdict, a title, a list of tags). A reply that does not hold them leaves by \"error\".\n\nLater nodes read the fields as nodes.<id>.output.<field>. The reply budget counts the model's thinking too; the run's and the day's token limits apply.",
-      "aka": ["llm", "model", "prompt", "reply fields"]
+      "aka": ["llm", "model", "prompt", "reply fields"],
+      "wiki": "AI-Workflows#steps"
     },
     "ai_workflows.condition": {
       "title": "Condition",
       "text": "Sends the run one way or the other: by \"yes\" when the condition matches, by \"no\" otherwise. It can read an AI step's reply, an analyst's answer, a variable, the case or alert, and the trigger.\n\nA field that is missing matches only \"is not\" and \"not in\".",
-      "aka": ["if", "branch", "decision"]
+      "aka": ["if", "branch", "decision"],
+      "wiki": "AI-Workflows#steps"
     },
     "ai_workflows.suggest": {
       "title": "Suggest",
       "text": "Leaves a suggestion on the run's case or alert: a title, a reason and up to 10 actions done in order when somebody accepts it (create a task, add tags, a note, an IOC, merge or escalate an alert, and more).\n\nAnybody who can open the case or alert sees it. Accepting runs each action with that person's access, and they can change the values first. A dismissed suggestion is not offered again for 30 days.",
-      "aka": ["suggestion", "action", "recommend"]
+      "aka": ["suggestion", "action", "recommend"],
+      "wiki": "AI-Workflows#what-a-suggestion-can-do"
     },
     "ai_workflows.ask": {
       "title": "Ask an analyst",
       "text": "Puts a question with a short form on the case or alert and waits for an answer. Anybody who can open it may answer; the run then goes on by \"answered\", and later nodes read the answer as nodes.<id>.output.answer.<field>.\n\nWithout an answer in time it goes on by \"timed out\".",
-      "aka": ["question", "human", "approval", "form"]
+      "aka": ["question", "human", "approval", "form"],
+      "wiki": "AI-Workflows#steps"
     },
     "ai_workflows.http": {
       "title": "HTTP request",
       "text": "Calls a web address of yours, for example a lookup service, and hands its answer to later nodes (nodes.<id>.output.status, .json, .reply). A 2xx answer leaves by \"ok\", anything else by \"failed\".\n\nRedirects are not followed, link-local addresses and cloud metadata services are refused, and the wait is at most 30 seconds. A password, token or secret header is stored sealed, never shown again, and never exported or copied; written as a keystore reference, {{ key('NAME') }}, it is stored as written and goes with an export or a copy.",
-      "aka": ["api", "webhook", "lookup", "enrichment", "rest"]
+      "aka": ["api", "webhook", "lookup", "enrichment", "rest"],
+      "wiki": "AI-Workflows#steps"
     },
     "ai_workflows.notify": {
       "title": "Notify",
       "text": "Sends a message about the run's case or alert to its owner, its assignees or people you name: on the notification bell, and by email as each person chose in their notification settings. It changes no record.\n\nOnly people who can open the case or alert are told.",
-      "aka": ["message", "bell", "email", "alert someone"]
+      "aka": ["message", "bell", "email", "alert someone"],
+      "wiki": "AI-Workflows#steps"
     },
     "ai_workflows.delay": {
       "title": "Delay",
       "text": "Waits from 1 minute to 7 days, then lets the run go on. The wait does not count against the run's working time, and a run that waits can be cancelled from its Runs tab.\n\nA test run does not wait.",
-      "aka": ["wait", "pause", "sleep"]
+      "aka": ["wait", "pause", "sleep"],
+      "wiki": "AI-Workflows#steps"
     },
     "ai_workflows.run_workflow": {
       "title": "Run workflow",
       "text": "Starts another workflow on the same case or alert, at most two workflows deep. The other workflow must allow it (\"Another workflow can run it\" on its trigger) and be switched on; its own limits apply.\n\nWith \"Pass the variables\" ticked, it reads this run's variables as trigger.vars.<name>.",
-      "aka": ["sub-workflow", "chain", "call"]
+      "aka": ["sub-workflow", "chain", "call"],
+      "wiki": "AI-Workflows#steps"
     },
     "ai_workflows.test_run": {
       "title": "Test run",
       "text": "Runs the saved workflow on a case or alert you pick, switched on or not. What it would suggest or ask stays with the run, marked Test, where nobody else sees it, and nothing changes.\n\nHTTP requests are only built and Notify nodes tell nobody, unless you allow them in the dialog. A Delay does not wait. Its AI steps count against the day's budget.",
-      "aka": ["try", "dry run", "preview"]
+      "aka": ["try", "dry run", "preview"],
+      "wiki": "AI-Workflows#running-one-from-the-page"
     },
     "ai_workflows.limits": {
       "title": "Workflow limits",
       "text": "Runs per hour: more starts in an hour are skipped and counted.\n\nAI tokens per run: once a run has used them, its next AI step is refused.\n\nDedup window: an event on the same case or alert within it starts nothing, so a burst of updates starts one run.\n\nSkip while a run is active: an event for a case or alert that already has a run going starts nothing.",
-      "aka": ["cap", "rate limit", "dedup", "throttle"]
+      "aka": ["cap", "rate limit", "dedup", "throttle"],
+      "wiki": "AI-Workflows#limits"
     },
     "ai_workflows.budget": {
       "title": "Daily AI budget",
       "text": "The AI tokens every workflow together may use in a day (UTC). Once spent, new runs are skipped and AI steps are refused until midnight UTC; 0 means no AI step runs at all.\n\nThe switch above it pauses every workflow at once: nothing starts, and runs already going are cancelled at their next step. Both are on Server settings, AI tab; the Workflows page says when either stops the workflows.",
-      "aka": ["tokens", "kill switch", "pause", "cost"]
+      "aka": ["tokens", "kill switch", "pause", "cost"],
+      "wiki": "AI-Workflows#the-switch-and-the-daily-budget"
     },
     "ai_workflows.templates": {
       "title": "Workflow templates",
       "text": "Ready-made workflows to start from, in the library: alert triage, case kickoff, closure review, a daily nudge for idle cases, and IOC enrichment over HTTP.\n\nAdd to my workflows opens a template as a new, unsaved workflow. Read each node and change what does not fit your team, then save; it stays switched off until you switch it on. The IOC enrichment needs the address and token of your own lookup service.",
-      "aka": ["examples", "starter", "built-in"]
+      "aka": ["examples", "starter", "built-in"],
+      "wiki": "AI-Workflows#templates"
     },
     "ai_workflows.suggestions": {
       "title": "Suggestions",
       "text": "What AI workflows propose and ask on a case or an alert. To review holds the open ones and, for those who build workflows, the dry runs of the workflows they may open; Addressed to me keeps the cases you own or are on the team of and the alerts you own.\n\nAccept asks first: untick an action of a bundle to leave it out. What runs runs in order, as you and with your access; Edit and accept changes the values first. Dismiss hides it for 30 days. A dry run can never be accepted. You see a suggestion only when you can open its case or alert and everything it names.",
-      "aka": ["accept", "dismiss", "inbox", "recommendations", "dry run", "AI suggestions"]
+      "aka": ["accept", "dismiss", "inbox", "recommendations", "dry run", "AI suggestions"],
+      "wiki": "AI-Workflows#suggestions-and-questions"
     },
     "ai_workflows.library": {
       "title": "Workflow library",
       "text": "Workflows to start from: the built-in templates, and the workflows builders published for each other. Add to my workflows opens a copy in the editor, not saved and switched off.\n\nPublish puts a saved workflow in the library as it is saved then; publishing it again replaces the entry. A published workflow never carries its HTTP passwords, tokens or secret header values. The publisher or a server administrator takes an entry out; the workflow and the copies made of it stay.",
-      "aka": ["templates", "publish", "share", "unpublish", "marketplace"]
+      "aka": ["templates", "publish", "share", "unpublish", "marketplace"],
+      "wiki": "AI-Workflows#the-library"
     },
     "ai_workflows.categories": {
       "title": "Categories",
       "text": "Folders for the list of workflows, shared by everybody who builds them. Drag a workflow onto a category, or use its Move menu; a workflow sits in one category or none (Uncategorised).\n\nAny builder can add, rename or delete a category. Deleting one deletes no workflow: its workflows become Uncategorised. A category only files a workflow: it changes nothing about how it runs.",
-      "aka": ["folder", "group", "organise", "move"]
+      "aka": ["folder", "group", "organise", "move"],
+      "wiki": "AI-Workflows#categories"
     },
     "ai_workflows.json": {
       "title": "JSON",
       "text": "The workflow as text: its name, settings and graph, in the same format as an export. Change it and Apply: IRIS checks it first and applies nothing while it has an error; an Apply is one change that Undo takes back. Nothing is saved until Save.\n\nA saved secret shows as its mask, which keeps the saved value.",
-      "aka": ["code", "source", "edit as text", "raw"]
+      "aka": ["code", "source", "edit as text", "raw"],
+      "wiki": "AI-Workflows#the-editor"
     },
     "ai_workflows.runs": {
       "title": "Runs",
       "text": "Every run of every workflow, newest first: what started it, on which case or alert, its status, and what each node read, sent and gave back. Filter by workflow, status, or a case or an alert and its number.\n\nA run on a case or an alert you cannot open shows only its number: what the nodes read, sent and said is left out. Runs are kept 90 days.",
-      "aka": ["history", "executions", "log", "inspector"]
+      "aka": ["history", "executions", "log", "inspector"],
+      "wiki": "AI-Workflows#runs"
     },
     "ai_workflows.sharing": {
       "title": "Owner and sharing",
       "text": "A workflow belongs to its owner, who made it (a server administrator can hand it to another builder). A new one is visible only to its owner and the server administrators until it is shared: with every builder or with groups, each either to view and test it or also to edit it.\n\nOnly the owner and the administrators switch it on or off, file it, publish it, share it or delete it; those who may edit change its graph, name and description. Runs it starts by itself, and runs from a case or an alert, are not affected.",
-      "aka": ["owner", "share", "permissions", "groups", "private", "who can see"]
+      "aka": ["owner", "share", "permissions", "groups", "private", "who can see"],
+      "wiki": "AI-Workflows#who-may-do-what"
     },
     "ai_workflows.run": {
       "title": "Run",
       "text": "Runs the workflow on a case or an alert you can open. A test run (the default) keeps what it suggests with the run, tells nobody and changes nothing; HTTP requests and Notify messages are only built unless you tick them.\n\nTurn Test run off for a real run, as an analyst starts one from a case or an alert: its suggestions reach the analysts. That needs the workflow switched on, allowed to start by hand, and workflows running on Server settings.",
-      "aka": ["execute", "start", "by hand", "dry run"]
+      "aka": ["execute", "start", "by hand", "dry run"],
+      "wiki": "AI-Workflows#running-one-from-the-page"
     },
     "ai_workflows.guide": {
       "title": "JSON guide",
       "text": "How a workflow is written as JSON, built from what this server accepts: the file, the graph, every node with its ports, settings and output, the events and schedules, the suggestion actions, what a template can read, the limits, and one complete example. Copy takes it as Markdown, to write a workflow by hand or with another tool; Import reads the result.",
-      "aka": ["format", "schema", "documentation", "reference"]
+      "aka": ["format", "schema", "documentation", "reference"],
+      "wiki": "AI-Workflows#the-json-guide"
     },
     "ai_workflows.keystore": {
       "title": "Keystore",
       "text": "Values workflows and webhooks read by name: write {{ key('NAME') }} where the value goes, and IRIS fills it in when the request is made.\n\nA secret entry is stored encrypted, never shown again, masked in run logs, and fills in only an HTTP request: a workflow's HTTP request node or a webhook. A plain entry works in any template.\n\nA personal entry is yours: only workflows you own use it. A server administrator adds shared entries, used by every webhook and by every workflow or only those whose owner is in chosen groups. Allowed hosts limit where an entry may be sent.",
-      "aka": ["api key", "secret", "token", "credential", "key()", "vault"]
+      "aka": ["api key", "secret", "token", "credential", "key()", "vault"],
+      "wiki": "AI-Workflows#the-keystore"
+    },
+    "ai_workflows.versions": {
+      "title": "Versions",
+      "text": "Every save of a workflow is kept as a version: its name, settings and graph as they were, with who saved it and when. View shows one below the list.\n\nRestore, for those who may edit the workflow, saves the old version again as a new one, so going back loses nothing. The newest 50 are kept.",
+      "aka": ["history", "restore", "roll back", "previous version"],
+      "wiki": "AI-Workflows#the-editor"
+    },
+    "ai_workflows.export": {
+      "title": "Export, Import and Duplicate",
+      "text": "Export writes a workflow to a file: its name, description, settings and graph. Import opens such a file in the editor and Duplicate opens a copy of a workflow; neither is saved yet, and once saved it is yours and switched off.\n\nA file and a copy never carry an HTTP password, a token or a secret header value: type them again. A keystore reference, {{ key('NAME') }}, is kept as written, because it names an entry, not a value. It fills in for the new owner only when their keystore, or a shared entry they may use, has that name.",
+      "aka": ["export", "import", "duplicate", "copy", "file", "backup", "move"],
+      "wiki": "AI-Workflows#the-editor"
+    },
+    "keystore.name": {
+      "title": "Entry name",
+      "text": "What a template calls the entry by: capital letters A-Z, digits and _, at most 64 characters. Write {{ key('NAME') }} where the value goes, in a workflow's node or in a webhook.\n\nA name is used once among your personal entries and once among the shared ones. When a workflow's owner has a personal entry and may use a shared one of the same name, the personal one is read. The name stays as it was made: templates refer to it.",
+      "aka": ["key name", "reference", "key()", "variable"],
+      "wiki": "AI-Workflows#the-keystore"
+    },
+    "keystore.secret": {
+      "title": "Secret entry",
+      "text": "A secret value is stored encrypted and never shown again, not even to you: to change it, type a new one. It is masked in a run's steps and in the webhooks' delivery log.\n\nA secret fills in only an HTTP request, a workflow's HTTP request node or a webhook, never an AI step, a suggestion or a notification, so a workflow cannot read it back. A secret entry cannot be made plain again; a plain entry works in any template and can be made secret later.",
+      "aka": ["api key", "token", "password", "encrypted", "masked", "plain"],
+      "wiki": "AI-Workflows#the-keystore"
+    },
+    "keystore.scope": {
+      "title": "Entry scope",
+      "text": "Whose the entry is, and so what may read it. A workflow reads the keystore of its owner, whoever starts the run, and only its owner adds a new reference to its nodes. The scope stays as it was made.",
+      "items": [
+        {"name": "Personal", "text": "Yours. Only the workflows you own read it. A server administrator sees its name, never a secret value."},
+        {"name": "Shared", "text": "Added by a server administrator. Every webhook reads it, and the workflows chosen under Which workflows may use it. A shared secret must name its allowed hosts."}
+      ],
+      "aka": ["personal", "shared", "owner", "who can use"],
+      "wiki": "AI-Workflows#the-keystore"
+    },
+    "keystore.sharing": {
+      "title": "Which workflows may use it",
+      "text": "For a shared entry. Every workflow lets any workflow read it; otherwise only the workflows whose owner is in one of the ticked groups do, and with no group ticked no workflow reads it.\n\nThe owner counts, not who runs the workflow or who may edit it. Webhooks read every shared entry, whatever is chosen here.",
+      "aka": ["groups", "every workflow", "shared entry"],
+      "wiki": "AI-Workflows#the-keystore"
+    },
+    "keystore.hosts": {
+      "title": "Allowed hosts",
+      "text": "Where the entry may be sent: the host names a request that uses it may go to, one per line, at most 50, without a scheme, port or path. *.example.org stands for the subdomains of example.org. A request to any other host is refused.\n\nLeft empty, the entry may go to any host the request may reach; a shared secret must name at least one.",
+      "aka": ["hosts", "domains", "allowlist", "where a key may go"],
+      "wiki": "AI-Workflows#the-keystore"
+    },
+    "suggestions.status": {
+      "title": "Suggestion tabs",
+      "text": "Each tab lists the suggestions and questions in one state, among those you may see: the ones on the cases and alerts you can open.",
+      "items": [
+        {"name": "To review", "text": "What waits for somebody: the open suggestions and questions and, for those who build workflows, the dry runs of the workflows they may open."},
+        {"name": "Open", "text": "Waiting for Accept, Dismiss or an answer."},
+        {"name": "Dry runs", "text": "Left by test runs, shown to those who build workflows. Read-only: a dry run is never accepted."},
+        {"name": "Accepted", "text": "Somebody accepted it, and its actions ran as that person, with their access."},
+        {"name": "Dismissed", "text": "Somebody hid it. The same suggestion is not offered again for 30 days."},
+        {"name": "Expired", "text": "A question nobody answered in time; its run went on by timed out."},
+        {"name": "All", "text": "Every state but the dry runs, with the suggestions an action of which failed."}
+      ],
+      "aka": ["status", "to review", "open", "dry run", "accepted", "dismissed", "expired", "failed"],
+      "wiki": "AI-Workflows#suggestions-and-questions"
+    },
+    "suggestions.mine": {
+      "title": "Addressed to me",
+      "text": "Keeps the suggestions about the cases you own or are on the team of, and the alerts you own. Without it a tab lists every suggestion you may see: those on the cases and alerts you can open.",
+      "aka": ["mine", "my cases", "my alerts", "filter"],
+      "wiki": "AI-Workflows#suggestions-and-questions"
     }
   }
 }

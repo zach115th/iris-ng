@@ -17,7 +17,8 @@
         "jira",
         "n8n",
         "automation"
-      ]
+      ],
+      "wiki": "Webhooks"
     },
     "webhooks.events": {
       "title": "Webhook events",
@@ -26,7 +27,8 @@
         "trigger",
         "hook",
         "subscribe"
-      ]
+      ],
+      "wiki": "Webhooks#events"
     },
     "webhooks.conditions": {
       "title": "Webhook conditions",
@@ -57,7 +59,8 @@
         "filter",
         "only when",
         "loop"
-      ]
+      ],
+      "wiki": "Webhooks#conditions"
     },
     "webhooks.menus": {
       "title": "Webhooks in item menus",
@@ -66,7 +69,8 @@
         "context menu",
         "manual trigger",
         "processors"
-      ]
+      ],
+      "wiki": "Webhooks#item-menus"
     },
     "webhooks.retry": {
       "title": "Trying again",
@@ -76,7 +80,8 @@
         "backoff",
         "timeout",
         "failed"
-      ]
+      ],
+      "wiki": "Webhooks#deliveries-and-retries"
     },
     "webhooks.url": {
       "title": "Webhook address",
@@ -85,7 +90,8 @@
         "url",
         "endpoint",
         "link"
-      ]
+      ],
+      "wiki": "Webhooks#the-request"
     },
     "webhooks.secrets": {
       "title": "Secret values",
@@ -96,7 +102,8 @@
         "password",
         "header",
         "encrypted"
-      ]
+      ],
+      "wiki": "Webhooks#secrets"
     },
     "webhooks.signature": {
       "title": "Signing secret",
@@ -105,7 +112,8 @@
         "hmac",
         "verify",
         "authenticity"
-      ]
+      ],
+      "wiki": "Webhooks#signing"
     },
     "webhooks.template": {
       "title": "Webhook template",
@@ -115,7 +123,8 @@
         "placeholder",
         "variables",
         "body"
-      ]
+      ],
+      "wiki": "Webhooks#templates"
     },
     "webhooks.preview": {
       "title": "Webhook preview",
@@ -124,7 +133,8 @@
         "test",
         "try",
         "dry run"
-      ]
+      ],
+      "wiki": "Webhooks#the-event-body"
     },
     "webhooks.import": {
       "title": "Import from the IrisWebHooks module",
@@ -135,7 +145,14 @@
         "migrate",
         "switch over",
         "copy"
-      ]
+      ],
+      "wiki": "Webhooks#moving-from-the-iriswebhooks-module"
+    },
+    "webhooks.deliveries": {
+      "title": "Deliveries",
+      "text": "The log of this webhook: one row per event sent, with its tries. Open a row for the request as sent (secrets masked), the reply's status, headers and first 16 KiB, and the error. Each try is kept for 30 days.\n\nSend again repeats a delivery. While the receiver does not answer, later events wait in their order; Try now sends what waits without waiting for its time.",
+      "aka": ["log", "delivery log", "history", "resend", "send again", "try now", "failed"],
+      "wiki": "Webhooks#deliveries-and-retries"
     }
   }
 }

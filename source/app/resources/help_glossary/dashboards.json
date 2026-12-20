@@ -91,7 +91,8 @@
         "30d",
         "90d",
         "ytd"
-      ]
+      ],
+      "wiki": "Dashboard-Analytics#metrics"
     },
     "metrics.mttr": {
       "title": "Median MTTR",
@@ -100,7 +101,8 @@
         "mean time to resolve",
         "time to close",
         "resolution time"
-      ]
+      ],
+      "wiki": "Dashboard-Analytics#metrics"
     },
     "metrics.untriaged_wt": {
       "title": "Untriaged working-timeline rows",
@@ -141,7 +143,8 @@
       "aka": [
         "my metrics",
         "personal"
-      ]
+      ],
+      "wiki": "Dashboard-Analytics#metrics"
     },
     "metrics.team_throughput": {
       "title": "Team throughput",
@@ -173,7 +176,8 @@
         "workload",
         "opened",
         "closed"
-      ]
+      ],
+      "wiki": "Dashboard-Analytics#metrics"
     },
     "metrics.case_tagging": {
       "title": "Case tagging",
@@ -262,7 +266,8 @@
         "red flags",
         "quality",
         "gaps"
-      ]
+      ],
+      "wiki": "Dashboard-Analytics#metrics"
     },
     "metrics.time_tracking": {
       "title": "Time tracking",
@@ -283,7 +288,8 @@
         "all cases",
         "case list",
         "queue"
-      ]
+      ],
+      "wiki": "Case-Queue#the-queue"
     },
     "overview.kpis": {
       "title": "Quick filters",
@@ -305,23 +311,28 @@
           "name": "Assigned to me",
           "text": "Open cases you own."
         }
-      ]
+      ],
+      "wiki": "Case-Queue#quick-filters"
     },
     "overview.filter": {
       "title": "Filter the queue",
-      "text": "Add conditions on a case's fields - title, case ID, SOC ID, description, customer, severity, stage, classification, outcome, owner, opened by, reviewer, review status, tags, open and close dates, closing note. Match all of them (AND) or any of them (OR); a sub-group has its own AND / OR, so \"severity is High AND (owner is me OR unassigned)\" can be written. Text matches ignore case. Apply runs the filter; a condition without a value is left out."
+      "text": "Add conditions on a case's fields - title, case ID, SOC ID, description, customer, severity, stage, classification, outcome, owner, opened by, reviewer, review status, tags, open and close dates, closing note. Match all of them (AND) or any of them (OR); a sub-group has its own AND / OR, so \"severity is High AND (owner is me OR unassigned)\" can be written. Text matches ignore case. Apply runs the filter; a condition without a value is left out.",
+      "wiki": "Case-Queue#filters"
     },
     "overview.saved_filters": {
       "title": "Saved filters",
-      "text": "Keeps the current filter, with the search and Show closed, under a name. A private filter is visible only to you; a public one to every user. Pick one to apply it; the address names it, so a link opens the queue with it. You can delete the filters you saved."
+      "text": "Keeps the current filter, with the search and Show closed, under a name. A private filter is visible only to you; a public one to every user. Pick one to apply it; the address names it, so a link opens the queue with it. You can delete the filters you saved.",
+      "wiki": "Case-Queue#filters"
     },
     "overview.idle": {
       "title": "Age and idle",
-      "text": "Age is the number of days since the case was opened. Idle is the number of days since the last activity in the case - any change to the case or to what it holds (notes, IOCs, assets, tasks, evidence, timeline), as the case's activity log records it; a case with no recorded activity counts from its open date. Idle turns orange after seven days. Sort by either one."
+      "text": "Age is the number of days since the case was opened. Idle is the number of days since the last activity in the case - any change to the case or to what it holds (notes, IOCs, assets, tasks, evidence, timeline), as the case's activity log records it; a case with no recorded activity counts from its open date. Idle turns orange after seven days. Sort by either one.",
+      "wiki": "Case-Queue#the-queue"
     },
     "overview.stage_track": {
       "title": "Stage track",
-      "text": "Where the case is in its response: Open, Containment, Eradication, Recovery, Post-Incident, Reporting, Closed. With full access to the case, click a stage to move the case there - you are asked to confirm. Closing needs a reviewer on the case and asks for the closing note; moving a closed case to another stage reopens it. A case in a stage outside the track (such as In progress) shows its stage under the track."
+      "text": "Where the case is in its response: Open, Containment, Eradication, Recovery, Post-Incident, Reporting, Closed. With full access to the case, click a stage to move the case there - you are asked to confirm. Closing needs a reviewer on the case and asks for the closing note; moving a closed case to another stage reopens it. A case in a stage outside the track (such as In progress) shows its stage under the track.",
+      "wiki": "Case-Queue#the-queue"
     },
     "custom_dashboards.page": {
       "title": "Dashboards",
@@ -331,11 +342,13 @@
         "statistics",
         "widgets",
         "charts"
-      ]
+      ],
+      "wiki": "Custom-Dashboards#viewing-a-dashboard"
     },
     "custom_dashboards.system": {
       "title": "Built-in dashboards",
-      "text": "Dashboards that come with IRIS. Nobody edits them; Clone makes a private copy you can change."
+      "text": "Dashboards that come with IRIS. Nobody edits them; Clone makes a private copy you can change.",
+      "wiki": "Custom-Dashboards#viewing-a-dashboard"
     },
     "custom_dashboards.sharing": {
       "title": "Shared dashboards",
@@ -343,18 +356,21 @@
       "aka": [
         "share",
         "private dashboard"
-      ]
+      ],
+      "wiki": "Custom-Dashboards#sharing-and-access"
     },
     "custom_dashboards.filter_bar": {
       "title": "Filter bar",
       "text": "Pickers shown above the dashboard - Customer, Case, Severity or Owner. A value picked there filters every widget whose source has that field; a widget whose source has none (Severity on IOCs, say) says so under its figure. The date range is always there.",
       "aka": [
         "dashboard filters"
-      ]
+      ],
+      "wiki": "Custom-Dashboards#viewing-a-dashboard"
     },
     "custom_dashboards.source": {
       "title": "Source",
-      "text": "What a widget counts: cases, alerts, IOCs, assets, tasks, timeline events, evidence, notes or time entries. The dashboard's date range applies to each source's own date - a case's open date, an alert's creation time, the date an asset, an evidence item or a timeline event was added, a task's open date, a note's creation date, a time entry's day; IOCs follow their case's open date. A widget set to All time ignores the range."
+      "text": "What a widget counts: cases, alerts, IOCs, assets, tasks, timeline events, evidence, notes or time entries. The dashboard's date range applies to each source's own date - a case's open date, an alert's creation time, the date an asset, an evidence item or a timeline event was added, a task's open date, a note's creation date, a time entry's day; IOCs follow their case's open date. A widget set to All time ignores the range.",
+      "wiki": "Custom-Dashboards#the-editor"
     },
     "custom_dashboards.measure": {
       "title": "Measure",
@@ -380,19 +396,23 @@
           "name": "List rows",
           "text": "A table of the rows themselves, with the columns you pick; the first column links to the row's case or alert."
         }
-      ]
+      ],
+      "wiki": "Custom-Dashboards#the-editor"
     },
     "custom_dashboards.group_by": {
       "title": "Group by and split",
-      "text": "Group by gives one bar, slice or point per value of a field. A date field groups by a time bucket - hour, day, week, month, quarter or year; Automatic picks one from the range. Rows without a value form the \"(none)\" group; groups beyond the limit can be summed as \"Other\". Split into series draws one series per value of a second field (bar and line charts). A row with several tags or assignees counts once in each of their groups."
+      "text": "Group by gives one bar, slice or point per value of a field. A date field groups by a time bucket - hour, day, week, month, quarter or year; Automatic picks one from the range. Rows without a value form the \"(none)\" group; groups beyond the limit can be summed as \"Other\". Split into series draws one series per value of a second field (bar and line charts). A row with several tags or assignees counts once in each of their groups.",
+      "wiki": "Custom-Dashboards#the-editor"
     },
     "custom_dashboards.thresholds": {
       "title": "Thresholds",
-      "text": "For a number widget: colour the figure when it reaches a value (at least / at most). The first rule that matches wins; without one the figure takes the widget's colour."
+      "text": "For a number widget: colour the figure when it reaches a value (at least / at most). The first rule that matches wins; without one the figure takes the widget's colour.",
+      "wiki": "Custom-Dashboards#the-editor"
     },
     "custom_dashboards.json": {
       "title": "JSON mode",
-      "text": "The whole dashboard as JSON - name, description, sharing and the definition (sections, widgets, filter bar, the range it opens with). The server checks it as you type and lists what is wrong; switching back to Visual applies it once it is valid. View JSON on a dashboard shows the same text, ready to copy."
+      "text": "The whole dashboard as JSON - name, description, sharing and the definition (sections, widgets, filter bar, the range it opens with). The server checks it as you type and lists what is wrong; switching back to Visual applies it once it is valid. View JSON on a dashboard shows the same text, ready to copy.",
+      "wiki": "Custom-Dashboards#the-editor"
     },
     "custom_dashboards.scope": {
       "title": "Whose figures",
@@ -400,7 +420,8 @@
       "aka": [
         "access",
         "permissions"
-      ]
+      ],
+      "wiki": "Custom-Dashboards#what-a-widget-counts"
     },
     "search.page": {
       "title": "Search across cases",
@@ -409,7 +430,8 @@
         "global search",
         "find",
         "context-free"
-      ]
+      ],
+      "wiki": "Search"
     },
     "search.cases": {
       "title": "Search in cases",
@@ -418,7 +440,8 @@
         "case selector",
         "narrow search",
         "case filter"
-      ]
+      ],
+      "wiki": "Search#narrowing-a-search-to-some-cases"
     },
     "search.quick": {
       "title": "Search box",
@@ -427,7 +450,8 @@
         "quick search",
         "top bar search",
         "find"
-      ]
+      ],
+      "wiki": "Search#the-search-box-in-the-top-bar"
     },
     "search.scope": {
       "title": "Search within",
@@ -469,7 +493,8 @@
       "aka": [
         "wildcard",
         "search type"
-      ]
+      ],
+      "wiki": "Search#narrowing-a-search-to-some-cases"
     },
     "activity.log": {
       "title": "Activity log",
