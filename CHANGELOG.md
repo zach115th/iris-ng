@@ -11,6 +11,48 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.52.0] — 2026-12-20
+
+Three new tutorials and a key to jump to a case. No migration (the database head stays `e4c7b1d9f3a8`). Only the app
+image changes (three new tutorials, the tutorials' code and vocabulary, one glossary file, two page templates and two
+scripts); the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Added
+- **Three built-in tutorials** (user menu -> Tutorials), eight in all:
+  - *Shortcuts for power users* (everyone, 8 steps): Ctrl+K to jump to a case, Ctrl+/ to search everything, the
+    button at the top of each case section, the wand that reads a date pasted from a log, and the keys of the
+    Markdown editors and the alert queue.
+  - *Automate IRIS with the API* (everyone, 8 steps): the API key on your profile page, that it acts as you, a
+    service account for unattended scripts, a first call, renewing the key, the API reference, and webhooks for calls
+    the other way round. No step shows the key.
+  - *Build your first AI workflow* (server administrators, 21 steps): a workflow run by hand from the case menu that
+    gathers the case and notifies its owner - built on the canvas, checked, saved, tried in a test run and switched
+    on; its last step offers to delete it.
+- **Ctrl+K (Cmd+K on a Mac) jumps to a case** from any page: the case switcher opens as *Jump to a case* with its
+  search box focused, and the case you pick opens on its Summary, from the list or with Save. A double click on Save
+  switches once, and a switch the server refuses leaves the dialog open. Inside a code editor the key stays the
+  editor's (in the Markdown editors it makes a link). The header's *Switch case* button behaves as before.
+- **A tutorial step can offer to delete the AI workflow the run made** (clean-up kind `ai_workflow`): only a
+  workflow the user made after the run started, and only while they may still delete it - they hold *AI workflows
+  manage* or server administrator, and own the workflow or are a server administrator. The deletion is recorded in
+  the activity log.
+
+### Changed
+- The *current case* help text names the new key.
+
+### Compatibility
+- **Database:** no migration.
+- **API:** unchanged.
+- **Tutorial format:** `iris-ng-tutorial/1` gains the clean-up kind `ai_workflow`; 2.51.2 and earlier refuse a
+  tutorial that uses it.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.52.0`, the 2.52.0 images, or chart 1.52.0. No migration from 2.51.x. An
+  install on 2.50.x or earlier takes 2.51.0's migration `e4c7b1d9f3a8` (and the earlier ones its entry names):
+  `update.sh` dumps the database first; with the images or the chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.51.2] — 2026-12-20
 
 Help icons and glossary brought up to date. No migration (the database head stays `e4c7b1d9f3a8`). Only the app image
