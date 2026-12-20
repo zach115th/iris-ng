@@ -49,7 +49,7 @@
     },
     "ai_workflows.http": {
       "title": "HTTP request",
-      "text": "Calls a web address of yours, for example a lookup service, and hands its answer to later nodes (nodes.<id>.output.status, .json, .reply). A 2xx answer leaves by \"ok\", anything else by \"failed\".\n\nRedirects are not followed, link-local addresses and cloud metadata services are refused, and the wait is at most 30 seconds. A password, token or secret header is stored sealed, never shown again, and never exported or copied.",
+      "text": "Calls a web address of yours, for example a lookup service, and hands its answer to later nodes (nodes.<id>.output.status, .json, .reply). A 2xx answer leaves by \"ok\", anything else by \"failed\".\n\nRedirects are not followed, link-local addresses and cloud metadata services are refused, and the wait is at most 30 seconds. A password, token or secret header is stored sealed, never shown again, and never exported or copied; written as a keystore reference, {{ key('NAME') }}, it is stored as written and goes with an export or a copy.",
       "aka": ["api", "webhook", "lookup", "enrichment", "rest"]
     },
     "ai_workflows.notify": {

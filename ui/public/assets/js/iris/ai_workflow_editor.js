@@ -899,15 +899,9 @@
             html += '<div class="iris-awf-hint2">The run\'s own case or alert is left out; the rest are ranked by what they share. An AI step reads the result as data.</div>';
             return html;
         }
-        /* {{ key('NAME') }} alone: a keystore entry in a secret field, stored as written (the server's keystore.ref_name). */
-        function isRef(v) {
-            var s = String(v == null ? '' : v).trim();
-            if (s.length > 110 || s.slice(0, 2) !== '{{' || s.slice(-2) !== '}}') { return false; }
-            s = s.slice(2, -2).trim();
-            if (s.slice(0, 4) !== 'key(' || s.slice(-1) !== ')') { return false; }
-            s = s.slice(4, -1).trim();
-            return s.length > 2 && (s[0] === "'" || s[0] === '"') && s[s.length - 1] === s[0] && /^[A-Z0-9_]{1,64}$/.test(s.slice(1, -1));
-        }
+        /* {{ key('NAME') }} alone: a keystore entry in a secret field, stored as written (the core's isKeyRef = the
+           server's keystore.ref_name; one test for the field, the export and the copy since 2026-12-20). */
+        function isRef(v) { return C.isKeyRef(v); }
         function secretInput(id, f, p, value, label) {
             var MASK = (V.http || {}).mask || '';
             var kept = !!value && value === MASK;

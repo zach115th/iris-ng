@@ -16,8 +16,8 @@
  * empty editor; the Library (the built-in templates and what builders published) adds an unsaved copy; Import reads a
  * file; Duplicate copies one; the JSON guide says how a file is written. Nothing is stored, and nothing runs, until
  * Save, and a workflow starts switched off; a copy, an export or a published entry never carries an HTTP request's
- * secrets. Publish puts a saved workflow in the library for every builder; its publisher or an administrator takes it
- * out.
+ * secrets, while a keystore reference ({{ key('NAME') }}: it names an entry) goes with all three. Publish puts a
+ * saved workflow in the library for every builder; its publisher or an administrator takes it out.
  *
  * Who may do what with a workflow is the server's word, each one's `access`: `view` (open it, run it as a test, export
  * or copy it), `edit` (change its graph, name and description too) or `manage` (its owner, an administrator: switch it,
@@ -688,7 +688,7 @@
                 L.m.opener = null;
                 closeModal();
                 openPrefilled(res, 'From the library: "' + it.name + '", not saved yet. Read each node, then Save: it stays switched off until you switch it on.' +
-                    (it.kind === 'builtin' ? '' : ' Its HTTP passwords and secret headers are not in the library: enter them again.'));
+                    (it.kind === 'builtin' ? '' : ' Its HTTP passwords and secret headers are not in the library (a keystore reference is): enter them again.'));
             });
             return;
         }
@@ -1730,16 +1730,14 @@
         api('GET', '/' + id).then(function (res) {
             if (!res.ok) { toast(false, errText(res)); return; }
             var w = res.j, g = w.graph || {nodes: [], edges: []};
-            var secrets = (g.nodes || []).some(function (n) {
-                return n && n.type === 'http' && n.config && (n.config.password || (n.config.headers || []).some(function (h) { return h && h.secret && h.value; }));
-            });
+            var secrets = C.secretsLeftOut(g.nodes);             // a keystore reference is copied: it names an entry
             var graph = {nodes: C.withoutSecrets(C.clone(g.nodes || [])), edges: C.clone(g.edges || [])};
             if (C.directionOf(g) === 'TB') { graph.direction = 'TB'; }
             S.cat = num(w.category_id) === null ? S.cat : String(num(w.category_id));
             openPrefilled({name: ('Copy of ' + w.name).slice(0, limits('name') || 128), description: w.description || '',
                 settings: {runs_per_hour: w.runs_per_hour, tokens_per_run: w.tokens_per_run, dedup_minutes: w.dedup_minutes, skip_while_active: w.skip_while_active},
                 graph: graph},
-                'A copy of "' + w.name + '", not saved yet. Save keeps it, switched off.' + (secrets ? ' Its HTTP passwords, tokens and secret headers are not copied: enter them again.' : ''));
+                'A copy of "' + w.name + '", not saved yet. Save keeps it, switched off.' + (secrets ? ' Its HTTP passwords, tokens and secret headers are not copied (a keystore reference is): enter them again.' : ''));
         });
     }
 

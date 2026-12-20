@@ -16,7 +16,8 @@
  *                                  bottom), for an import without them and for Arrange
  *   directionOf(graph)             'LR' or 'TB' (only 'TB' is ever stored: left to right is the absence)
  *   groups(V)                      the palette's groups, every node type in one
- *   exportDoc(workflow) / importText(text, V)   the portable file (format iris-ng-ai-workflow/1; secrets left out)
+ *   exportDoc(workflow) / importText(text, V)   the portable file (format iris-ng-ai-workflow/1; secrets left out, a
+ *                                  keystore reference kept - withoutSecrets / secretsLeftOut / isKeyRef)
  *   summary(node, V)                  one line about a node's settings, for its box
  *   contextFields(graph, nodeId, V)   what a Condition or "only when" can name at that node
  *   blurb(type) / guide(V, example) / guideMarkdown(sections)   the JSON guide: how to write the file, from the
@@ -503,16 +504,46 @@
     };
 
     /* ------------------------------------------------------------------ the portable file */
-    /* An HTTP request's password and secret header values never leave in a file: whoever imports it enters them. */
+    /* {{ key('NAME') }} alone, white space around it allowed: a keystore entry a secret field names instead of holding
+       the secret - the server's keystore.ref_name case for case (one list of cases holds the two to it): the
+       length limit is NAME_MAX + 40 on the value as given, the white space Python's str.isspace() (it strips
+       \u001c-\u001f and \u0085, never \ufeff), the NAME A-Z, 0-9 and _. It names an entry, never holds a value. */
+    var KEY_NAME_MAX = 64;
+    var PY_SPACE = '[\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+    var PY_STRIP = new RegExp('^' + PY_SPACE + '+|' + PY_SPACE + '+$', 'g');
+    function pyStrip(s) { return s.replace(PY_STRIP, ''); }
+    C.isKeyRef = function (v) {
+        if (typeof v !== 'string' || v.length > KEY_NAME_MAX + 40) { return false; }
+        var s = pyStrip(v);
+        if (s.length < 4 || s.slice(0, 2) !== '{{' || s.slice(-2) !== '}}') { return false; }
+        s = pyStrip(s.slice(2, -2));
+        if (s.slice(0, 4) !== 'key(' || s.slice(-1) !== ')') { return false; }
+        s = pyStrip(s.slice(4, -1));
+        if (s.length < 3 || (s[0] !== "'" && s[0] !== '"') || s[s.length - 1] !== s[0]) { return false; }
+        return /^[A-Z0-9_]{1,64}$/.test(s.slice(1, -1));
+    };
+    /* An HTTP request's password and secret header values never leave in a file or a copy: whoever imports it enters
+       them. A keystore reference stays (the server's ai_workflow_library.without_secrets does the same for the
+       library). */
     C.withoutSecrets = function (nodes) {
         (nodes || []).forEach(function (n) {
             if (!isObj(n) || n.type !== 'http' || !isObj(n.config)) { return; }
-            if (has(n.config, 'password')) { n.config.password = ''; }
+            if (has(n.config, 'password') && !C.isKeyRef(n.config.password)) { n.config.password = ''; }
             if (Array.isArray(n.config.headers)) {
-                n.config.headers.forEach(function (h) { if (isObj(h) && h.secret === true) { h.value = ''; } });
+                n.config.headers.forEach(function (h) { if (isObj(h) && h.secret === true && !C.isKeyRef(h.value)) { h.value = ''; } });
             }
         });
         return nodes;
+    };
+    /* Whether withoutSecrets would empty a value of these nodes (a typed secret, or the mask that stands for a saved
+       one): what Duplicate says is not copied. */
+    C.secretsLeftOut = function (nodes) {
+        return (nodes || []).some(function (n) {
+            if (!isObj(n) || n.type !== 'http' || !isObj(n.config)) { return false; }
+            var c = n.config;
+            if (has(c, 'password') && c.password && !C.isKeyRef(c.password)) { return true; }
+            return Array.isArray(c.headers) && c.headers.some(function (h) { return isObj(h) && h.secret === true && !!h.value && !C.isKeyRef(h.value); });
+        });
     };
     C.exportDoc = function (w) {
         var g = w.graph || {};
@@ -705,7 +736,8 @@
         out.push({key: 'file', title: 'The file', text: [
             'A workflow is one JSON object. Import reads it (or a bare graph, `{"nodes": [...], "edges": [...]}`); Export, the library and the JSON view write it. ' +
             'Nothing is saved, and nothing runs, until somebody saves it in the editor; an imported workflow starts switched off.',
-            'HTTP passwords and secret header values are never in a file: enter them again after an import.'],
+            'HTTP passwords and secret header values are never in a file: enter them again after an import. A keystore reference ' +
+            '(`{{ key(\'NAME\') }}`) is: it names an entry, never holds its value.'],
             code: JSON.stringify({format: C.FORMAT, name: 'Alert triage', description: 'What it does, for the people who read the list.',
                 runs_per_hour: (L.runs_per_hour || [])[1], tokens_per_run: (L.tokens_per_run || [])[1], dedup_minutes: (L.dedup_minutes || [])[1],
                 skip_while_active: true, graph: {nodes: ['...'], edges: ['...']}}, null, 2),
