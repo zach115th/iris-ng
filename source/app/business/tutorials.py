@@ -788,10 +788,27 @@ def finish(viewer, body):
 def _cleanup_allowed(row, kind, ident, admin):
     """(allowed, reason) for deleting what the run captured: the object must exist, be this user's, created after
     the run started, and the user must hold the normal right to delete it (a case: full access; a war room: lead;
-    a catalogue vulnerability: server administrator)."""
+    a catalogue vulnerability: server administrator; an AI workflow: AI workflows manage or server administrator, and
+    the manage level on it - its owner or a server administrator, as DELETE /api/v2/manage/ai-workflows/<id> asks)."""
     if ident is None:
         return False, 'Nothing was captured to delete.'
     since = (row.started_at or datetime.utcnow()) - _CLEANUP_SLACK
+    if kind == 'ai_workflow':
+        from app.business import ai_workflow_access as acc
+        from app.iris_engine.access_control.utils import ac_user_has_permission
+        from app.models.authorization import Permissions, User
+        from app.models.models import AiWorkflow
+        w = db.session.get(AiWorkflow, ident)
+        if w is None:
+            return False, 'AI workflow #%d no longer exists.' % ident
+        if w.created_by_id != row.user_id or w.created_at is None or w.created_at < since:
+            return False, 'AI workflow #%d was not made by you during this tutorial.' % ident
+        owner = db.session.get(User, row.user_id)
+        if owner is None or not (admin or ac_user_has_permission(owner, Permissions.ai_workflows_manage)):
+            return False, 'You cannot delete AI workflow #%d.' % ident
+        if acc.level(w, row.user_id, admin) != 'manage':
+            return False, 'Only the owner of AI workflow #%d or an administrator can delete it.' % ident
+        return True, None
     if kind == 'vulnerability':
         from app.models.models import Vulnerability
         v = Vulnerability.query.filter(Vulnerability.vulnerability_id == ident).first()
@@ -866,6 +883,13 @@ def cleanup(viewer, body):
         delete_vulnerability(v)
         db.session.commit()
         track_activity("deleted vulnerability '%s' (tutorial clean-up)" % label, ctx_less=True)
+    elif kind == 'ai_workflow':
+        from app.business import ai_workflows as awf
+        from app.models.models import AiWorkflow
+        w = db.session.get(AiWorkflow, ident)
+        name = w.name
+        awf.remove(w)
+        track_activity('deleted AI workflow "%s" (tutorial clean-up)' % name, ctx_less=True)
     else:
         from app.business.war_rooms import delete_room
         from app.models.models import WarRoom

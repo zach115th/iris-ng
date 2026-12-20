@@ -52,10 +52,11 @@ DONE_WHEN_LABELS = {
 METHODS = ('POST', 'PUT', 'DELETE', 'GET')
 
 # What a step may offer to delete: only what the learner created during this run (business.tutorials.cleanup),
-# with the normal right to delete it (a catalogue entry: server administrators only).
-CLEANUP_KINDS = ('case', 'war_room', 'vulnerability')
+# with the normal right to delete it (a catalogue entry: server administrators only; an AI workflow: its manager
+# - since 2026-12-20).
+CLEANUP_KINDS = ('case', 'war_room', 'vulnerability', 'ai_workflow')
 CLEANUP_LABELS = {'case': 'Delete the case', 'war_room': 'Delete the war room',
-                  'vulnerability': 'Delete the catalogue vulnerability'}
+                  'vulnerability': 'Delete the catalogue vulnerability', 'ai_workflow': 'Delete the AI workflow'}
 
 LIMITS = {
     'title': 120,
@@ -89,8 +90,10 @@ CAPTURE_PATH_RE = r'^[A-Za-z0-9_\-]{1,40}(\.[A-Za-z0-9_\-]{1,40}){0,5}$'
 PATH_RE = r'^/(?![/\\])[A-Za-z0-9\-._~/?=&%{}*:+,]*$'
 VAR_REF_RE = r'\{([A-Za-z][A-Za-z0-9_]{0,31})\}'
 
-# The built-in tutorials, in list order (files resources/tutorials/<key>.json).
-BUILTIN_KEYS = ('first-investigation', 'alert-triage', 'hand-over', 'vulnerability-crisis', 'write-a-tutorial')
+# The built-in tutorials, in list order (files resources/tutorials/<key>.json). Since 2026-12-20 also the
+# shortcuts, the API and a first AI workflow.
+BUILTIN_KEYS = ('first-investigation', 'alert-triage', 'hand-over', 'power-shortcuts', 'automate-with-api',
+                'first-ai-workflow', 'vulnerability-crisis', 'write-a-tutorial')
 
 # Run references: a built-in by key, a team tutorial by id, and each user's one preview ("Try it" in the editor).
 REF_RE = r'^(builtin-[a-z0-9-]{1,60}|team-[0-9]{1,9})$'

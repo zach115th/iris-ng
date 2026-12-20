@@ -19,8 +19,8 @@
     var NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
     var VAR_REF = /\{([A-Za-z][A-Za-z0-9_]{0,31})\}/g;
     var PENDING = 'irisTutPending';
-    var WHAT = {'case': 'case', 'war_room': 'war room', 'vulnerability': 'catalogue vulnerability'};
-    var CLEANUP_KIND = {'case': 'case', 'war_room': 'war_room', 'vulnerability': 'vulnerability'};
+    var WHAT = {'case': 'case', 'war_room': 'war room', 'vulnerability': 'catalogue vulnerability', 'ai_workflow': 'AI workflow'};
+    var CLEANUP_KIND = {'case': 'case', 'war_room': 'war_room', 'vulnerability': 'vulnerability', 'ai_workflow': 'ai_workflow'};
     var API = '/api/v2/tutorials';
 
     var boot = window.IrisTutorialState || {looked: false, run: null, csrf: ''};

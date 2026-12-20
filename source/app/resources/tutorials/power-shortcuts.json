@@ -1,0 +1,51 @@
+{
+  "format": "iris-ng-tutorial/1",
+  "title": "Shortcuts for power users",
+  "summary": "Jump to any case with Ctrl+K, search everything with Ctrl+/, and the buttons and keys that save the most clicks.",
+  "duration": "~3 min",
+  "audience": "everyone",
+  "steps": [
+    {
+      "title": "Welcome",
+      "body": "A few keys and buttons save more time than any others. This tutorial creates nothing: it only shows you where they are.\n\nOn a Mac, press **Cmd** wherever it says **Ctrl**."
+    },
+    {
+      "title": "Jump to a case",
+      "body": "Press **Ctrl+K** (**Cmd+K** on a Mac), on any page: **Jump to a case** opens, ready for you to type.\n\nInside an editor the key stays the editor's (in the Markdown editors it makes a link): click outside the editor first.",
+      "waitFor": {"kind": "element", "anchor": ["switch-case"]}
+    },
+    {
+      "title": "Pick a case",
+      "body": "Type part of a case's name or its number, then pick the case with a click, or with the arrow keys and **Enter**: IRIS opens it. Any case you can open will do.\n\nThe **Switch case** button at the top of every page opens the same list, and keeps you on the page you are on.",
+      "anchor": ["switch-case"],
+      "waitFor": {"kind": "page", "path": "/case", "capture": {"caseNo": "cid"}}
+    },
+    {
+      "title": "Search everything",
+      "body": "Press **Ctrl+/**: the **Search** box at the top takes the focus.",
+      "anchor": ["#iris-ts-input"],
+      "waitFor": {"kind": "element", "anchor": ["#iris-ts-input:focus"]}
+    },
+    {
+      "title": "Results as you type",
+      "body": "Type a few letters of a host, an IOC, a task or a note. Matches appear as you type, a few of each kind: cases, IOCs, assets, timeline events, tasks, notes, evidence and comments. **In current case** and **Everywhere** choose where to look.\n\nThe arrow keys pick a match and **Enter** opens it. With none picked, Enter opens the **Search** page with every match. **Escape** closes the list.",
+      "anchor": ["#iris-ts-input"]
+    },
+    {
+      "title": "One button per section",
+      "body": "Each section of a case has its main action in the same place, the button at the top of the case. On **IOCs** it adds an IOC, on **Timeline** an event, on **Tasks** a task: no scrolling to a form.",
+      "anchor": ["case-quick-add"],
+      "goTo": "/case/ioc?cid={caseNo}"
+    },
+    {
+      "title": "Dates straight from your logs",
+      "body": "On **Timeline**, that button opens a new event. Next to its date, the **wand** reads a date pasted from a log, such as `2026-03-14T09:12:44Z`, `Mar 14 2026 09:12:44` or epoch seconds, and fills in the date, the time and the time zone.",
+      "anchor": ["event-date-parse", "case-quick-add"],
+      "goTo": "/case/timeline?cid={caseNo}"
+    },
+    {
+      "title": "Keys in the editors",
+      "body": "In the Markdown editors (notes, the case summary): **Ctrl+S** saves, **Ctrl+B** and **Ctrl+I** make text bold and italic, **Ctrl+K** makes a link, and **Ctrl+Shift+1** to **4** turn the line into a heading.\n\nThe **Alerts** queue has keys of its own: **/** searches, **j** and **k** move, **x** selects. The **Triage alerts from the keyboard** tutorial walks through them."
+    }
+  ]
+}

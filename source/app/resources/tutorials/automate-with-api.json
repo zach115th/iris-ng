@@ -1,0 +1,48 @@
+{
+  "format": "iris-ng-tutorial/1",
+  "title": "Automate IRIS with the API",
+  "summary": "Find your API key, call the REST API with it, and learn what a key can do, why scripts get an account of their own, and where every endpoint is described.",
+  "duration": "~4 min",
+  "audience": "everyone",
+  "steps": [
+    {
+      "title": "Welcome",
+      "body": "Everything the IRIS pages do goes through its REST API, so a script, n8n or another tool of your team can do it too.\n\nThis tutorial shows where your API key is, how to call IRIS with it, and what to keep in mind. It creates and changes nothing."
+    },
+    {
+      "title": "Your API key",
+      "body": "Your **API key** is on your profile, **My settings** in the menu under your name.\n\nNo key on the page? The key is shown when IRIS signs you in with a password or LDAP. With single sign-on, ask an administrator for a service account (two steps on).",
+      "anchor": ["profile-api-key"],
+      "goTo": "/user/settings",
+      "waitFor": {"kind": "page", "path": "/user/settings"}
+    },
+    {
+      "title": "It acts as you",
+      "body": "A request made with the key is made **as you**: with your permissions, your customers and your case access, and it is never asked for a second factor.\n\nGuard it like a password: never paste it into a ticket, a chat or a shared file.",
+      "anchor": ["profile-api-key"]
+    },
+    {
+      "title": "Scripts get an account of their own",
+      "body": "For a script that runs unattended, ask an administrator for a **service account** (Settings -> Access -> Access control, a new user with **Use as service account** ticked): it cannot sign in to the pages and has no password, only a key. Put it in a group with only the permissions the script needs.\n\nIts actions are then recorded under its own name, and it keeps working when you leave or change roles.",
+      "anchor": ["profile-api-key"]
+    },
+    {
+      "title": "Call IRIS",
+      "body": "Send the key in the **Authorization** header:\n\n`curl -H \"Authorization: Bearer <your key>\" https://<your IRIS>/api/v2/cases`\n\nThat lists the cases you can open, as JSON. A request made with a key needs no CSRF token. The older routes under `/case/...` name their case with `?cid=<case number>`.",
+      "anchor": ["profile-api-key"]
+    },
+    {
+      "title": "Renew it",
+      "body": "**Renew** replaces your key at once: every script still using the old one stops working until it gets the new one. Renew it if it may have leaked, then update your scripts. Do not click it now unless you mean to.",
+      "anchor": ["profile-api-renew"]
+    },
+    {
+      "title": "Every endpoint",
+      "body": "The **API Reference** page of the IRIS-NG wiki lists every route, its method and what it returns:\n\n`https://github.com/zach115th/iris-ng/wiki/API-Reference`\n\nRoutes under `/api/v2/` answer with the object itself; the older ones wrap it in `{status, message, data}`."
+    },
+    {
+      "title": "The other way round",
+      "body": "To have IRIS call **you** when something happens, an administrator sets up a webhook (**Settings -> Integrations -> Webhooks**): a case created, an IOC added, an alert escalated, and many more.\n\nAI workflows can call your services too, through their **HTTP request** node."
+    }
+  ]
+}

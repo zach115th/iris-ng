@@ -1,0 +1,141 @@
+{
+  "format": "iris-ng-tutorial/1",
+  "title": "Build your first AI workflow",
+  "summary": "Build a small workflow on the canvas: run by hand from the case menu, it reads the case and notifies its owner. Try it in a test run, then switch it on.",
+  "duration": "~8 min",
+  "audience": "admins",
+  "steps": [
+    {
+      "title": "Welcome",
+      "body": "An **AI workflow** is a graph of cards IRIS runs on a case or an alert. A **trigger** starts a run, and the run follows the links from card to card: it gathers data, asks the AI, branches on a condition, leaves suggestions an analyst accepts or questions they answer, and notifies people. Nothing it suggests changes a case until an analyst accepts it.\n\nYou will build a small one that reads a case and tells its owner about it, try it, and switch it on. The last step offers to delete it."
+    },
+    {
+      "title": "Open the workflows",
+      "body": "Workflows live in **Settings -> AI -> Workflows**. The list shows each workflow, its triggers and its latest runs.\n\nIf the page says workflows are switched off on this server, a server administrator switches them on in **Server settings -> AI**.",
+      "anchor": ["a[data-snav='ai_workflows']", "settings-nav"],
+      "goTo": "/manage/ai-workflows",
+      "waitFor": {"kind": "page", "path": "/manage/ai-workflows"}
+    },
+    {
+      "title": "Start a new one",
+      "body": "Click **New workflow**. (The **Library** holds complete workflows to copy; this time, start from an empty one.)",
+      "anchor": ["[data-act='new']"],
+      "waitFor": {"kind": "element", "anchor": ["#awf-s-name"]}
+    },
+    {
+      "title": "Name it",
+      "body": "The name is how the workflow shows in the list and in its runs. Names are unique: if IRIS later says this one is taken, add a word to it.",
+      "anchor": ["#awf-s-name"],
+      "fills": [
+        {"label": "Name", "anchor": "#awf-s-name", "value": "Tutorial - case summary"}
+      ]
+    },
+    {
+      "title": "Its settings",
+      "body": "**Settings**, beside the name, hold what applies to every run: a description, a category, and its limits: runs per hour, the AI tokens a run may spend, and how long to wait before running again on the same case. The defaults will do here.",
+      "anchor": ["#awf-tab-settings"]
+    },
+    {
+      "title": "The trigger",
+      "body": "Every workflow starts at its **Trigger** card, already on the canvas. Click it: its settings open in the panel on the right.\n\nA trigger listens to events (an alert arrives, a case changes...), runs on a schedule, is run by hand, or is called by another workflow.",
+      "anchor": ["[data-node='trigger']"],
+      "waitFor": {"kind": "element", "anchor": ["input[data-f='config.manual']"]}
+    },
+    {
+      "title": "Let analysts run it",
+      "body": "Tick **Somebody can run it on a case or an alert** and give it a **Menu label**: the workflow then shows under that label in a case's **...** menu.",
+      "anchor": ["input[data-f='config.manual']"],
+      "fills": [
+        {"label": "Run by hand", "anchor": "input[data-f='config.manual']", "value": "true"},
+        {"label": "Menu label", "anchor": "input[data-f='config.manual_label']", "value": "Summarise this case"}
+      ]
+    },
+    {
+      "title": "Add Gather data",
+      "body": "The **Nodes** on the left are the cards you can add. Click **Gather data**, or drag it onto the canvas. It reads the case the run is on.",
+      "anchor": [".iris-awf-pal[data-add='gather']"],
+      "waitFor": {"kind": "element", "anchor": ["[data-p='domains']"]}
+    },
+    {
+      "title": "What it reads",
+      "body": "Keep **Details** ticked: the case's name, dates, owner and state. Tick more to read its IOCs, assets, timeline, tasks or notes.\n\nEach card has an id, at the top of its panel: this one is `gather_1`. Later cards read what it found as `nodes.gather_1.output`.",
+      "anchor": ["[data-p='domains']"]
+    },
+    {
+      "title": "Link the trigger to it",
+      "body": "A run only follows links. The new card landed over the Trigger card: click the part of the **Trigger** card you can still see (or drag the new card aside first). In its **Connections**, under **Connect to...**, pick **Gather data**.\n\nYou can also drag the Trigger card's output dot onto the Gather data card.",
+      "anchor": ["[data-node='trigger']"],
+      "fills": [
+        {"label": "Connect to", "anchor": "select[data-connect='next']", "value": "gather_1"}
+      ],
+      "waitFor": {"kind": "element", "anchor": ["g.iris-awf-eg [data-edge='0']"]}
+    },
+    {
+      "title": "Add Notify",
+      "body": "Now click **Notify**. It sends a message to the case's owner, its assigned analysts or people you name: in their bell, and by e-mail for those who chose e-mail.",
+      "anchor": [".iris-awf-pal[data-add='notify']"],
+      "waitFor": {"kind": "element", "anchor": ["input[data-f='config.title']"]}
+    },
+    {
+      "title": "Write the message",
+      "body": "Titles and bodies are **templates**: what sits between `{{` and `}}` is replaced when the workflow runs, here with what **Gather data** found. Fill both in and keep **To** on **The owner**.",
+      "anchor": ["input[data-f='config.title']"],
+      "fills": [
+        {"label": "Title", "anchor": "input[data-f='config.title']", "value": "Case: {{ nodes.gather_1.output.details.name }}"},
+        {"label": "Body", "anchor": "textarea[data-f='config.body']", "value": "Opened on {{ nodes.gather_1.output.details.open_date }}."}
+      ]
+    },
+    {
+      "title": "Link Gather data to Notify",
+      "body": "Click the **Gather data** card (again, the part you can see), and in its **Connect to...** pick **Notify**.",
+      "anchor": ["[data-node='gather_1']"],
+      "fills": [
+        {"label": "Connect to", "anchor": "select[data-connect='next']", "value": "notify_1"}
+      ],
+      "waitFor": {"kind": "element", "anchor": ["g.iris-awf-eg [data-edge='1']"]}
+    },
+    {
+      "title": "Check it",
+      "body": "The editor checks the workflow as you change it, and **Validate** checks it on demand. **No problems found** means every card is linked and filled in; a problem names its card, and a click takes you there.\n\n**Arrange**, in the tools above the canvas, lays the cards out in order.",
+      "anchor": [".iris-awf-problems", "[data-act='validate']"]
+    },
+    {
+      "title": "Save it",
+      "body": "Click **Save**. A new workflow is saved **switched off**: nothing starts it yet. If IRIS says the name is taken, change it and save again.",
+      "anchor": ["[data-act='save']"],
+      "waitFor": {"kind": "request", "method": "POST", "path": "/api/v2/manage/ai-workflows", "capture": {"workflowId": "id"}}
+    },
+    {
+      "title": "Try it on a case",
+      "body": "Click **Run**. Keep **Test run** on, find a case by its name or number and pick it: any case you can open. Leave **Send the Notify messages** unticked, so nobody is told, then click **Start the test run**.",
+      "anchor": ["#awf-test-q", "[data-act='test']"],
+      "waitFor": {"kind": "request", "method": "POST", "path": "/api/v2/manage/ai-workflows/{workflowId}/test"}
+    },
+    {
+      "title": "Follow the run",
+      "body": "**Runs** opens on the new run. Each card it went through is listed with how it ended; open a step to read what it received and returned, such as the title **Notify** built. A run with an AI step also shows the prompt, the reply and the tokens it spent. **Refresh** brings the list up to date.",
+      "anchor": ["#awf-pane-runs"]
+    },
+    {
+      "title": "Switch it on",
+      "body": "Turn **Active** on, beside the name, and click **Save**.",
+      "anchor": ["#awf-s-is_enabled", "[data-act='save']"],
+      "waitFor": {"kind": "request", "method": "PUT", "path": "/api/v2/manage/ai-workflows/{workflowId}"}
+    },
+    {
+      "title": "In the case menu",
+      "body": "Open any case and its **...** menu: **Summarise this case** is there for everyone who can open the case. Clicking it starts a real run, and Notify tells the case's owner.",
+      "anchor": ["case-menu"]
+    },
+    {
+      "title": "Where to go next",
+      "body": "Add an **AI step** to have the model summarise or judge the case, a **Condition** to branch on its answer, **Suggest** to propose changes an analyst accepts, or **Ask an analyst** to wait for a decision.\n\nOn the list of workflows, the **JSON guide** documents every card and the **Library** holds complete workflows to copy.",
+      "anchor": [".iris-awf-palette"]
+    },
+    {
+      "title": "Clean up",
+      "body": "Workflow #{workflowId} was for practice: delete it now, or keep it and build on it.",
+      "cleanup": [{"kind": "ai_workflow", "var": "workflowId"}]
+    }
+  ]
+}

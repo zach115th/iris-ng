@@ -85,13 +85,13 @@
                     {% if config['AUTHENTICATION_TYPE'] == 'local' or config['AUTHENTICATION_TYPE'] == 'ldap' %}
                     <div class="row mb-4">
                         <div class="form-group col">
-                            <div class="input-group">
+                            <div class="input-group" data-tour="profile-api-key">
                                 <span class="input-group-text">
                                     <i class="icon-token"></i>
                                     API Key{{ help_tip('profile.api_key') }}
                                 </span>
                                 <input class="form-control disable" value="{{ current_user.api_key }}" readonly>
-                                <button class="btn btn-sm btn-dark" type="button" onclick="renew_api()">Renew</button>
+                                <button class="btn btn-sm btn-dark" type="button" onclick="renew_api()" data-tour="profile-api-renew">Renew</button>
                             </div>
                         </div>
                     </div>

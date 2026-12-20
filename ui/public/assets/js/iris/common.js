@@ -1638,7 +1638,46 @@ function send_add_case(data_sent) {
 
 }
 
-function load_context_switcher() {
+/* Ctrl+K / Cmd+K (iris-ng 2026-12-20): jump to a case. The Switch case dialog opens with its search open, titled
+   "Jump to a case"; picking a case (a click, or the arrow keys and Enter) opens it on its Summary. The header's Switch case
+   button (`load_context_switcher()`, no argument) keeps switching the page you are on. Not inside a code editor: there
+   the key is the editor's - a link in the Markdown editors, find next in ACE's other editors (which marks the event
+   handled), and nothing at all in those on a Mac, where ACE's find next is Cmd+G (the .ace_editor test). Only where
+   the dialog is on the page (includes/footer.html: a signed-in user). */
+var iris_case_jump = false;
+var iris_switching = false;
+
+function iris_case_jump_title() {
+    $('#modal_switch_context h5').first().text(iris_case_jump ? 'Jump to a case' : 'Switch context');
+}
+
+// Opening the list focuses its search box (Tom Select's dropdown_input plugin, under picker_compat.js).
+function iris_case_jump_focus() {
+    try { $('#user_context').selectpicker('open'); } catch (e) { /* no picker on this page */ }
+}
+
+function iris_case_jump_key(e) {
+    if (e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) { return; }
+    if (String(e.key || '').toLowerCase() !== 'k' && e.code !== 'KeyK') { return; }
+    var t = e.target;
+    if (t && t.closest && t.closest('.ace_editor')) { return; }
+    var modal = document.getElementById('modal_switch_context');
+    if (!modal) { return; }
+    e.preventDefault();
+    if (e.repeat) { return; }
+    if (modal.classList.contains('show')) {
+        iris_case_jump = true;
+        iris_case_jump_title();
+        iris_case_jump_focus();
+        return;
+    }
+    load_context_switcher(true);
+}
+document.addEventListener('keydown', iris_case_jump_key);
+
+function load_context_switcher(jump) {
+    iris_case_jump = jump === true;
+    iris_case_jump_title();
 
     var options = {
             ajax: {
@@ -1665,6 +1704,56 @@ function load_context_switcher() {
         context_data_parser(data);
         $('#user_context').ajaxSelectPicker(options);
     });
+}
+
+/* The Switch case dialog's choice: the user's context set to it, then the page reloaded in that case - or, from
+   Ctrl+K (`open_case`), the case opened on its Summary. */
+function iris_switch_context(open_case) {
+    if (iris_switching) { return; }                               // one switch at a time (a double click)
+    var data_sent = new Object();
+    data_sent.ctx = $('#user_context').val();
+    var case_id = parseInt(data_sent.ctx, 10);
+    if (open_case && !(case_id > 0)) { return; }                  // a jump goes to a case, or nowhere
+    data_sent.ctx_h = $("#user_context option:selected").text();
+    // /context/set is now behind @ac_api_requires, which validates CSRF.
+    // post_request_api only injects csrf_token when `data` is omitted, so a
+    // hand-built body must carry it or every case switch returns 400.
+    // Prefer the page form's token; fall back to the switcher's own token
+    // (footer.html) so switching works on pages that render no form — the
+    // access-denied page in particular, where a trapped user needs it most.
+    data_sent.csrf_token = $('#csrf_token').val() || $('#switch_context_csrf').val();
+    // Must be JSON.stringify'd: post_request_api sends contentType
+    // application/json, but jQuery $.param()s a plain object into
+    // form-urlencoded text. Flask then reads the body with get_json(), fails to
+    // parse it, finds no csrf_token and rejects the request.
+    // cid goes through the 5th argument -- putting it in the URI produced
+    // '/context/set?cid=10?cid=9', because post_request_api appends its own.
+    iris_switching = true;
+    post_request_api('/context/set', JSON.stringify(data_sent), undefined, undefined, data_sent.ctx)
+    .fail(() => { iris_switching = false; })
+    .done((data) => {
+            if (api_request_failed(data)) {
+                iris_switching = false;
+                return true;
+            }
+            $('#modal_switch_context').modal('hide');
+            if (open_case) {
+                window.location.href = '/case?cid=' + case_id;
+                return;
+            }
+            swal({
+                title: 'Context changed successfully',
+                text: 'Reloading...',
+                icon: 'success',
+                timer: 500,
+                buttons: false,
+            })
+            .then(() => {
+                var newURL = updateURLParameter(window.location.href, 'cid', data_sent.ctx);
+                window.history.replaceState('', '', newURL);
+                location.reload();
+            })
+        });
 }
 
 // The options a case picker's ajax search draws: its preprocessData returns them and the picker replaces the select's
@@ -1975,42 +2064,20 @@ $(document).ready(function(){
         })
     })
 
-    $('#submit_set_context').click(function () {
-    var data_sent = new Object();
-    data_sent.ctx = $('#user_context').val();
-    data_sent.ctx_h = $("#user_context option:selected").text();
-    // /context/set is now behind @ac_api_requires, which validates CSRF.
-    // post_request_api only injects csrf_token when `data` is omitted, so a
-    // hand-built body must carry it or every case switch returns 400.
-    // Prefer the page form's token; fall back to the switcher's own token
-    // (footer.html) so switching works on pages that render no form — the
-    // access-denied page in particular, where a trapped user needs it most.
-    data_sent.csrf_token = $('#csrf_token').val() || $('#switch_context_csrf').val();
-    // Must be JSON.stringify'd: post_request_api sends contentType
-    // application/json, but jQuery $.param()s a plain object into
-    // form-urlencoded text. Flask then reads the body with get_json(), fails to
-    // parse it, finds no csrf_token and rejects the request.
-    // cid goes through the 5th argument -- putting it in the URI produced
-    // '/context/set?cid=10?cid=9', because post_request_api appends its own.
-    post_request_api('/context/set', JSON.stringify(data_sent), undefined, undefined, data_sent.ctx)
-    .done((data) => {
-            if (api_request_failed(data)) {
-                return true;
-            }
-            $('#modal_switch_context').modal('hide');
-            swal({
-                title: 'Context changed successfully',
-                text: 'Reloading...',
-                icon: 'success',
-                timer: 500,
-                buttons: false,
-            })
-            .then(() => {
-                var newURL = updateURLParameter(window.location.href, 'cid', data_sent.ctx);
-                window.history.replaceState('', '', newURL);
-                location.reload();
-            })
+    $('#submit_set_context').click(function () { iris_switch_context(iris_case_jump); });
+    /* Ctrl+K's jump: a case picked in the list opens at once. A choice dispatches the select's native change
+       (picker_compat.js); listened to natively, because the picker's ajax search, redrawing the options as the
+       user types, triggers a jQuery-only 'change.$' that a jQuery .on('change') receives too - with the choice
+       cleared. The picker's 'val' at load fires only changed.bs.select. */
+    var iris_ctx_select = document.getElementById('user_context');
+    if (iris_ctx_select) {
+        iris_ctx_select.addEventListener('change', function () {
+            if (iris_case_jump && $('#modal_switch_context').hasClass('show')) { iris_switch_context(true); }
         });
+    }
+    // Every opener calls load_context_switcher(), which sets iris_case_jump: nothing resets it on close.
+    $('#modal_switch_context').on('shown.bs.modal', function () {
+        if (iris_case_jump) { iris_case_jump_focus(); }
     });
 
     $(".rotate").click(function () {

@@ -51,11 +51,13 @@
     },
     "home.current_case": {
       "title": "Current case",
-      "text": "The case you are working in, named by cid= in the page address; pages outside a case carry the last one along. These shortcuts, Add task log and the Case updates bell work on it; Switch case picks another one.",
+      "text": "The case you are working in, named by cid= in the page address; pages outside a case carry the last one along. These shortcuts, Add task log and the Case updates bell work on it; Switch case picks another one. Ctrl + K (Cmd + K on a Mac) opens it from any page as Jump to a case: the case you pick opens on its Summary. In a text editor Ctrl + K stays the editor's (a link in the Markdown editors).",
       "aka": [
         "context",
         "cid",
         "switch case",
+        "jump to a case",
+        "ctrl+k",
         "case context",
         "quick actions"
       ]
