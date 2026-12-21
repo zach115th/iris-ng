@@ -1,7 +1,7 @@
 {
   "format": "iris-ng-tutorial/1",
   "title": "Build your first AI workflow",
-  "summary": "Build a small workflow on the canvas: run by hand from the case menu, it reads the case and notifies its owner. Try it in a test run, then switch it on.",
+  "summary": "Build a small workflow on the canvas: run by hand from a case's Run menu, it reads the case and notifies its owner. Try it in a test run, then switch it on.",
   "duration": "~8 min",
   "audience": "admins",
   "steps": [
@@ -43,7 +43,7 @@
     },
     {
       "title": "Let analysts run it",
-      "body": "Tick **Somebody can run it on a case or an alert** and give it a **Menu label**: the workflow then shows under that label in a case's **...** menu.",
+      "body": "Tick **Somebody can run it by hand** and give it a **Menu label**. Under them, **Run menus** lists where analysts find it: keep **Cases** ticked, and the workflow shows under that label in a case's **Run** menu, the lightning bolt in the case's header.",
       "anchor": ["input[data-f='config.manual']"],
       "fills": [
         {"label": "Run by hand", "anchor": "input[data-f='config.manual']", "value": "true"},
@@ -123,9 +123,9 @@
       "waitFor": {"kind": "request", "method": "PUT", "path": "/api/v2/manage/ai-workflows/{workflowId}"}
     },
     {
-      "title": "In the case menu",
-      "body": "Open any case and its **...** menu: **Summarise this case** is there for everyone who can open the case. Clicking it starts a real run, and Notify tells the case's owner.",
-      "anchor": ["case-menu"]
+      "title": "In the Run menu",
+      "body": "Open any case and click **Run**, the lightning bolt in its header: **Summarise this case** is under **AI workflows**. Everyone who can open the case sees it; running it needs full access to the case. Clicking it starts a real run, and Notify tells the case's owner.",
+      "anchor": ["case-run"]
     },
     {
       "title": "Where to go next",
