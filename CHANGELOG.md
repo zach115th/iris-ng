@@ -11,6 +11,60 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.53.0] — 2026-12-21
+
+Run menus: a lightning bolt runs an AI workflow, a webhook or a module's action on a case or one of its items. No
+migration (the database head stays `e4c7b1d9f3a8`). Only the app image changes (the item menus' code, the AI
+workflows' trigger, three page templates, the case pages' scripts with a new script and stylesheet, two glossary
+files and one tutorial); the nginx and database images, the chart's templates and the guest-portal tunnel agent do
+not.
+
+### Added
+- **Run menus.** A *Run* button with a lightning bolt sits on the case header (on every case tab), beside *Edit* on
+  the detail panes of an asset, an IOC, a task and an evidence item, and in a note's toolbar. Its menu lists what can
+  run on that one item, in three groups: the AI workflows offered there, the webhooks with an entry for that kind of
+  item, and the modules' manual actions - the list and the call the older item menus use. A long menu gets a filter;
+  every name is drawn as text. Running needs full access to the case: with less, the entries are greyed out and a
+  line says why. An empty menu says how to add something, naming only the Settings pages you can open; a list that
+  could not be read offers *Try again*. In a narrow pane the button shows the bolt alone.
+- **Each AI workflow picks its Run menus** (under the trigger's *Run by hand*): case, alert, asset, IOC, note, task,
+  evidence item and timeline event; a timeline event's entries are in the event dialog's menu. Run from an item of a
+  case, the workflow runs on that case and gets the item as its trigger: `trigger.object_type`, `trigger.object_id`,
+  `trigger.object_name` and the item's fields as `trigger.data` (for example `trigger.data.ioc_value`) - the data a
+  webhook sends by hand. The activity line names the item.
+- Help terms for the *Run* button and for a workflow's *Run menus*.
+
+### Changed
+- The case header's *Case actions* menu no longer lists the modules' actions (*Processors*), and a note's three-dot
+  menu is gone: both are in the Run menus. The IOC intel panel's *Run enrichment* and the menus of the legacy tables
+  behind *Show legacy* stay.
+- A case's or an alert's *Suggestions* panel offers a workflow under *Run workflow* only when its Cases or Alerts menu
+  is ticked (every workflow saved before 2.53.0 has both).
+- The alert queue's IOC menu lists no AI workflows: a workflow runs on the case of what it is run on, and an alert's
+  IOC has none.
+- The trigger's by-hand box reads *Somebody can run it by hand*, and the built-in tutorial *Build your first AI
+  workflow* names it and sends you to the case's *Run* menu.
+
+### Compatibility
+- **Database:** no migration.
+- **API:** additive. `GET /dim/hooks/options/<type>/list` also lists AI workflows (`module_name` `aiwf:<id>`) for
+  assets, IOCs, notes, tasks, evidence items and timeline events when a workflow ticks that menu; `POST
+  /dim/hooks/call` runs such an entry on the case the request names (`cid`), and an item of another case is refused
+  in the reply. An AI workflow's trigger takes `manual_menus`, a list of `case`, `alert`, `asset`, `ioc`, `note`,
+  `task`, `evidence` and `event`: a trigger without it keeps `case` and `alert`, a value that is not a list or an
+  unknown name is refused, and *Run by hand* with an empty list leaves the workflow incomplete (it cannot be switched
+  on). `GET /api/v2/manage/ai-workflows/vocab` gains `menus` and `menus_default`. Webhook deliveries sent by hand are
+  unchanged.
+- **Workflow files:** 2.52.0 and earlier drop `manual_menus` from an imported workflow, which is then offered in the
+  case's and the alert's menus.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.53.0`, the 2.53.0 images, or chart 1.53.0. No migration from 2.51.x or 2.52.0.
+  An install on 2.50.x or earlier takes 2.51.0's migration `e4c7b1d9f3a8` (and the earlier ones its entry names):
+  `update.sh` dumps the database first; with the images or the chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.52.0] — 2026-12-20
 
 Three new tutorials and a key to jump to a case. No migration (the database head stays `e4c7b1d9f3a8`). Only the app
