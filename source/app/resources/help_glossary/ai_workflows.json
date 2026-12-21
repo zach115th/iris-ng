@@ -10,8 +10,14 @@
     },
     "ai_workflows.trigger": {
       "title": "Trigger",
-      "text": "What starts a run. Any of four, together:\n\nEvents: something saved in IRIS, such as a new alert or a case update, optionally only when the event matches a condition.\n\nA schedule: on the open cases or alerts that match, at set times.\n\nBy hand: from the Suggestions panel and the item menus of a case or an alert.\n\nAnother workflow: its Run workflow node.\n\nBefore a run starts IRIS checks the workflow is on, the per-hour cap, the day's token budget, and that the same case or alert did not start it moments ago.",
+      "text": "What starts a run. Any of four, together:\n\nEvents: something saved in IRIS, such as a new alert or a case update, optionally only when the event matches a condition.\n\nA schedule: on the open cases or alerts that match, at set times.\n\nBy hand: from the Run menus you tick (a case, an alert, or an item of a case) and the Suggestions panel.\n\nAnother workflow: its Run workflow node.\n\nBefore a run starts IRIS checks the workflow is on, the per-hour cap, the day's token budget, and that the same case or alert did not start it moments ago.",
       "aka": ["event", "start", "manual", "called"],
+      "wiki": "AI-Workflows#starting-a-run"
+    },
+    "ai_workflows.menus": {
+      "title": "Run menus",
+      "text": "The Run menus that offer this workflow by hand: a case's, an alert's, or those of an asset, IOC, note, task, evidence item or timeline event of a case.\n\nFrom a case or an alert the run is about it. From an item of a case it runs on that case and gets the item as its trigger: trigger.object_type, trigger.object_id, trigger.object_name, and the item's fields as trigger.data, for example trigger.data.ioc_value.\n\nA case's or an alert's Suggestions panel offers it when that menu is ticked.",
+      "aka": ["run", "run menu", "item menu", "by hand", "lightning", "trigger.object_type", "trigger.data"],
       "wiki": "AI-Workflows#starting-a-run"
     },
     "ai_workflows.schedule": {

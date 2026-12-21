@@ -1572,7 +1572,7 @@ function iris_ca_render_detail() {
         ? r.analysis_status.name : 'Unspecified';
     /* v3: the compromise chip sits in the detail HEADER next to the name. */
     var html =
-        '<div style="display:flex; align-items:flex-start; gap:8px;">' +
+        '<div class="iris-run-row" style="display:flex; align-items:flex-start; gap:8px;">' +
         '<div style="flex:1 1 auto; min-width:0;">' +
         '<div style="color:#e8e8ee; font-weight:600; font-size:1.02rem;">' +
         iris_ca_esc(r.asset_name) +
@@ -1594,6 +1594,7 @@ function iris_ca_render_detail() {
               '<button type="button" class="iris-ca-linkbtn" title="Copy shareable link" onclick="copy_object_link(' + r.asset_id + ');"><i class="fa fa-share"></i></button>' +
               '<button type="button" class="iris-ca-linkbtn" title="Copy Markdown link" onclick="copy_object_link_md(\'asset\', ' + r.asset_id + ');"><i class="fa-brands fa-markdown"></i></button>' +
               '<button type="button" class="iris-ca-prof-btn" title="AI profile of this asset, from its details and everything linked to it">&#x2728;</button>' +
+              (window.IrisRunMenu ? IrisRunMenu.html('asset', r.asset_id, {cls: 'iris-run-pane'}) : '') +
               '<button type="button" class="btn btn-sm btn-light iris-ca-edit-btn">&#9998; Edit Asset</button>' +
               '<button type="button" class="btn btn-sm btn-danger" ' +
               'onclick="delete_asset(' + r.asset_id + ');">Delete</button>') +

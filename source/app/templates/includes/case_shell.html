@@ -8,8 +8,10 @@
    the Summary bundle and is untouched); other tabs get a link to the
    Summary for those actions. #}
 {% set _cs_cid = session['current_case'].case_id %}
+{% set _cs_run = run_menu_state(_cs_cid) %}
 {% include 'includes/case_activity_log.html' %}
-<div class="iris-cshell" id="iris-cshell" data-case-id="{{ _cs_cid }}">
+<div class="iris-cshell" id="iris-cshell" data-case-id="{{ _cs_cid }}"
+     data-run-sources="{{ _cs_run.sources|join(' ') }}" data-run-allowed="{{ '1' if _cs_run.can_run else '0' }}">
     <div class="iris-cshell-row1">
         <span class="iris-cshell-icon">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
@@ -97,6 +99,11 @@
            reuses the glyph that already stands for that object elsewhere in
            the product — the bug is the same one an asset row shows for its
            linked IOC count. #}
+        {# The Run menu (run_menu.js): what can run on this case - the AI workflows offered in its Run menu, the
+           webhooks and the modules' case actions. The same button sits on the detail panes and the note toolbar. #}
+        <button type="button" class="iris-run-btn" id="iris-cshell-run" data-run-type="case" data-run-id="{{ _cs_cid }}"
+                data-tour="case-run" aria-haspopup="menu" aria-expanded="false" title="Run on this case">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg><span>Run</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         {% if cshell_primary_label %}
         <button type="button" class="iris-cshell-primary" data-tour="case-quick-add" onclick="{{ cshell_primary_onclick }}">
             {% if cshell_primary_icon == 'bug' %}
@@ -163,8 +170,6 @@
                 <a href="#" onclick="act_report_template_selector();return false;">Activity report</a>
                 <div class="iris-cshell-mh">Workflow {{ help_tip('case.pipelines') }}</div>
                 <a href="#" id="case_pipeline" onclick="case_pipeline_popup();return false;">Pipelines</a>
-                <div class="iris-cshell-mh">Processors {{ help_tip('case.processors') }}</div>
-                <div id="case_modal_quick_actions" class="iris-cshell-qa"></div>
                 {% if case.review_status is none or case.review_status.status_name == "Not reviewed" %}
                 <div class="iris-cshell-mh">Review {{ help_tip('review.request') }}</div>
                 <a href="#" id="request_review" data-tour="case-request-review">Request review</a>
@@ -338,7 +343,6 @@
         font-size: 0.8rem; text-decoration: none;
     }
     .iris-cshell-menu a:hover { background: rgba(255,255,255,0.05); color: #e8e8ee; }
-    .iris-cshell-qa a { display: block; padding: 5px 14px; color: #c8c8d0; font-size: 0.8rem; }
     .iris-cshell-row2 {
         display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
         margin-top: 10px;
@@ -382,5 +386,7 @@
     }
 </style>
 <link rel="stylesheet" href="/static/assets/css/ai_suggestions.css">
+<link rel="stylesheet" href="/static/assets/css/run_menu.css">
 <script src="/static/assets/js/iris/ai_suggestions.js"></script>
+<script src="/static/assets/js/iris/run_menu.js"></script>
 <script src="/static/assets/js/iris/case_shell.js"></script>

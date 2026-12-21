@@ -1017,7 +1017,10 @@
             // Read when a menu opens or a panel draws: only a list already on screen needs drawing again.
             window.fetchModulesOptionsAlert().then(function (r) { Array.prototype.push.apply(Q.moduleOptions, (r && r.data) || []); });
             window.fetchModulesOptionsIoc().then(function (r) {
-                Array.prototype.push.apply(Q.moduleIoc, (r && r.data) || []);
+                // An AI workflow runs on the case of what it is run on: an alert's IOC has none.
+                Array.prototype.push.apply(Q.moduleIoc, ((r && r.data) || []).filter(function (o) {
+                    return String((o && o.module_name) || '').indexOf('aiwf:') !== 0;
+                }));
                 if (Q.detail && Q.tab === 'iocs') { drawDetail(); }
             });
         });

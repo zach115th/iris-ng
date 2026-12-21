@@ -138,15 +138,19 @@
         "modules"
       ]
     },
-    "case.processors": {
-      "title": "Processors",
-      "text": "Actions that enabled modules offer on a whole case, for example sending it to another tool. Picking one queues that module's task for this case; it runs in the background and its progress is listed under Settings > DIM tasks. The list is empty when no enabled module offers a case action.",
+    "case.run": {
+      "title": "Run",
+      "text": "Runs something on this item: an AI workflow, a webhook or a module's action, listed in that order.\n\nAn AI workflow runs on the item's case and reads the item as its trigger; a webhook sends it; a module queues its task, listed under Settings > DIM tasks.\n\nThe menu holds what was set up for this kind of item (an AI workflow's Run menus, a webhook's item menus, a module's manual actions). Running needs full access to the case. An empty menu names the Settings pages you can open to add something.",
       "aka": [
+        "run menu",
+        "lightning",
+        "processors",
         "modules",
         "hooks",
         "quick actions",
         "manual hooks"
-      ]
+      ],
+      "wiki": "AI-Workflows#starting-a-run"
     },
     "case.close": {
       "title": "Close case / Reopen case",

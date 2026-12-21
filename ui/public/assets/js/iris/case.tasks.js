@@ -452,6 +452,8 @@ function iris_tk_render_detail() {
             .on('click', function () {
                 copy_object_link_md('task', task.task_id);
             }));
+        // The Run menu (run_menu.js): what can run on this task.
+        if (window.IrisRunMenu) { $acts.append(IrisRunMenu.button('task', task.task_id, {cls: 'iris-run-pane'})); }
         // Both buttons drive the machinery this page already has.
         $acts.append($('<button>').attr('type', 'button')
             .addClass('btn btn-sm btn-primary')

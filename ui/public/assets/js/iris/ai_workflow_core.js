@@ -306,7 +306,8 @@
         var L = (V && V.limits) || {};
         var notify = (V && V.notify_default) || 'owner';
         switch (type) {
-        case 'trigger': return {events: [], condition: null, manual: false, manual_label: null, schedule: null, called: false};
+        case 'trigger': return {events: [], condition: null, manual: false, manual_label: null,
+            manual_menus: ((V && V.menus_default) || ['case', 'alert']).slice(), schedule: null, called: false};
         case 'gather': return {domains: ['details'], leave_out_red: true};
         case 'find_related':
             var R = (V && V.related) || {};
@@ -773,10 +774,16 @@
             return {title: String(g.label), items: (g.events || []).filter(isObj).map(function (e) { return [String(e.name), String(e.label)]; })};
         });
         var every = words(sched.every), targets = words(sched.targets);
+        var menuKeys = Array.isArray(V.menus) ? V.menus.map(function (m) { return m && m.key; }).filter(function (k) {
+            return typeof k === 'string' && /^[a-z_]{1,40}$/.test(k);
+        }) : [];
         out.push({key: 'trigger', title: 'The trigger', text: [
             'The trigger\'s config says what starts a run, in any mix: `events` (names from the lists below; the run is about the event\'s case or ' +
-            'alert) with `condition` (a condition over the event, or null); `manual` (`true`: somebody can run it on a case or an alert, under ' +
-            '`manual_label`); `schedule`; `called` (`true`: another workflow\'s Run workflow node may start it' +
+            'alert) with `condition` (a condition over the event, or null); `manual` (`true`: somebody can run it by hand, under ' +
+            '`manual_label`) with `manual_menus` (the Run menus that offer it' +
+            say(opt(menuKeys.length ? menuKeys.map(function (k) { return '"' + k + '"'; }).join(', ') : null, ', any of ', '')) +
+            '; run on an item of a case it runs on that case, the item as `trigger.object_type`, `trigger.object_id`, ' +
+            '`trigger.object_name` and `trigger.data`); `schedule`; `called` (`true`: another workflow\'s Run workflow node may start it' +
             say(opt(whole(V.chain_depth_max), ', ', ' deep at most')) + ').',
             say('`schedule` is null or `{"every", "minutes", "at", "targets", "condition", "max_targets"}`',
                 opt(every.length ? every.map(function (k) { return '"' + k + '"'; }).join(' or ') : null, ': `every` is ', ''),

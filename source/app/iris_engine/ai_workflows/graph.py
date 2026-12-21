@@ -143,13 +143,33 @@ def _trigger(problems, node_id, config):
             problems.error('The condition: %s' % message, node_id, 'condition')
     manual = _flag(problems, node_id, config, 'manual', False, '"Run by hand"')
     label = _text(problems, config.get('manual_label'), node_id, 'manual_label', wv.LABEL_MAX, 'The menu label')
+    menus = _menus(problems, node_id, config.get('manual_menus'))
+    if manual and not menus:
+        problems.incomplete('"Run by hand" needs at least one Run menu to be offered in.', node_id, 'manual_menus')
     schedule = _schedule(problems, node_id, config.get('schedule'))
     called = _flag(problems, node_id, config, 'called', False, '"Another workflow can run it"')
     if not kept and not manual and schedule is None and not called:
         problems.incomplete('The trigger listens to no event, has no schedule, and cannot be run by hand or by another '
                             'workflow.', node_id, 'events')
-    return {'events': kept, 'condition': condition, 'manual': manual, 'manual_label': label, 'schedule': schedule,
-            'called': called}
+    return {'events': kept, 'condition': condition, 'manual': manual, 'manual_label': label, 'manual_menus': menus,
+            'schedule': schedule, 'called': called}
+
+
+def _menus(problems, node_id, value):
+    """The Run menus a workflow run by hand is offered in, in the vocabulary's order; none given = the two every such
+    workflow was offered in before the list existed."""
+    if value is None:
+        return list(aw.MENUS_DEFAULT)
+    if not isinstance(value, list):
+        problems.error('The Run menus must be a list.', node_id, 'manual_menus')
+        return list(aw.MENUS_DEFAULT)
+    kept = set()
+    for name in value:
+        if not isinstance(name, str) or name not in aw.MENU_NAMES:
+            problems.error('Unknown Run menu %s.' % json.dumps(name)[:80], node_id, 'manual_menus')
+        else:
+            kept.add(name)
+    return [m for m in aw.MENU_NAMES if m in kept]
 
 
 def _flag(problems, node_id, config, key, default, label):
@@ -896,6 +916,15 @@ def trigger_of(graph):
             c = node.get('config') or {}
             return list(c.get('events') or []), c.get('condition'), bool(c.get('manual')), c.get('manual_label')
     return [], None, False, None
+
+
+def manual_menus_of(graph):
+    """The Run menus a checked graph's trigger is offered in when it runs by hand; a trigger saved before the list
+    existed is in the case's and the alert's."""
+    menus = trigger_config(graph).get('manual_menus')
+    if not isinstance(menus, list):
+        return aw.MENUS_DEFAULT
+    return tuple(m for m in aw.MENU_NAMES if m in menus)
 
 
 def trigger_config(graph):

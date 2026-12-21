@@ -139,6 +139,9 @@ GROUPS = (
 )
 
 ITEMS = tuple(i for g in GROUPS for i in g.items)
+# (iris-ng 2026-12-21) The pages whose entries fill the Run menus of a case and its items: an empty menu names those
+# the user can open (includes/case_shell.html, run_menu.js).
+RUN_SOURCES = ('ai_workflows', 'webhooks', 'modules')
 KEYS = tuple(i.key for i in ITEMS)
 # Server settings' tabs (manage_srv_settings.html) - the closed set a `?tab=` may name
 SERVER_SETTINGS_TABS = ('general', 'security', 'ai', 'analyst', 'mail', 'storage', 'system', 'sponsor')
@@ -167,6 +170,12 @@ def active_key(path, tab=None):
 def item_href(item, cid) -> str:
     q = ('tab=' + item.tab + '&') if item.tab else ''
     return '%s?%scid=%s' % (item.href, q, int(cid) if str(cid).isdigit() else '')
+
+
+def run_sources(state):
+    """The RUN_SOURCES among the items of `nav_state()`'s groups (those the user can open), in RUN_SOURCES' order."""
+    keys = {e['key'] for g in state.get('groups') or [] for e in g['entries']}
+    return [k for k in RUN_SOURCES if k in keys]
 
 
 def nav_state(path, tab, cid, has_perm):

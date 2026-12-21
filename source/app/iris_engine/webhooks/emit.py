@@ -276,18 +276,38 @@ def store_all(batches, report=None):
 def send_by_hand(webhook, menu, objects, user_id):
     """One delivery for each object somebody chose in an item menu; returns how many. The webhook's conditions are not
     asked: a person decided. Raises what goes wrong, for that person to see."""
-    object_type = wv.MANUAL_OBJECT[menu]
-    instance_url = db.session.scalar(sa_text('SELECT instance_url FROM server_settings ORDER BY id LIMIT 1'))
+    instance_url = _instance_url()
     actor = pl.current_actor()
-    with db.session.no_autoflush:
-        payloads = [pl.to_json(pl.assemble(
-            wv.MANUAL_EVENT_PREFIX + menu, dict(pl.describe(object_type, obj), object_type=object_type), actor,
-            instance_url, label=wv.MANUAL_LABEL, phrase=wv.MANUAL_PHRASE))[0] for obj in objects]
+    payloads = [manual_event(menu, obj, actor, instance_url) for obj in objects]
     with db.engine.begin() as conn:
         for item in payloads:
             insert_delivery(conn, webhook.id, webhook.retry_for, item, kind='manual', user_id=user_id)
     wake([webhook.id])
     return len(payloads)
+
+
+def _instance_url():
+    return db.session.scalar(sa_text('SELECT instance_url FROM server_settings ORDER BY id LIMIT 1'))
+
+
+def manual_event(menu, obj, actor=None, instance_url=None):
+    """The event of one object somebody chose in an item menu ("Sent by hand"), as plain JSON: what a webhook's
+    delivery carries, and the trigger of an AI workflow run from that menu."""
+    object_type = wv.MANUAL_OBJECT[menu]
+    if instance_url is None:
+        instance_url = _instance_url()
+    if actor is None:
+        actor = pl.current_actor()
+    with db.session.no_autoflush:
+        return pl.to_json(pl.assemble(
+            wv.MANUAL_EVENT_PREFIX + menu, dict(pl.describe(object_type, obj), object_type=object_type), actor,
+            instance_url, label=wv.MANUAL_LABEL, phrase=wv.MANUAL_PHRASE))[0]
+
+
+def manual_object(menu, obj):
+    """(id, case id or None) of an object of an item menu."""
+    kind = pl.KINDS[wv.MANUAL_OBJECT[menu]]
+    return getattr(obj, kind.pk), (getattr(obj, kind.case) if kind.case else None)
 
 
 def subscribers_of(event, conn):

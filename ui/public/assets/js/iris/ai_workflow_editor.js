@@ -837,13 +837,26 @@
             html += '</div></div>';
             html += '<div class="iris-awf-fld" data-p="condition"><div class="iris-awf-lbl">Only when the event matches</div><div class="iris-awf-cond" data-cond="condition"></div></div>';
             html += '<div class="iris-awf-fld" data-p="manual">' + checkHtml(pid + '-manual', 'config.manual', 'manual', !!c.manual,
-                'Somebody can run it on a case or an alert (the Suggestions panel and the item menus)') + '</div>';
+                'Somebody can run it by hand (the Run menus ticked below, and the Suggestions panel of a case or an alert)') + '</div>';
             html += row('Menu label', pid + '-ml', inputHtml(pid + '-ml', 'config.manual_label', 'manual_label', c.manual_label, ' maxlength="80" placeholder="' +
-                esc(n.label || 'The workflow\'s name') + '"'), 'What the item menus show.');
+                esc(n.label || 'The workflow\'s name') + '"'), 'What the Run menus show.');
+            html += menusHtml(c, pid);
             html += scheduleHtml(c, pid);
             html += '<div class="iris-awf-fld" data-p="called">' + checkHtml(pid + '-called', 'config.called', 'called', !!c.called,
                 'Another workflow can run it (its Run workflow node)') + '</div>';
             return html;
+        }
+        // The Run menus that offer it by hand (`manual_menus`; a trigger saved before them: a case's and an alert's).
+        function menusHtml(c, pid) {
+            var on = Array.isArray(c.manual_menus) ? c.manual_menus : (V.menus_default || ['case', 'alert']);
+            return '<div class="iris-awf-fld" data-p="manual_menus"><div class="iris-awf-lbl">Run menus ' +
+                (window.IrisHelp ? IrisHelp.icon('ai_workflows.menus') : '') + '</div>' +
+                '<div class="iris-awf-menus" role="group" aria-label="The Run menus that offer it">' + (V.menus || []).map(function (x) {
+                    var id = pid + '-mm-' + esc(x.key);
+                    return '<label class="iris-awf-check" for="' + id + '"><input type="checkbox" id="' + id + '" data-listf="manual_menus" data-item="' +
+                        esc(x.key) + '"' + (on.indexOf(x.key) >= 0 ? ' checked' : '') + dis() + '> ' + esc(x.label) + '</label>';
+                }).join('') + '</div><div class="iris-awf-hint2">Run on an item of a case (an asset, an IOC, a note...), it runs on that case: ' +
+                'the item is trigger.object_type, trigger.object_id, trigger.object_name and trigger.data.&lt;field&gt;.</div></div>';
         }
         function scheduleHtml(c, pid) {
             var sch = isObj(c.schedule) ? c.schedule : null, SV = V.schedule || {};
@@ -1377,7 +1390,9 @@
                 before();
                 var lkey = el.getAttribute('data-listf'), item = el.getAttribute('data-item');
                 var order = Array.prototype.map.call(panel.querySelectorAll('[data-listf="' + lkey + '"]'), function (x) { return x.getAttribute('data-item'); });
-                var cur = Array.isArray(c[lkey]) ? c[lkey].filter(function (x) { return x !== item; }) : [];
+                // a trigger saved before its Run menus offers them in a case's and an alert's
+                var was = Array.isArray(c[lkey]) ? c[lkey] : (lkey === 'manual_menus' ? (V.menus_default || ['case', 'alert']) : []);
+                var cur = was.filter(function (x) { return x !== item; });
                 if (el.checked) { cur.push(item); }
                 c[lkey] = order.filter(function (x) { return cur.indexOf(x) >= 0; });
                 nodeChanged(n);

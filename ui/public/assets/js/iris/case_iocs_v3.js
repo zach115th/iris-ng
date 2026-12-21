@@ -1629,7 +1629,7 @@ function iris_ci_render_detail() {
     }).sort(function (a, b) { return b.ts - a.ts; });
 
     var html =
-        '<div style="display:flex; align-items:flex-start; gap:8px;">' +
+        '<div class="iris-run-row" style="display:flex; align-items:flex-start; gap:8px;">' +
         '<div style="flex:1 1 auto; min-width:0;">' +
         '<div style="color:#e8e8ee; font-weight:600; font-size:1.02rem; word-break:break-all;">' +
         iris_ci_esc(r.ioc_value) + '</div>' +
@@ -1644,6 +1644,7 @@ function iris_ci_render_detail() {
               '<button type="button" class="iris-ci-linkbtn" title="Copy shareable link" onclick="copy_object_link(' + r.ioc_id + ');"><i class="fa fa-share"></i></button>' +
               '<button type="button" class="iris-ci-linkbtn" title="Copy Markdown link" onclick="copy_object_link_md(\'ioc\', ' + r.ioc_id + ');"><i class="fa-brands fa-markdown"></i></button>' +
               '<button type="button" class="iris-ci-prof-btn" title="AI profile of this indicator">&#x2728;</button>' +
+              (window.IrisRunMenu ? IrisRunMenu.html('ioc', r.ioc_id, {cls: 'iris-run-pane'}) : '') +
               '<button type="button" class="btn btn-sm btn-light iris-ci-edit-btn">&#9998; Edit IOC</button>' +
               '<button type="button" class="btn btn-sm btn-danger iris-ci-del-btn">Delete</button>') +
         '</div>' +

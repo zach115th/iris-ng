@@ -763,7 +763,7 @@ function iris_ce_render_detail() {
     if (iris_ce_asset_ids(r).length) iris_ce_fetch_asset_catalog();
 
     var html =
-        '<div style="display:flex; align-items:flex-start; gap:8px;">' +
+        '<div class="iris-run-row" style="display:flex; align-items:flex-start; gap:8px;">' +
         '<div style="flex:1 1 auto; min-width:0;">' +
         '<div style="color:#e8e8ee; font-weight:600; font-size:1.0rem; word-break:break-all;"><code>' +
         iris_ce_esc(r.filename) + '</code></div>' +
@@ -778,6 +778,7 @@ function iris_ce_render_detail() {
                link). */
             : '<button type="button" class="iris-ce-linkbtn" title="Copy shareable link" onclick="copy_object_link(' + r.id + ');"><i class="fa fa-share"></i></button>' +
               '<button type="button" class="iris-ce-linkbtn" title="Copy Markdown link" onclick="copy_object_link_md(\'evidence\', ' + r.id + ');"><i class="fa-brands fa-markdown"></i></button>' +
+              (window.IrisRunMenu ? IrisRunMenu.html('evidence', r.id, {cls: 'iris-run-pane'}) : '') +
               '<button type="button" class="btn btn-sm btn-light iris-ce-edit-btn">&#9998; Edit Evidence</button>' +
               '<button type="button" class="btn btn-sm btn-danger" onclick="delete_rfile(' + r.id + ');">Delete</button>') +
         '</div>';

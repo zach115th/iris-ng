@@ -165,7 +165,7 @@ def dim_hooks_call(caseid):
     if isinstance(module_name, str) and module_name.startswith(webhook_vocab.MANUAL_MODULE_PREFIX):
         return _send_to_webhook(module_name, data_type, obj_targets, logs, caseid)
     if isinstance(module_name, str) and module_name.startswith(ai_workflow_vocab.MENU_MODULE_PREFIX):
-        return _run_ai_workflow(module_name, data_type, obj_targets, logs)
+        return _run_ai_workflow(module_name, data_type, obj_targets, logs, caseid)
 
     if len(obj_targets) > 0:
         call_modules_hook(hook_name=hook_name, hook_ui_name=hook_ui_name, data=obj_targets,
@@ -194,13 +194,14 @@ def _send_to_webhook(module_name, data_type, targets, logs, caseid):
     return response_success(f'Sent {what} to {name}')
 
 
-def _run_ai_workflow(module_name, data_type, targets, logs):
+def _run_ai_workflow(module_name, data_type, targets, logs, caseid):
     """The menu entry of an AI workflow that runs by hand: no module is involved, the runs start here (each run's
-    activity line is written where it starts)."""
+    activity line is written where it starts). An item's runs on its case, the request's."""
     if not targets:
         return response_error('Nothing was started', data=logs)
     try:
-        name, started, refused = ai_workflows.run_from_menu(module_name, data_type, targets, current_user.id)
+        name, started, refused = ai_workflows.run_from_menu(module_name, data_type, targets, current_user.id,
+                                                            caseid=caseid)
     except ai_workflows.WorkflowError as e:
         return response_error(e.message, status=e.status)
     logs = logs + refused

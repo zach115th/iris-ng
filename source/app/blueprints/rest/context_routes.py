@@ -267,10 +267,26 @@ def _settings_nav(cid):
                                   lambda *names: any_permission(*[Permissions[n] for n in names]))
 
 
+def _run_menu_state(cid):
+    """includes/case_shell.html's Run menus (run_menu.js): the Settings pages this user can open that add an entry to
+    them (business/settings_nav.py RUN_SOURCES), and whether the user may run anything on the case - full access, as
+    /dim/hooks/call asks."""
+    from app.business import settings_nav
+    from app.iris_engine.access_control.utils import ac_fast_check_current_user_has_case_access
+    from app.models.authorization import CaseAccessLevel
+    if not has_request_context() or not getattr(current_user, 'is_authenticated', False):
+        return {'sources': [], 'can_run': False}
+    try:
+        can_run = bool(ac_fast_check_current_user_has_case_access(int(cid), [CaseAccessLevel.full_access]))
+    except (TypeError, ValueError):
+        can_run = False
+    return {'sources': settings_nav.run_sources(_settings_nav(cid)), 'can_run': can_run}
+
+
 @app.context_processor
 def settings_nav_context():
     from app.business.settings_nav import icon_markup
-    return dict(settings_nav=_settings_nav, settings_nav_icon=icon_markup)
+    return dict(settings_nav=_settings_nav, settings_nav_icon=icon_markup, run_menu_state=_run_menu_state)
 
 
 def _update_user_case_ctx():

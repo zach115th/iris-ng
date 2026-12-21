@@ -1,0 +1,58 @@
+/* iris-ng 2026-12-21: the Run menus (run_menu.js) - the lightning-bolt Run button of the case header, the detail
+   panes and the note toolbar, and its menu. The menu sits on <body> at the case header's menus' z-index (1000):
+   above the case pages' sticky toolbar (930) and fixed panels (910 / 920), below the fixed .main-header (1001). */
+.iris-run-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: transparent; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px;
+    color: #c8c8d0; font-size: 0.76rem; font-weight: 600; line-height: 1.4;
+    padding: 3px 10px; cursor: pointer; white-space: nowrap;
+}
+.iris-run-btn svg { flex-shrink: 0; }
+.iris-run-btn:hover, .iris-run-btn[aria-expanded="true"] { color: #e8e8ee; border-color: rgba(139,92,246,0.55); }
+.iris-run-btn:focus-visible { outline: 2px solid rgba(139,92,246,0.8); outline-offset: 1px; }
+/* the lightning bolt alone (the note toolbar) */
+.iris-run-btn.iris-run-icon { border-color: transparent; padding: 3px 6px; color: #9a9aa5; }
+.iris-run-btn.iris-run-icon:hover, .iris-run-btn.iris-run-icon[aria-expanded="true"] { color: #e8e8ee; border-color: rgba(139,92,246,0.45); }
+/* beside a detail pane's Edit button (.btn-sm) */
+.iris-run-btn.iris-run-pane { font-size: 0.8rem; padding: 4px 10px; }
+/* A pane's header row (.iris-run-row: the asset's, the IOC's, the evidence item's) gives the item's name the room
+   left by its buttons: in a row narrower than 560 px the Run button shows its bolt alone, as the row's other icon
+   buttons do - its name stays in its label and its menu's heading. */
+.iris-run-row { container-type: inline-size; }
+@container (max-width: 559px) {
+    .iris-run-btn.iris-run-pane > span, .iris-run-btn.iris-run-pane > svg + span + svg { display: none; }
+    .iris-run-btn.iris-run-pane { padding: 4px 7px; }
+}
+
+.iris-run-menu {
+    position: fixed; z-index: 1000; left: 0; top: 0;
+    min-width: 260px; max-width: 380px; max-height: 60vh; overflow-y: auto;
+    background: #1b1b22; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
+    padding: 6px 0; box-shadow: 0 8px 24px rgba(0,0,0,0.5); text-align: left;
+}
+.iris-run-menu:focus { outline: none; }
+.iris-run-mh {
+    display: flex; align-items: center; color: #7a7a85; font-size: 0.64rem; letter-spacing: 0.08em;
+    text-transform: uppercase; padding: 4px 14px 4px;
+}
+.iris-run-gh {
+    color: #7a7a85; font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 6px 14px 2px; border-top: 1px solid rgba(255,255,255,0.06); margin-top: 4px;
+}
+.iris-run-group:first-child .iris-run-gh { border-top: 0; margin-top: 0; }
+.iris-run-item {
+    display: block; width: 100%; text-align: left; background: transparent; border: 0;
+    color: #c8c8d0; font-size: 0.8rem; padding: 5px 14px; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.iris-run-item:hover, .iris-run-item:focus { background: rgba(255,255,255,0.06); color: #e8e8ee; outline: none; }
+.iris-run-item:disabled { opacity: 0.5; cursor: default; background: transparent; }
+.iris-run-note { color: #9a9aa5; font-size: 0.74rem; padding: 4px 14px; white-space: normal; }
+.iris-run-note.iris-run-ro { color: #f4c430; }
+.iris-run-filter { margin: 4px 12px 6px; width: calc(100% - 24px); }
+.iris-run-menu a.iris-run-link {
+    display: block; padding: 5px 14px; text-decoration: none; white-space: normal;
+}
+.iris-run-menu a.iris-run-link:hover, .iris-run-menu a.iris-run-link:focus { background: rgba(255,255,255,0.06); outline: none; }
+.iris-run-link-l { display: block; color: #8fa3ef; font-size: 0.8rem; }
+.iris-run-link-w { display: block; color: #7a7a85; font-size: 0.7rem; }

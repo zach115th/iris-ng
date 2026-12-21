@@ -18,8 +18,8 @@
         {# v3 case shell replaces the gradient header + the action-button
            strip - the actions now live in the shell's
            "..." menu with their historical element ids, so the Summary
-           bundle's bindings (#request_review, #case_pipeline,
-           #case_modal_quick_actions) are untouched. #}
+           bundle's bindings (#request_review, #case_pipeline) are untouched.
+           The case's module actions are in the header's Run menu. #}
         <div class="page-inner pt-2 pb-0">
             {% set cshell_summary = True %}
             {% include 'includes/case_shell.html' %}
@@ -454,7 +454,6 @@
 
 <script>
     $('#modal_select_report').selectpicker();
-    load_menu_mod_options_modal([{{case.case_id}}], 'case', $("#case_modal_quick_actions"));
 </script>
 
 {% endblock javascripts %}

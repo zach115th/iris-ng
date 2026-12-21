@@ -360,10 +360,25 @@ NOTIFY_CHOICES = (
 NOTIFY_NAMES = tuple(k for k, _l in NOTIFY_CHOICES)
 NOTIFY_DEFAULT = 'owner'
 
-# The item menus of cases and alerts (the modules' "run on this" entries): an AI workflow that runs by hand is offered
-# there with this `module_name` prefix, as the webhooks are with `webhook:`.
+# The Run menus (the modules' "run on this" entries of cases, alerts and their items): an AI workflow that runs by hand
+# is offered there with this `module_name` prefix, as the webhooks are with `webhook:`.
 MENU_MODULE_PREFIX = 'aiwf:'
-MENU_RUNS_MAX = 50                         # cases or alerts started with one click
+MENU_RUNS_MAX = 50                         # objects started with one click
+
+# (iris-ng 2026-12-21) The Run menus a workflow that runs by hand is offered in - its trigger's `manual_menus`: menu
+# (the word of the modules' `on_manual_trigger_<menu>`), what the run is about, the label of the list, one of them.
+# From a case's or an alert's menu it runs on that case or alert; from an item's it runs on the item's case, with the
+# item as its trigger (the event a webhook's "Sent by hand" delivery carries). A trigger saved before the list
+# existed is offered where every such workflow was: on cases and alerts.
+MENUS = (
+    ('case', 'case', 'Cases', 'Case'), ('alert', 'alert', 'Alerts', 'Alert'), ('asset', 'case', 'Assets', 'Asset'),
+    ('ioc', 'case', 'IOCs', 'IOC'), ('note', 'case', 'Notes', 'Note'), ('task', 'case', 'Tasks', 'Task'),
+    ('evidence', 'case', 'Evidence', 'Evidence'), ('event', 'case', 'Timeline events', 'Timeline event'),
+)
+MENU_NAMES = tuple(m for m, _e, _l, _o in MENUS)
+MENU_ENTITY = {m: e for m, e, _l, _o in MENUS}
+MENU_ONE = {m: o for m, _e, _l, o in MENUS}
+MENUS_DEFAULT = ('case', 'alert')
 
 # ---------------------------------------------------------------- the page: categories, the library, the canvas
 # (iris-ng 2026-12-18) A workflow is filed under one category of a list every builder shares
