@@ -63,11 +63,13 @@ built on each install, moves to the new cloudflared.
 
 ### Compatibility
 - **Database:** no migration. **API:** unchanged.
-- Packages that IRIS does not pin are taken at their newest when an image is built. This release's images carry
-  python-engineio 4.16.0 (2.53.0: 4.15.3), whose socket.io address check no longer trusts `X-Forwarded-Proto` or
-  `X-Forwarded-Host` by itself - a request naming another host in `X-Forwarded-Host` no longer has that host's address
-  accepted - and simple-websocket 1.2.2 (2.53.0: 1.2.1, not listed in its entry), whose fix is in a server function
-  IRIS does not call.
+- Packages that IRIS does not pin are taken at their newest when an image is built. This release's published images
+  carry python-engineio 4.15.3, as 2.53.0's did: their build reused a package layer resolved before 4.16.0 was
+  released. An image built from this release's source gets python-engineio 4.16.0, whose socket.io address check no
+  longer trusts `X-Forwarded-Proto` or `X-Forwarded-Host` by itself - a request naming another host in
+  `X-Forwarded-Host` no longer has that host's address accepted; 4.15.3 still accepts it, as 2.53.0 did. Live updates
+  behind an https proxy work with either version. Both carry simple-websocket 1.2.2 (2.53.0: 1.2.1, not listed in its
+  entry), whose fix is in a server function IRIS does not call.
 - The sign-in and demo pages load a slightly larger Svelte runtime with svelte 5.63.0: about 107 KB instead of 99 KB.
 - Pillow 13.0.0 (under qrcode) has an advisory without a fixed release yet, GHSA-rr9w-vmjp-9cg9 in `ImageMath`; IRIS
   never calls `ImageMath`.
