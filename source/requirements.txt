@@ -28,6 +28,10 @@ WTForms==3.3.2
 # WTForms' Email() validator imports it when a form is validated
 email-validator==2.4.0
 Flask-SocketIO==5.7.3
+# Flask-SocketIO's engine.io layer (through python-socketio), pinned so an image built from source and a release image
+# carry the same version. 4.16.0 reads X-Forwarded-* only when asked: IRIS applies the proxy's X-Forwarded-Proto
+# through ProxyFix outside the socket.io middleware (app/__init__.py)
+python-engineio==4.16.0
 alembic==1.20.1
 setuptools>=84.2.1
 python-dateutil==2.9.0.post0
