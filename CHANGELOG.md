@@ -11,6 +11,76 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.53.1] — 2026-12-24
+
+A fix and a dependency release: live updates behind an HTTPS proxy, a security fix in urllib3, four more Python
+packages, the browser libraries, Node 26.15.1 for the UI's build and cloudflared 2026.12.2 for the guest-portal tunnel
+agent. **No migration** - the database head stays at `e4c7b1d9f3a8`. The app image changes (one source file, Python
+packages and the browser libraries); the nginx and database images and the chart's templates do not; the tunnel agent,
+built on each install, moves to the new cloudflared.
+
+### Fixed
+- **Live updates behind an HTTPS proxy.** The socket.io connection behind the alert queue's live *new alerts* badge
+  was judged against the plain http of the hop between the proxy and the app. IRIS now applies the proxy's
+  `X-Forwarded-Proto` before the socket.io layer sees a request, so the browser's own https address is accepted.
+  python-engineio 4.16.0 (released on 2026-12-24, not pinned by IRIS) no longer reads that header by itself: with it,
+  every earlier version refused these connections behind nginx or an Ingress - the badge never rose and the browser
+  showed 400 answers for `/socket.io/`. The published 2.53.0 images carry python-engineio 4.15.3 and work; an earlier
+  version built from source since 4.16.0's release (`scripts/update.sh` builds one) does not. Behind an https proxy
+  the plain-http spelling of the page's own address (`http://` with the same host) is refused now, as a foreign
+  address always was.
+
+### Security
+- **urllib3 2.8.0 → 2.8.1** (Dependabot #234), the HTTP library behind IRIS's outbound requests through `requests`
+  (webhook deliveries, MISP, cve.org lookups, the update check). It fixes GHSA-8qhf-47q9-4g2j - a reply compressed as
+  several gzip members was read with data repeated, a webhook receiver's reply in the delivery log among them - and
+  GHSA-3964-798m-7ccq - a server sending a negative chunk size could hold a read past its timeout while memory grew. A
+  chunk size written with a `0x` prefix is refused now too.
+
+### Changed
+- **pypdf 7.4.1 → 7.4.2** (#234), which fills the ICS forms: the memory cap on decoding ASCII85 streams
+  (GHSA-rv89-cpj4-746j) completed, and fixes for damaged cross-reference offsets. The seven exported forms are the
+  same.
+- **qrcode 8.2 → 8.3.1** (#234), the MFA setup code: it chooses the code's mask differently, so the picture can look
+  different; it holds the same link, and authenticator apps read it as before.
+- **Authlib 1.9.11 → 1.9.12** (#234): fixes in OAuth 1, which IRIS does not use; OpenID Connect sign-in works as before.
+  Authlib 1.10.0 (GHSA-7wgf-r6fq-5h3c, a slow RSA key import in `authlib.jose`, which IRIS's sign-in does not use) also
+  changes the OpenID Connect client's checks and is left for a release of its own.
+- **Flask-SocketIO 5.7.2 → 5.7.3** (#234): documentation only.
+- **The browser libraries** (Dependabot #233): marked 18.4.1 → 18.4.2 (the pages' Markdown: two slow inputs fixed;
+  notes look as before), vis-network 10.1.7 → 10.3.1 and vis-timeline 8.6.0 → 8.6.3 (the alert graph and the visual
+  timelines), sweetalert2 11.26.27 → 11.26.28 (the dialogs) and html2canvas-pro 2.6.6 → 2.6.8 (the PNG exports). They
+  look and work as before.
+- **The UI's build:** Node 26.15.0 → 26.15.1 (Dependabot #232; #235 for `docker-compose.dev.yml`'s `new-ui` service), a
+  patch release; Node runs only while the app image is built - no image contains it - and builds the same files.
+  svelte 5.63.0, vite 8.4.4. Development only, in no image: @playwright/test 1.66.1 and axios 1.23.0 in the end-to-end
+  tests (Dependabot #236; Dependabot alerts #178 and #179 were fixed by axios 1.22.0), postcss-selector-parser 7.2.1 in
+  the linter (alert #177).
+- **The guest-portal tunnel agent:** cloudflared 2026.12.0 → 2026.12.2 (Dependabot #231): Go 1.27.5, and connections to
+  Cloudflare use TLS 1.3 only. It adds a "tunnel bootstrap" step that reaches `api.cftunnel.com` on port 443 once
+  Cloudflare turns it on for an account: a host that cannot reach that address keeps retrying and never connects.
+  `scripts/update.sh` rebuilds the agent when `PORTAL_TUNNEL_AGENT_KEY` is set in `.env`.
+
+### Compatibility
+- **Database:** no migration. **API:** unchanged.
+- Packages that IRIS does not pin are taken at their newest when an image is built. This release's images carry
+  python-engineio 4.16.0 (2.53.0: 4.15.3), whose socket.io address check no longer trusts `X-Forwarded-Proto` or
+  `X-Forwarded-Host` by itself - a request naming another host in `X-Forwarded-Host` no longer has that host's address
+  accepted - and simple-websocket 1.2.2 (2.53.0: 1.2.1, not listed in its entry), whose fix is in a server function
+  IRIS does not call.
+- The sign-in and demo pages load a slightly larger Svelte runtime with svelte 5.63.0: about 107 KB instead of 99 KB.
+- Pillow 13.0.0 (under qrcode) has an advisory without a fixed release yet, GHSA-rr9w-vmjp-9cg9 in `ImageMath`; IRIS
+  never calls `ImageMath`.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.53.1`, the 2.53.1 images, or chart 1.53.1. No migration from 2.51.x - 2.53.0. An
+  install that builds from source (`update.sh`) should take 2.53.1 rather than an earlier tag: built now, an earlier
+  tag gets python-engineio 4.16.0 and loses the live updates behind its proxy. An install on 2.50.x or earlier also
+  takes 2.51.0's migration `e4c7b1d9f3a8` (and the earlier ones its entry names): dump the database first (`update.sh`
+  does).
+
+---
+
 ## [IRIS-NG-v2.53.0] — 2026-12-21
 
 Run menus: a lightning bolt runs an AI workflow, a webhook or a module's action on a case or one of its items. No
