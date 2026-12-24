@@ -11,6 +11,42 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.53.2] — 2026-12-24
+
+A security hardening release. **No migration** - the database head stays at `e4c7b1d9f3a8`. Only the app image
+changes (python-engineio); the nginx and database images, the chart's templates and the guest-portal tunnel agent do
+not.
+
+### Security
+- **The live updates' connection no longer trusts `X-Forwarded-Host`.** The socket.io layer behind the live updates
+  (the alert queue's *new alerts* badge) accepts a browser's connection only from IRIS's own address. In the published
+  2.53.1 images, with python-engineio 4.15.3, that check also accepted the address a request named in
+  `X-Forwarded-Host`, which IRIS's default nginx configuration passes on unchanged: a request naming another host there,
+  with that host as its `Origin`, was accepted. python-engineio 4.16.0, now pinned, reads the forwarded headers only
+  when asked to - IRIS applies the proxy's `X-Forwarded-Proto` itself (2.53.1) and never `X-Forwarded-Host` - so such a
+  request is refused (400). A web page cannot add that header to a request to another site without asking that site
+  first (a CORS preflight), and IRIS's socket.io refuses a foreign site's preflight, so no way is known to use this from
+  a user's browser; the check is closed all the same.
+
+### Changed
+- **python-engineio 4.15.3 → 4.16.0, now pinned** (it comes with Flask-SocketIO, through python-socketio). An image IRIS
+  publishes and one built from source now carry the same version: 2.53.1's published images carried 4.15.3, while a
+  source build of the same tag got 4.16.0. Live updates behind an https proxy work as in 2.53.1.
+
+### Compatibility
+- **Database:** no migration. **API:** unchanged.
+- A proxy in front of IRIS must pass the browser's own `Host` (IRIS's nginx does): the socket.io layer no longer takes
+  the address from `X-Forwarded-Host`, and IRIS's pages never did (only `X-Forwarded-Proto` and `X-Forwarded-For` are
+  read from the proxy). An install built from 2.53.1's source behaves the same already.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.53.2`, the 2.53.2 images, or chart 1.53.2. No migration from 2.51.x - 2.53.1. An
+  install on 2.50.x or earlier also takes 2.51.0's migration `e4c7b1d9f3a8` (and the earlier ones its entry names):
+  dump the database first (`update.sh` does). An install that builds from source takes 2.53.1 or later (2.53.1's entry
+  says why).
+
+---
+
 ## [IRIS-NG-v2.53.1] — 2026-12-24
 
 A fix and a dependency release: live updates behind an HTTPS proxy, a security fix in urllib3, four more Python
