@@ -153,15 +153,20 @@ celery = make_celery(app)
 #     prefix='/static/assets/images/'
 # )
 
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 #app.wsgi_app = store.wsgi_middleware(app.wsgi_app)
 
 # Same-origin only unless an operator opted in (see CORS_ALLOWED_ORIGINS). The
 # previous "*" let any site open a socket to this namespace. Passing None is
-# identical to omitting the argument: engineio then derives the allowed origin
-# from the request itself and honours X-Forwarded-Proto/Host, which is what
-# reaches us behind nginx.
+# identical to omitting the argument: engineio then allows the request's own
+# origin, built from its scheme and Host.
 socket_io = SocketIO(app, cors_allowed_origins=app.config.get('CORS_ALLOWED_ORIGINS') or None)
+
+# ProxyFix goes OUTSIDE the socket.io middleware SocketIO() just installed, so
+# engineio sees the scheme nginx (or an Ingress) received: X-Forwarded-Proto
+# from the one proxy in front of the app. With ProxyFix inside it, engineio saw
+# the plain http of the proxied hop and, since python-engineio 4.16.0 (which no
+# longer reads X-Forwarded-* by itself), refused the browser's own https origin.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
 alerts_namespace = AlertsNamespace('/alerts')
 socket_io.on_namespace(alerts_namespace)
