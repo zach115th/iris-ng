@@ -22,12 +22,12 @@ idna==3.22
 # graphene-sqlalchemy imports sqlalchemy.ext.asyncio
 SQLAlchemy[asyncio]==2.1.10
 SQLAlchemy-Utils==0.43.0
-urllib3==2.8.0
+urllib3==2.8.1
 Werkzeug==3.1.9
 WTForms==3.3.2
 # WTForms' Email() validator imports it when a form is validated
 email-validator==2.4.0
-Flask-SocketIO==5.7.2
+Flask-SocketIO==5.7.3
 alembic==1.20.1
 setuptools>=84.2.1
 python-dateutil==2.9.0.post0
@@ -36,7 +36,7 @@ python-dateutil==2.9.0.post0
 pyzipper==0.4.0
 pycryptodomex==3.24.2
 # ICS form export: fills the bundled FEMA PDFs (business/war_room_ics_pdf.py)
-pypdf==7.4.1
+pypdf==7.4.2
 # Vulnerability catalogue: CVSS 2.0 / 3.x / 4.0 base scores from a vector (business/vulnerabilities.py)
 cvss==3.6
 PyJWT==2.15.1
@@ -46,11 +46,11 @@ pyotp==2.12.5
 graphene==3.4.3
 # /graphql runs on it directly (app/blueprints/graphql/graphql_view.py); graphene 3.4.3 needs <3.3
 graphql-core==3.2.14
-qrcode[pil]==8.2
+qrcode[pil]==8.3.1
 dictdiffer==0.10.0
 # OpenID Connect sign-in (since IRIS-NG-v2.27.0; oic 1.7.0 before it); joserfc is Authlib's JOSE library,
 # pinned here so it is tracked
-Authlib==1.9.11
+Authlib==1.9.12
 joserfc==1.8.0
 # The newest release; there is no 3.0.0 final yet
 graphene-sqlalchemy==3.0.0rc2
