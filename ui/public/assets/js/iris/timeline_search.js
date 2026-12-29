@@ -658,7 +658,8 @@
         case 'cards': showInCards(id); return;
         case 'full': loadFull(id); return;
         case 'bulkmenu': {
-            var which = t.getAttribute('data-menu');
+            var which = C.bulkMenu(t.getAttribute('data-menu'));   /* a literal, never the attribute (code scanning #67) */
+            if (!which) { return; }
             if (S.menu === which) { closeBulkMenu(); } else { openBulkMenu(t, which); }
             return;
         }

@@ -163,6 +163,13 @@
         return /^\d{1,15}$/.test(s) ? parseInt(s, 10) : fallback;
     };
 
+    /* The bulk bar's menu a button names (its data-menu) as one of the four literals, else null - never the attribute
+       as it came: the menu writes the name into its buttons' markup, and an attribute is the page's own text (code
+       scanning #67). */
+    C.bulkMenu = function (v) {
+        return v === 'move' ? 'move' : v === 'add' ? 'add' : v === 'remove' ? 'remove' : v === 'verdict' ? 'verdict' : null;
+    };
+
     /* What a drag carries: every selected event when the dragged one is selected, else that one. */
     C.dragIds = function (selected, draggedId) {
         var sel = wholeNumbers(selected), id = wholeNumbers([draggedId])[0];
