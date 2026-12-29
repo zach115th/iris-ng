@@ -28,6 +28,7 @@ from app.blueprints.access_controls import ac_api_requires
 from app.blueprints.access_controls import ac_api_return_access_denied
 from app.blueprints.rest.endpoints import response_api_error
 from app.blueprints.rest.endpoints import response_api_success
+from app.business.case_timelines import transfer_memberships as transfer_timeline_memberships
 from app.business.timeline_dedup import find_exact_master
 from app.business.timeline_dedup import find_exact_working
 from app.business.timeline_dedup import find_near_master
@@ -48,14 +49,18 @@ _WRITE_LEVELS = [CaseAccessLevel.full_access]
 _READ_LEVELS = [CaseAccessLevel.full_access, CaseAccessLevel.read_only]
 
 
-def _delete_master_event(ev: CasesEvent) -> None:
+def _delete_master_event(ev: CasesEvent, keep_id=None) -> None:
     """Delete a master-timeline event and all dependent join-table rows.
 
     case_events_assets, case_events_ioc, case_events_category, and Comments
     all have FK references to cases_events.event_id without ON DELETE CASCADE,
     so they must be cleaned up manually before the event row can be deleted.
+    iris-ng (2026-12-28): `keep_id`, the event it repeats, takes its named timelines first (the memberships go with
+    the event in the database, CASCADE).
     """
     eid = ev.event_id
+    if keep_id is not None:
+        transfer_timeline_memberships(eid, keep_id)
     CaseEventsAssets.query.filter_by(event_id=eid).delete()
     CaseEventsIoc.query.filter_by(event_id=eid).delete()
     CaseEventCategory.query.filter_by(event_id=eid).delete()
@@ -180,7 +185,7 @@ def dedup_auto_exact(case_id: int):
         removed = 0
         for g in groups:
             for d in g["duplicates"]:
-                _delete_master_event(d)
+                _delete_master_event(d, g["keep"].event_id)
                 removed += 1
     else:
         events = CaseWorkingEvent.query.filter_by(case_id=case_id).all()
@@ -236,7 +241,7 @@ def dedup_resolve(case_id: int):
         for did in delete_ids:
             ev = CasesEvent.query.filter_by(event_id=did, case_id=case_id).first()
             if ev:
-                _delete_master_event(ev)
+                _delete_master_event(ev, keep_ev.event_id)
                 deleted += 1
     else:
         keep_ev = CaseWorkingEvent.query.filter_by(id=keep_id, case_id=case_id).first()

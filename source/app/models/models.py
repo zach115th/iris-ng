@@ -3773,6 +3773,44 @@ class AiKeystoreShare(db.Model):
     group_id = Column(BigInteger, ForeignKey('groups.group_id', ondelete='CASCADE'), primary_key=True)
 
 
+from app.models import case_timeline_vocab as _ctv  # noqa: E402
+
+
+class CaseTimeline(db.Model):
+    """A named timeline of a case (iris-ng 2026-12-28; models/case_timeline_vocab.py): a set of the case's events,
+    shown in the timeline's side bar. The master timeline (MAIN) holds every event and is never stored. Deleting the
+    case deletes its timelines, deleting a timeline only its memberships (CASCADE): the events stay in the case."""
+    __tablename__ = 'case_timeline'
+
+    id = Column(BigInteger, primary_key=True)
+    case_id = Column(BigInteger, ForeignKey('cases.case_id', ondelete='CASCADE'), nullable=False, index=True)
+    name = Column(String(_ctv.NAME_MAX), nullable=False)
+    color = Column(String(7), nullable=False, default=_ctv.COLOR_DEFAULT,
+                   server_default=text("'%s'" % _ctv.COLOR_DEFAULT))
+    position = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    created_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+    updated_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+    __table_args__ = tuple(CheckConstraint(c, name=n) for n, c in _ctv.CHECKS['case_timeline']) + (
+        Index('uq_case_timeline_name', 'case_id', func.lower(func.btrim(name)), unique=True),
+    )
+
+
+class CaseTimelineEvent(db.Model):
+    """An event of a named timeline (iris-ng 2026-12-28). The event's or the timeline's delete deletes the row in the
+    database itself (CASCADE), whatever path deleted it; nothing on CasesEvent points here, so the ORM never touches
+    these rows when an event goes."""
+    __tablename__ = 'case_timeline_event'
+
+    timeline_id = Column(BigInteger, ForeignKey('case_timeline.id', ondelete='CASCADE'), primary_key=True)
+    event_id = Column(BigInteger, ForeignKey('cases_events.event_id', ondelete='CASCADE'), primary_key=True,
+                      index=True)
+    added_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow, server_default=text('now()'))
+    added_by_id = Column(BigInteger, ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+
+
 class AiWorkflowLibrary(db.Model):
     """A workflow published to the library (iris-ng 2026-12-18) for every builder to copy: `document` is the portable
     file (format, name, description, limits, graph) without an HTTP request's secrets. Publishing the same workflow

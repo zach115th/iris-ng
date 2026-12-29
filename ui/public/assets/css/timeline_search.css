@@ -1,0 +1,643 @@
+/* IRIS-NG 2026-12-28: the timeline page's Timelines bar and Search view (timeline_bar.js, timeline_search.js).
+ *
+ * The Cards view is drawn by case_timeline.html's own rules and is not changed here, except while the bar is open:
+ * then the cards move right by the bar's width and get narrower by the same amount, so their right edge - and the
+ * AI timeline analysis panel beside it - stay where they were.
+ */
+
+/* ------------------------------------------------------------------ the view switch (nav row) */
+
+.iris-tlview {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 30px;
+  margin: 6px 8px 0 4px;
+  padding: 2px;
+  border-radius: 7px;
+  background: rgba(15, 15, 20, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.iris-tlview-btn {
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.iris-tlview-btn:hover { color: #fff; }
+.iris-tlview-btn.is-on { background: rgba(139, 92, 246, 0.85); color: #fff; }
+.iris-tlview-btn:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
+
+/* the Cards filter gives the switch its room, so the row keeps its length */
+#timeline_filtering.iris-tl-cardsonly { flex: 0 0 auto; width: calc(75% - 136px); }
+
+body.iris-tlview-search .iris-tl-cardsonly { display: none !important; }
+
+/* ------------------------------------------------------------------ the Search toolbar (nav row) */
+
+#iris-tls-toolbar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 6px;
+}
+#iris-tls-q {
+  flex: 1 1 auto;
+  min-width: 160px;
+  height: 30px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0f0f14;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+#iris-tls-q::placeholder { color: #64748b; }
+#iris-tls-q:focus { outline: none; border-color: rgba(139, 92, 246, 0.8); box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.25); }
+#iris-tls-q.is-invalid { border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25); }
+#iris-tls-range {
+  height: 30px;
+  flex: 0 0 auto;
+  width: auto;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0f0f14;
+  color: #e2e8f0;
+  font-size: 12px;
+}
+#iris-tls-order,
+#iris-tls-go,
+#iris-tls-helpbtn { flex: 0 0 auto; height: 30px; white-space: nowrap; }
+#iris-tls-helpbtn { width: 30px; padding: 0; }
+
+/* ------------------------------------------------------------------ the Timelines bar */
+
+#iris-tlbar {
+  position: fixed;
+  left: var(--iris-tlbar-left, 256px);
+  top: var(--iris-tl-ai-top, 185px);
+  bottom: 80px;                  /* the AI chat bar's reserve, as the analysis panel keeps */
+  z-index: 905;                  /* below the analysis panel (910), the working timeline (920) and the nav (930) */
+  pointer-events: none;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+#iris-tlbar > * { pointer-events: auto; }
+
+.iris-tlbar-rail:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 20px;
+  max-height: 100%;
+  padding: 8px 0;
+  border-radius: 6px;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  background: #0f0f14;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.iris-tlbar-rail:hover { color: #fff; border-color: rgba(139, 92, 246, 0.6); }
+.iris-tlbar-rail:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
+.iris-tlbar-rail-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.iris-tlbar-rail-n {
+  min-width: 16px;
+  padding: 1px 3px;
+  border-radius: 8px;
+  background: #8b5cf6;
+  color: #fff;
+  font-size: 10px;
+  text-align: center;
+}
+
+.iris-tlbar-panel:not([hidden]) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 214px;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  background: #0f0f14;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  padding-bottom: 6px;
+}
+.iris-tlbar-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 8px 6px 12px;
+  position: sticky;
+  top: 0;
+  background: #0f0f14;
+  z-index: 1;
+}
+.iris-tlbar-fhead { position: static; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); margin-top: 6px; }
+.iris-tlbar-title { font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8; }
+.iris-tlbar-grow { flex: 1 1 auto; }
+.iris-tlbar-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.iris-tlbar-btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+
+.iris-tlbar-list { display: flex; flex-direction: column; padding: 0 6px; }
+.iris-tlbar-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+}
+.iris-tlbar-row:hover { background: rgba(255, 255, 255, 0.05); }
+.iris-tlbar-row:focus-visible { box-shadow: inset 0 0 0 2px #a78bfa; }
+.iris-tlbar-row.is-sel { background: rgba(139, 92, 246, 0.18); color: #fff; }
+.iris-tlbar-row.is-drop { background: rgba(139, 92, 246, 0.32); box-shadow: inset 0 0 0 1px #a78bfa; }
+.iris-tlbar-tick { flex: 0 0 auto; margin: 0; width: 13px; height: 13px; accent-color: #8b5cf6; cursor: pointer; }
+.iris-tlbar-dot,
+.iris-tlbar-mainmark,
+.iris-tlbar-wtmark { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; }
+.iris-tlbar-mainmark { background: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18); margin-left: 2px; }
+.iris-tlbar-wtmark { background: transparent; border: 2px solid #64748b; margin-left: 2px; }
+.iris-tlbar-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iris-tlbar-sub { color: #64748b; font-size: 11px; margin-left: 2px; }
+.iris-tlbar-count { flex: 0 0 auto; color: #94a3b8; font-size: 11px; font-variant-numeric: tabular-nums; }
+.iris-tlbar-more {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #94a3b8;
+  opacity: 0;
+  cursor: pointer;
+}
+.iris-tlbar-row:hover .iris-tlbar-more,
+.iris-tlbar-row:focus-within .iris-tlbar-more,
+.iris-tlbar-more[aria-expanded="true"] { opacity: 1; }
+.iris-tlbar-more:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.iris-tlbar-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(139, 92, 246, 0.7);
+  background: #15151c;
+  color: #e2e8f0;
+  font-size: 12.5px;
+}
+.iris-tlbar-empty { padding: 6px 8px; color: #64748b; font-size: 11.5px; }
+.iris-tlbar-sep { height: 1px; margin: 6px 6px; background: rgba(255, 255, 255, 0.06); }
+
+.iris-tlbar-menu {
+  position: absolute;
+  right: 8px;
+  z-index: 3;
+  min-width: 150px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: #17171f;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.iris-tlbar-menu > button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: #e2e8f0;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.iris-tlbar-menu > button:hover:not([disabled]),
+.iris-tlbar-menu > button:focus-visible { background: rgba(139, 92, 246, 0.22); outline: none; }
+.iris-tlbar-menu > button[disabled] { color: #475569; cursor: default; }
+.iris-tlbar-menu > button.is-danger { color: #fca5a5; }
+.iris-tlbar-swatches { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 8px; }
+.iris-tlbar-swatch { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
+.iris-tlbar-swatch.is-on { border-color: #fff; }
+.iris-tlbar-swatch:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
+
+/* the Fields list (Search view) */
+.iris-tlbar-fields[hidden] { display: none !important; }
+.iris-tlbar-field { padding: 0 6px; }
+.iris-tlbar-fbtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  padding: 5px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.iris-tlbar-fbtn > span:nth-child(2) { flex: 1 1 auto; }
+.iris-tlbar-fbtn:hover { background: rgba(255, 255, 255, 0.05); }
+.iris-tlbar-fval { display: flex; align-items: center; gap: 2px; padding-left: 14px; }
+.iris-tlbar-fpick {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+}
+.iris-tlbar-fpick:hover { background: rgba(255, 255, 255, 0.05); color: #fff; }
+.iris-tlbar-fbar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(139, 92, 246, 0.12); pointer-events: none; }
+.iris-tlbar-fname { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iris-tlbar-fpick .iris-tlbar-count { position: relative; }
+.iris-tlbar-fnot {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #64748b;
+  opacity: 0;
+  cursor: pointer;
+}
+.iris-tlbar-fval:hover .iris-tlbar-fnot,
+.iris-tlbar-fnot:focus-visible { opacity: 1; }
+.iris-tlbar-fnot:hover { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+.iris-tlbar-fval.is-include .iris-tlbar-fpick { color: #fff; box-shadow: inset 2px 0 0 #8b5cf6; }
+.iris-tlbar-fval.is-exclude .iris-tlbar-fname { text-decoration: line-through; color: #94a3b8; }
+.iris-tlbar-fval.is-exclude .iris-tlbar-fnot { opacity: 1; color: #fca5a5; }
+.iris-tlbar-fnone { padding: 3px 20px; color: #64748b; font-size: 11.5px; }
+.iris-tlbar-fmore { border: 0; background: transparent; color: #a78bfa; font-size: 11.5px; padding: 3px 20px 6px; cursor: pointer; }
+.iris-tlbar-fmore:hover { text-decoration: underline; }
+
+/* ------------------------------------------------------------------ the cards while the bar is open */
+
+body.iris-tlbar-open #card_main_load,
+body.iris-tlbar-open #loading_msg {
+  margin-left: 200px !important;
+  width: calc(100% - 200px) !important;
+}
+/* 200px narrower, so the right edge stays: the original width is min(50% of the old column, 640px), and the column
+   itself is 200px narrower now, hence 50% + 100px of it */
+body.iris-tlbar-open #card_main_load .timeline-panel,
+body.iris-tlbar-open #card_main_load .timeline-panel-t {
+  width: max(240px, calc(min(50% + 100px, 640px) - 200px)) !important;
+}
+
+/* ------------------------------------------------------------------ space runs short (timeline_layout.js) */
+
+/* The analysis panel would be narrower than its minimum (the working timeline open on a narrow window), or the cards
+   would run under it: its left edge moves left so it keeps that width, and the cards give way - their widest is what
+   is left before it. Its right edge, height and content stay the page's own. The Search table follows the panel's
+   width by itself. */
+body.iris-tl-squeeze #iris-ai-tl-panel { left: var(--iris-tl-ai-left) !important; }
+body.iris-tl-squeeze #card_main_load .timeline-panel,
+body.iris-tl-squeeze #card_main_load .timeline-panel-t { max-width: var(--iris-tl-card-max, 640px) !important; }
+
+/* ------------------------------------------------------------------ the Search view */
+
+body.iris-tlview-search #card_main_load,
+body.iris-tlview-search #loading_msg,
+body.iris-tlview-search #side_timeline { display: none !important; }
+
+#iris-tls:not([hidden]) {
+  display: block;
+  margin: 4px 0 90px 0;          /* the chat bar's reserve below */
+  color: #cbd5e1;
+  font-size: 12.5px;
+}
+body.iris-tlbar-open #iris-tls { margin-left: 208px; }
+
+.iris-tls-help:not([hidden]) {
+  display: block;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f0f14;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.iris-tls-helphead { font-weight: 600; color: #e2e8f0; margin-bottom: 6px; }
+.iris-tls-help code,
+.iris-tls-detail code { color: #c4b5fd; background: rgba(139, 92, 246, 0.12); padding: 0 3px; border-radius: 3px; }
+.iris-tls-helplist { columns: 2 320px; margin: 6px 0 0; padding-left: 18px; }
+.iris-tls-helplist li { break-inside: avoid; margin-bottom: 2px; }
+
+.iris-tls-custom:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.iris-tls-custom input[type="datetime-local"] {
+  height: 28px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0f0f14;
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+
+.iris-tls-error:not([hidden]) {
+  display: block;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.08);
+  color: #fecaca;
+}
+.iris-tls-errq {
+  display: block;
+  margin-top: 6px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: #e2e8f0;
+  background: transparent;
+  font-size: 12px;
+}
+.iris-tls-errq mark { background: rgba(239, 68, 68, 0.45); color: #fff; padding: 0; border-radius: 2px; }
+
+.iris-tls-chips:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.iris-tls-qchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px 9px;
+  border-radius: 12px;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  background: rgba(139, 92, 246, 0.12);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iris-tls-qchip > button {
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  line-height: 1;
+  cursor: pointer;
+}
+.iris-tls-qchip > button:hover { background: rgba(255, 255, 255, 0.10); color: #fff; }
+.iris-tls-clear { border: 0; background: transparent; color: #a78bfa; font-size: 11.5px; cursor: pointer; }
+.iris-tls-clear:hover { text-decoration: underline; }
+
+.iris-tls-hist:not([hidden]) {
+  display: block;
+  margin-bottom: 10px;
+  padding: 10px 12px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #0f0f14;
+  user-select: none;
+}
+.iris-tls-hhead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.iris-tls-hcount { color: #e2e8f0; font-weight: 600; }
+.iris-tls-hhint { color: #64748b; font-size: 11.5px; flex: 1 1 auto; }
+.iris-tls-hper { color: #94a3b8; font-size: 11.5px; }
+.iris-tls-hreset { border: 0; background: transparent; color: #a78bfa; font-size: 11.5px; cursor: pointer; padding: 0; }
+.iris-tls-hreset:hover { text-decoration: underline; }
+.iris-tls-svg { display: block; width: 100%; height: 64px; cursor: crosshair; }
+.iris-tls-bar { fill: rgba(139, 92, 246, 0.65); }
+.iris-tls-hit { fill: transparent; }
+.iris-tls-hit:hover { fill: rgba(255, 255, 255, 0.06); }
+.iris-tls-hsel { fill: rgba(167, 139, 250, 0.22); stroke: #a78bfa; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.iris-tls-haxis { display: flex; justify-content: space-between; margin-top: 3px; color: #64748b; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.iris-tls-bulk:not([hidden]) {
+  position: sticky;
+  top: var(--iris-tl-ai-top, 185px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  background: #17171f;
+}
+.iris-tls-bn { color: #fff; font-weight: 600; margin-right: 4px; }
+.iris-tls-bhint { margin-left: auto; font-size: 11.5px; }
+.iris-tls-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  z-index: 6;
+  min-width: 200px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: #17171f;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.iris-tls-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: #e2e8f0;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.iris-tls-menu > button:hover,
+.iris-tls-menu > button:focus-visible { background: rgba(139, 92, 246, 0.22); outline: none; }
+.iris-tls-menunote { padding: 6px 8px; }
+
+.iris-tls-table { border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.07); background: #0f0f14; overflow: hidden; }
+.iris-tls-table:empty { display: none; }
+.iris-tls-head,
+.iris-tls-row {
+  display: grid;
+  grid-template-columns: 30px 24px 140px minmax(0, 1fr);
+  align-items: center;
+}
+.iris-tls-head {
+  min-height: 32px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.iris-tls-row {
+  position: relative;
+  min-height: 34px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  box-shadow: inset 3px 0 0 var(--iris-tls-ev, transparent);
+}
+.iris-tls-row:hover { background: rgba(255, 255, 255, 0.03); }
+.iris-tls-row.is-sel { background: rgba(139, 92, 246, 0.14); }
+.iris-tls-row.is-open { background: rgba(255, 255, 255, 0.04); border-bottom-color: transparent; }
+.iris-tls-row[draggable="true"] { cursor: grab; }
+body.iris-tls-dragging .iris-tls-row { cursor: grabbing; }
+.iris-tls-c-check { display: flex; justify-content: center; }
+.iris-tls-check { margin: 0; width: 13px; height: 13px; accent-color: #8b5cf6; cursor: pointer; }
+.iris-tls-exp {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.iris-tls-exp:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.iris-tls-exp svg { transition: transform 0.12s ease-out; }
+.iris-tls-row.is-open .iris-tls-exp svg { transform: rotate(90deg); }
+.iris-tls-c-time { color: #94a3b8; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; white-space: nowrap; }
+/* two lines: the flag, the title and the timelines' dots; under them the chips, on one line, clipped where the
+   column ends (it is narrow beside the analysis panel) */
+.iris-tls-c-ev { min-width: 0; padding: 5px 10px 5px 0; overflow: hidden; }
+.iris-tls-l1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.iris-tls-l2 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+.iris-tls-title { flex: 0 1 auto; min-width: 0; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iris-tls-flag { flex: 0 0 auto; font-size: 11px; }
+.iris-tls-chip {
+  flex: 0 0 auto;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  border-radius: 10px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  cursor: pointer;
+}
+.iris-tls-chip:hover { border-color: rgba(139, 92, 246, 0.6); color: #e2e8f0; }
+.iris-tls-more { color: #64748b; font-size: 11px; }
+.iris-tls-dots { display: inline-flex; gap: 3px; margin-left: auto; padding-left: 6px; }
+.iris-tls-tldot { display: inline-block; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
+.iris-tls-none { padding: 18px; color: #64748b; text-align: center; }
+
+.iris-tls-detail {
+  padding: 8px 16px 14px 54px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.04);
+}
+.iris-tls-dgrid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin-bottom: 8px; }
+.iris-tls-kv { display: contents; }
+.iris-tls-k { color: #64748b; font-size: 11.5px; padding-top: 2px; }
+.iris-tls-v { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; color: #e2e8f0; }
+.iris-tls-dim { color: #64748b; }
+.iris-tls-desc {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  color: #e2e8f0;
+  overflow-wrap: anywhere;
+}
+.iris-tls-desc a { text-decoration: underline; }
+.iris-tls-desc img { max-width: 100%; }
+.iris-tls-rawlabel { margin-top: 6px; color: #64748b; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+.iris-tls-raw,
+.iris-tls-plain {
+  max-height: 320px;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.iris-tls-cut { margin-top: 6px; color: #94a3b8; font-size: 11.5px; }
+.iris-tls-link { border: 0; background: transparent; color: #a78bfa; padding: 0; font-size: 11.5px; cursor: pointer; }
+.iris-tls-link:hover { text-decoration: underline; }
+.iris-tls-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+.iris-tls-foot:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  color: #94a3b8;
+}

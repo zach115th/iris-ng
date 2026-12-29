@@ -22,6 +22,8 @@ function tl_data_changed() {
             window.irisTimelineAi.refresh();
         }
     } catch (e) { /* the panel is advisory: never let it break the timeline */ }
+    /* iris-ng (2026-12-28): the Timelines bar's counts and the Search view follow (timeline_bar.js, timeline_search.js) */
+    try { document.dispatchEvent(new CustomEvent('iris:timeline-changed')); } catch (e) { /* an old browser */ }
 }
 /* An event added through the shared modal (event_modal.js calls this after its own success). */
 window.iris_event_saved = window.iris_event_saved || function () { tl_data_changed(); };
@@ -1308,6 +1310,12 @@ function apply_filtering(post_req_fn) {
 
     parsed_filter = {};
     parse_filter(tm_filter.getValue(), keywords);
+    /* iris-ng (2026-12-28): the named timelines ticked in the Timelines bar - the cards show their events only */
+    var tl_ticked = (window.IrisTimelineBar && typeof window.IrisTimelineBar.selectedIds === 'function')
+        ? window.IrisTimelineBar.selectedIds() : [];
+    if (tl_ticked.length) {
+        parsed_filter['timeline_id'] = tl_ticked;
+    }
     filter_query = encodeURIComponent(JSON.stringify(parsed_filter));
 
     $('#timeline_list').empty();

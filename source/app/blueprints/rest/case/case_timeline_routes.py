@@ -27,6 +27,7 @@ from flask import Blueprint
 from flask import request
 from flask_login import current_user
 from sqlalchemy import and_
+from sqlalchemy import select
 
 from app import db
 from app import app
@@ -64,7 +65,10 @@ from app.models.models import AssetsType
 from app.models.models import CaseAssets
 from app.models.models import CaseEventsAssets
 from app.models.models import CaseEventsIoc
+from app.models.models import CaseTimeline
+from app.models.models import CaseTimelineEvent
 from app.models.models import EventCategory
+from app.business.case_timelines import copy_memberships as copy_timeline_memberships
 from app.models.models import Ioc
 from app.schema.marshables import CommentSchema
 from app.schema.marshables import EventSchema
@@ -408,8 +412,18 @@ def case_filter_timeline(caseid):
     titles = filter_d.get('title')
     sources = filter_d.get('source')
     flag = filter_d.get('flag')
+    timeline_ids = filter_d.get('timeline_id')
 
     condition = (CasesEvent.case_id == caseid)
+
+    # iris-ng (2026-12-28): the named timelines ticked in the side bar - an event in any of them
+    if timeline_ids:
+        if not isinstance(timeline_ids, list) or any(isinstance(t, bool) or not isinstance(t, int)
+                                                     for t in timeline_ids):
+            return response_error('Invalid timeline id')
+        condition = and_(condition, CasesEvent.event_id.in_(
+            select(CaseTimelineEvent.event_id).join(CaseTimeline, CaseTimeline.id == CaseTimelineEvent.timeline_id)
+            .where(CaseTimeline.case_id == caseid, CaseTimelineEvent.timeline_id.in_(timeline_ids))))
 
     if assets:
         assets = [asset.lower() for asset in assets]
@@ -908,6 +922,10 @@ def case_duplicate_event(cur_id, caseid):
         old_event_category = get_event_category(old_event.event_id)
         if old_event_category is not None:
             save_event_category(event.event_id, old_event_category.category_id)
+
+        # iris-ng (2026-12-28): and the named timelines of the original
+        copy_timeline_memberships(old_event.event_id, event.event_id, current_user.id)
+        db.session.commit()
 
         iocs_list = get_event_iocs_ids(old_event.event_id, caseid)
         # Update assets mapping

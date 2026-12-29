@@ -40,6 +40,9 @@ from app.models.authorization import User
 from app.models.cases import Cases
 from app.models.cases import CasesEvent
 from app.blueprints.access_controls import ac_case_requires
+from app.business.case_timelines import timelines_payload
+from app.iris_engine.access_control.utils import ac_fast_check_current_user_has_case_access
+from app.models.case_timeline_vocab import client_vocab
 from app.blueprints.responses import response_error
 
 _EVENT_TAGS = ['Network', 'Server', 'ActiveDirectory', 'Computer', 'Malware', 'User Interaction']
@@ -58,7 +61,14 @@ def case_timeline(caseid, url_redir):
     case = Cases.query.filter(Cases.case_id == caseid).first()
     form = FlaskForm()
 
-    return render_template("case_timeline.html", case=case, form=form)
+    # iris-ng (2026-12-28): the Timelines bar and the Search view's first state - the case's named timelines, whether
+    # this user may change them, and the search vocabulary (business/case_timelines.py, models/case_timeline_vocab.py)
+    tl_data = timelines_payload(caseid)
+    tl_data['case_id'] = caseid
+    tl_data['can_edit'] = bool(ac_fast_check_current_user_has_case_access(caseid, [CaseAccessLevel.full_access]))
+    tl_data['vocab'] = client_vocab()
+
+    return render_template("case_timeline.html", case=case, form=form, tl_data=tl_data)
 
 
 @case_timeline_blueprint.route('/case/timeline/visualize', methods=['GET'])

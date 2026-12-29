@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="/static/assets/css/suggestags.css">
 <link rel="stylesheet" href="/static/assets/css/picker_compat.css">
 <link rel="stylesheet" href="/static/assets/css/select2.css">
+<link rel="stylesheet" href="/static/assets/css/timeline_search.css">
 
 <style>
   /* iris-next: compact timeline cards (spacewalk-inspired).
@@ -925,15 +926,31 @@
                     <ul class="navbar-nav col-8">
                         <li class="nav-item hidden-caret col-12">
                             <div class="row">
-                                <div id='timeline_filtering' class="col-9 pt-2 ps-2" style="border-radius:3px;" ></div>
-                                <button class="btn btn-sm btn-light ms-2 pt-2" onclick="filter_timeline();">
+                                {# iris-ng (2026-12-28): Cards (this page's timeline, unchanged) or Search (timeline_search.js) #}
+                                <div class="iris-tlview" role="group" aria-label="Timeline view" data-tour="timeline-views">
+                                    <button type="button" class="iris-tlview-btn is-on" data-view="cards" aria-pressed="true">Cards</button>
+                                    <button type="button" class="iris-tlview-btn" data-view="search" aria-pressed="false">Search</button>
+                                </div>
+                                <div id='timeline_filtering' class="col-9 pt-2 ps-2 iris-tl-cardsonly" style="border-radius:3px;" ></div>
+                                <button class="btn btn-sm btn-light ms-2 pt-2 iris-tl-cardsonly" onclick="filter_timeline();">
                                    Apply filter
                                 </button>
-                                <button class="btn btn-sm btn-light ms-1 pt-2" onclick="reset_filters();">
+                                <button class="btn btn-sm btn-light ms-1 pt-2 iris-tl-cardsonly" onclick="reset_filters();">
                                    Reset
                                 </button>
-                                <i class="ms-1 mt-1 fa-regular text-white fa-circle-question" title="Filter help" style="cursor:pointer;" onclick="show_timeline_filter_help();"></i>
-                                {{ help_tip('timeline.filter', cls='ms-2 mt-1') }}
+                                <i class="ms-1 mt-1 fa-regular text-white fa-circle-question iris-tl-cardsonly" title="Filter help" style="cursor:pointer;" onclick="show_timeline_filter_help();"></i>
+                                {{ help_tip('timeline.filter', cls='ms-2 mt-1 iris-tl-cardsonly') }}
+                                <div id="iris-tls-toolbar" hidden>
+                                    <input type="search" id="iris-tls-q" placeholder="Search events - try asset:DC01 is:flagged" aria-label="Search the events" autocomplete="off" spellcheck="false" maxlength="{{ tl_data.vocab.max_query }}">
+                                    <select id="iris-tls-range" aria-label="Time range">
+                                        {% for p in tl_data.vocab.presets %}<option value="{{ p.key }}">{{ p.label }}</option>{% endfor %}
+                                        <option value="custom">Custom range...</option>
+                                    </select>
+                                    <button type="button" class="btn btn-sm btn-light" id="iris-tls-order" title="Change the order">Oldest first</button>
+                                    <button type="button" class="btn btn-sm btn-primary" id="iris-tls-go">Search</button>
+                                    <button type="button" class="btn btn-sm btn-light" id="iris-tls-helpbtn" title="How to search" aria-label="How to search" aria-expanded="false" aria-controls="iris-tls-help">?</button>
+                                    {{ help_tip('timeline.search', cls='mt-1') }}
+                                </div>
                             </div>
                         </li>
                      </ul>
@@ -978,6 +995,23 @@
                     </ul>
                 </div>
             </div>
+            {# iris-ng (2026-12-28): the Search view (timeline_search.js) and the Timelines bar (timeline_bar.js) #}
+            <section id="iris-tls" aria-label="Search the timeline" hidden>
+                <div class="iris-tls-help" id="iris-tls-help" hidden></div>
+                <div class="iris-tls-custom" id="iris-tls-custom" hidden>
+                    <label for="iris-tls-from">From (UTC)</label><input type="datetime-local" id="iris-tls-from" step="1">
+                    <label for="iris-tls-to">to (UTC)</label><input type="datetime-local" id="iris-tls-to" step="1">
+                    <button type="button" class="btn btn-sm btn-light" id="iris-tls-apply">Apply</button>
+                </div>
+                <div class="iris-tls-error" id="iris-tls-error" role="alert" hidden></div>
+                <div class="iris-tls-chips" id="iris-tls-chips" hidden></div>
+                <div class="iris-tls-hist" id="iris-tls-hist" hidden></div>
+                <div class="iris-tls-bulk" id="iris-tls-bulk" hidden></div>
+                <div class="iris-tls-table" id="iris-tls-table" role="table" aria-label="Events"></div>
+                <div class="iris-tls-foot" id="iris-tls-foot" aria-live="polite"></div>
+            </section>
+            <div id="iris-tlbar" data-tour="timeline-bar"></div>
+            <script type="application/json" id="iris-tl-data">{{ tl_data|tojson }}</script>
             <div id="side_timeline">
                 <button class="btn btn-round bg-transparent btn_over_page_a btn_over_page_delete btn-conditional" title="Delete selected events" onclick="events_bulk_delete();"><i class="fas fa-trash text-danger"></i></button>
 
@@ -2453,6 +2487,10 @@ window.irisTimelineAi = (function () {
    load BEFORE case.timeline.js, which no longer defines add_event #}
 <script src="/static/assets/js/iris/event_modal.js"></script>
 <script src="/static/assets/js/iris/case.timeline.js"></script>
+<script src="/static/assets/js/iris/timeline_search_core.js"></script>
+<script src="/static/assets/js/iris/timeline_bar.js"></script>
+<script src="/static/assets/js/iris/timeline_layout.js"></script>
+<script src="/static/assets/js/iris/timeline_search.js"></script>
 <script>
 /* Deep link from the Assets/IOC pages' Timeline tabs: ?add_event=1 with
    preset_asset / preset_ioc opens the REAL add-event modal, prefilled.

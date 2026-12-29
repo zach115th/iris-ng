@@ -53,6 +53,84 @@
         "and"
       ]
     },
+    "timeline.timelines": {
+      "title": "Timelines bar",
+      "text": "The bar on the timeline's left edge; the Timelines rail opens it and this browser remembers whether it was open. MAIN is the master timeline: every event of the case. A named timeline is a set of the case's events you choose; an event can be on several, or on none. Click one to show only its events, Ctrl-click or tick several to show the events on any of them, and click MAIN to show everything again: Cards and Search both follow. With full access, + adds a timeline and its menu renames, recolours, moves or deletes it (its events stay in the case). Working opens the working timeline.",
+      "items": [
+        {
+          "name": "Drag events onto a timeline",
+          "text": "In the Search view, select events and drag them onto a timeline: they move there, off the timelines ticked (off every named timeline when none is). Hold Alt as you drop to add them and leave them where they are. Dropping on MAIN takes them off the named timelines."
+        },
+        {
+          "name": "Move to, Add to, Remove from",
+          "text": "The same changes from the Search view's bar of selected events."
+        },
+        {
+          "name": "timeline:",
+          "text": "timeline:\"Name\" in the search finds the events on that timeline, timeline:none those on none."
+        }
+      ],
+      "aka": [
+        "named timelines",
+        "main",
+        "master",
+        "timeline sets",
+        "sub-timelines"
+      ]
+    },
+    "timeline.fields": {
+      "title": "Fields",
+      "text": "In the Search view, the Timelines bar lists each field's values among the events the search finds, with how many events have each (the most common 50 per field). Click a value to add it to the search and again to take it out; the minus button leaves those events out instead. The fields are category, source, tags, assets, IOCs, verdict, who added the event, and whether it is flagged. The counts follow the search, the time range and the ticked timelines; a value matches whatever its case.",
+      "aka": [
+        "facets",
+        "field values",
+        "value counts"
+      ]
+    },
+    "timeline.search": {
+      "title": "Timeline search",
+      "text": "The Search view lists the events in a table under a histogram of when they happened. Words alone search the title, description, raw data, source and tags; field:value narrows to one field. All the conditions must hold; OR joins either, NOT or a leading - leaves one out, parentheses group, quotes keep spaces, * and ? are wildcards and none finds an empty field. Dates are UTC. A mistake is marked where it is. Drag across the histogram to zoom in; the search, the order and the range stay in the page address. The ? button lists every field.",
+      "items": [
+        {
+          "name": "title, content, raw, source",
+          "text": "Part of the text (source matches the whole source: source:*sysmon* for part)."
+        },
+        {
+          "name": "tag, category, asset, ioc",
+          "text": "A whole tag, category, linked asset name or IOC value, any case; * for a start or part."
+        },
+        {
+          "name": "verdict:tp | fp | tbd",
+          "text": "True positive, false positive, to be determined."
+        },
+        {
+          "name": "is:",
+          "text": "flagged, unflagged, child, parent, summary (in the summary), graph (in the graph)."
+        },
+        {
+          "name": "user:",
+          "text": "Who added the event, by login or name; user:me for you."
+        },
+        {
+          "name": "date:, added:",
+          "text": "date:2026-07-31, date:>=2026-07-31T08:00, date:[2026-07-01 TO 2026-07-31]; added: is when it was added."
+        },
+        {
+          "name": "id:, asset_id:, ioc_id:",
+          "text": "By number."
+        },
+        {
+          "name": "Cards filter keywords",
+          "text": "The Cards filter's startDate:, endDate: and flag: work here too."
+        }
+      ],
+      "aka": [
+        "search language",
+        "query",
+        "histogram",
+        "search view"
+      ]
+    },
     "timeline.csv": {
       "title": "Timeline CSV import and export",
       "text": "One event per row under the header event_date, event_tz, event_title, event_category, event_content, event_raw, event_source, event_assets, event_iocs, event_tags. event_date is an ISO date and time (2026-03-26T03:00:30.000) in the offset event_tz gives (+00:00); both imports convert it to UTC. Separate assets with ; and IOCs or tags with |.\n\nInto the master timeline, every asset and IOC named must exist in the case and every category must be an existing name, or the file is refused; into the working timeline nothing is linked. Download as CSV writes each event's time as entered, with its offset, so a file imported back keeps every event at the same moment.",

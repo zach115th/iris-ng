@@ -240,6 +240,8 @@ def export_case_for_portability(case_id: int) -> dict:
     graph_block = _export_graph_relations(case_id, {ev.event_id: i for i, ev in enumerate(events)})
     # iris-ng 2026-12-05: the graph's free nodes (kind, label, note); a relation's node end by its kind and label
     nodes_block = _export_graph_nodes(case_id)
+    # iris-ng 2026-12-28: the named timelines, each event by its position in `timeline`
+    timelines_block = _export_named_timelines(case_id, {ev.event_id: i for i, ev in enumerate(events)})
 
     return {
         'schema_version': SCHEMA_VERSION,
@@ -258,7 +260,58 @@ def export_case_for_portability(case_id: int) -> dict:
         'timeline': timeline_block,
         'graph_relations': graph_block,
         'graph_nodes': nodes_block,
+        'named_timelines': timelines_block,
     }
+
+
+def _export_named_timelines(case_id, event_index):
+    from app.models.models import CaseTimeline
+    from app.models.models import CaseTimelineEvent
+    out = []
+    for t in CaseTimeline.query.filter(CaseTimeline.case_id == case_id) \
+            .order_by(CaseTimeline.position, CaseTimeline.id).all():
+        members = [event_index[eid] for (eid,) in db.session.query(CaseTimelineEvent.event_id)
+                   .filter(CaseTimelineEvent.timeline_id == t.id) if eid in event_index]
+        out.append({'name': t.name, 'color': t.color, 'events': sorted(members)})
+    return out
+
+
+def _import_named_timelines(case_id, rows, user_id, warnings, timeline_event_ids):
+    """The export's named timelines; each `events` entry is a position in the export's timeline. A name or a colour
+    the timelines refuse, a name seen twice, or a timeline past the case's limit is left out with a warning."""
+    import re
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    from app.models import case_timeline_vocab as ctv
+    from app.models.models import CaseTimeline
+    from app.models.models import CaseTimelineEvent
+    if not isinstance(rows, list):
+        return 0
+    made, seen = 0, set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        name = re.sub(r'\s+', ' ', str(row.get('name') or '')).strip()
+        if not name or len(name) > ctv.NAME_MAX or any(ord(c) < 32 for c in name) \
+                or name.lower() in ctv.RESERVED_NAMES or name.lower() in seen:
+            warnings.append(f"Named timeline '{name[:80]}' left out: its name cannot be used")
+            continue
+        if made >= ctv.MAX_TIMELINES:
+            warnings.append(f"Named timeline '{name}' left out: a case holds at most {ctv.MAX_TIMELINES}")
+            continue
+        color = row.get('color')
+        if not isinstance(color, str) or not re.fullmatch(ctv.COLOR_PATTERN, color):
+            color = ctv.COLOR_DEFAULT
+        seen.add(name.lower())
+        t = CaseTimeline(case_id=case_id, name=name, color=color.lower(), position=made + 1, created_by_id=user_id)
+        db.session.add(t)
+        db.session.flush()
+        made += 1
+        ids = sorted({timeline_event_ids[i] for i in (row.get('events') or [])
+                      if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(timeline_event_ids)})
+        if ids:
+            db.session.execute(pg_insert(CaseTimelineEvent).values(
+                [{'timeline_id': t.id, 'event_id': e, 'added_by_id': user_id} for e in ids]).on_conflict_do_nothing())
+    return made
 
 
 def _export_graph_nodes(case_id):
@@ -656,6 +709,7 @@ def import_case_from_portability_dict(payload: dict) -> dict:
         'notes': 0, 'directories': 0, 'iocs': 0, 'assets': 0, 'tasks': 0,
         'evidences': 0, 'timeline_events': 0, 'asset_ioc_links': 0,
         'event_asset_links': 0, 'event_ioc_links': 0, 'graph_relations': 0, 'graph_nodes': 0,
+        'named_timelines': 0,
     }
 
     # Lookup caches per import
@@ -862,6 +916,9 @@ def import_case_from_portability_dict(payload: dict) -> dict:
     counts['graph_relations'] = _import_graph_relations(case_id, payload.get('graph_relations'), asset_name_to_id,
                                                         ioc_value_to_id, user_id, warnings, timeline_event_ids,
                                                         node_key_to_id)
+    # --- Named timelines (iris-ng 2026-12-28) ---------------------------
+    counts['named_timelines'] = _import_named_timelines(case_id, payload.get('named_timelines'), user_id, warnings,
+                                                        timeline_event_ids)
 
     db.session.commit()
 

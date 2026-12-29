@@ -69,7 +69,8 @@ IRIS_NG_NEW_TABLES=("case_ai_artifact" "case_working_event" "ioc_note_link"
                     "skill" "user_skill" "case_analyst_link" "case_required_skill"
                     "case_time_entry" "evidence_drive" "ai_job"
                     "webhook" "webhook_delivery"
-                    "ai_keystore_entry" "ai_keystore_share")
+                    "ai_keystore_entry" "ai_keystore_share"
+                    "case_timeline" "case_timeline_event")
 
 # ---------------------------------------------------------------------------
 # HELPERS
