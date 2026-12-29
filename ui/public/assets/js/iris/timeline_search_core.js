@@ -155,6 +155,14 @@
     }
     C.wholeNumbers = wholeNumbers;
 
+    /* A number of the page's first state (#iris-tl-data: a vocabulary limit, a timeline's id) as markup may carry it:
+       whole digits, read anew, else the caller's fallback. That state is JSON read from the page's text, so a value
+       written into markup as it came would be DOM text written as HTML (code scanning #65). */
+    C.whole = function (v, fallback) {
+        var s = String(v === null || v === undefined ? '' : v);
+        return /^\d{1,15}$/.test(s) ? parseInt(s, 10) : fallback;
+    };
+
     /* What a drag carries: every selected event when the dragged one is selected, else that one. */
     C.dragIds = function (selected, draggedId) {
         var sel = wholeNumbers(selected), id = wholeNumbers([draggedId])[0];
@@ -221,8 +229,17 @@
         return s ? '?' + s : '';
     };
 
-    /* A colour the page may put in a style attribute (the server checks it too). */
-    C.safeColor = function (c) { return /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? String(c) : '#94a3b8'; };
+    /* A colour the page may put in a style attribute (the server checks it too): six hex digits, each rebuilt from this
+       table (so its case is kept), never the value as it came - a timeline's colour comes from the page's first state
+       too (code scanning #65); else the grey. */
+    var HEX = '0123456789abcdefABCDEF';
+    C.safeColor = function (c) {
+        var s = String(c || '');
+        if (!/^#[0-9a-fA-F]{6}$/.test(s)) { return '#94a3b8'; }
+        var out = '#';
+        for (var i = 1; i < 7; i++) { out += HEX.charAt(HEX.indexOf(s.charAt(i))); }
+        return out;
+    };
 
     /* Shift-click: the ids from the last one clicked to this one, in the order shown. */
     C.rangeIds = function (order, fromId, toId) {

@@ -23,6 +23,9 @@
     var root = null;
 
     function vocab() { return (S.data && S.data.vocab) || {}; }
+    /* a name's longest length as the page writes it: whole digits, else 64 - never the value as it came: the
+       vocabulary is the page's own text (code scanning #65) */
+    function nameMax() { return C.whole(vocab().name_max, 0) || 64; }
     function caseId() { return S.data ? S.data.case_id : null; }
     function canEdit() { return !!(S.data && S.data.can_edit); }
     function timelines() { return (S.data && S.data.timelines) || []; }
@@ -161,17 +164,18 @@
 
     function rowHtml(t) {
         var sel = S.selected.indexOf(t.id) >= 0;
+        var id = C.whole(t.id, 0);   /* the id as markup carries it (the list may be the page's first state, #65) */
         var name = S.renaming === t.id
-            ? '<input type="text" class="iris-tlbar-input" data-rename="' + t.id + '" maxlength="' + (vocab().name_max || 64) +
+            ? '<input type="text" class="iris-tlbar-input" data-rename="' + id + '" maxlength="' + nameMax() +
               '" value="' + C.esc(t.name) + '" aria-label="New name for ' + C.esc(t.name) + '">'
             : '<span class="iris-tlbar-name" title="' + C.esc(t.name) + '">' + C.esc(t.name) + '</span>';
-        return '<div class="iris-tlbar-row' + (sel ? ' is-sel' : '') + '" role="listitem" tabindex="0" data-tl="' + t.id +
-            '" data-drop="' + t.id + '" aria-current="' + (sel ? 'true' : 'false') + '">' +
+        return '<div class="iris-tlbar-row' + (sel ? ' is-sel' : '') + '" role="listitem" tabindex="0" data-tl="' + id +
+            '" data-drop="' + id + '" aria-current="' + (sel ? 'true' : 'false') + '">' +
             '<input type="checkbox" class="iris-tlbar-tick" data-act="tick" tabindex="-1"' + (sel ? ' checked' : '') +
             ' aria-label="Show the events of ' + C.esc(t.name) + '">' +
             '<span class="iris-tlbar-dot" style="background:' + C.safeColor(t.color) + '"></span>' + name +
             '<span class="iris-tlbar-count">' + (parseInt(t.count, 10) || 0) + '</span>' +
-            (canEdit() ? '<button type="button" class="iris-tlbar-more" data-act="menu" data-tl="' + t.id +
+            (canEdit() ? '<button type="button" class="iris-tlbar-more" data-act="menu" data-tl="' + id +
                 '" title="Timeline actions" aria-label="Actions for ' + C.esc(t.name) + '" aria-haspopup="menu">' + DOTS + '</button>' : '') +
             '</div>';
     }
@@ -187,7 +191,7 @@
         timelines().forEach(function (t) { html += rowHtml(t); });
         if (S.adding) {
             html += '<div class="iris-tlbar-row iris-tlbar-addrow"><span class="iris-tlbar-dot" style="background:#94a3b8"></span>' +
-                '<input type="text" class="iris-tlbar-input" data-add="1" maxlength="' + (vocab().name_max || 64) +
+                '<input type="text" class="iris-tlbar-input" data-add="1" maxlength="' + nameMax() +
                 '" placeholder="Timeline name" aria-label="New timeline name"></div>';
         } else if (!timelines().length) {
             html += '<div class="iris-tlbar-empty">' + (canEdit() ? 'No named timeline yet: + makes one.' : 'No named timeline yet.') + '</div>';

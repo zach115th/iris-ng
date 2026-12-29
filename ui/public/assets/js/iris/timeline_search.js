@@ -25,6 +25,9 @@
     }
     var D = data() || {};
     var V = D.vocab || {};
+    /* a number of the vocabulary as the page writes it: whole digits, else the default (0 too, as `V.x || d` did) -
+       never the value as it came: the vocabulary is the page's own text (code scanning #65) */
+    function vnum(v, fallback) { return C.whole(v, 0) || fallback; }
     function caseId() { return D.case_id; }
     function canEdit() { return !!D.can_edit; }
     function say(kind, msg) {
@@ -76,7 +79,7 @@
         var p = new URLSearchParams();
         p.set('q', S.q);
         p.set('order', S.order);
-        p.set('limit', String(V.page_size || 200));
+        p.set('limit', String(vnum(V.page_size, 200)));
         var tl = Bar ? Bar.selectedIds() : [];
         if (tl.length) { p.set('timelines', tl.join(',')); }
         var r = range();
@@ -383,7 +386,7 @@
             '<button type="button" class="btn btn-sm btn-light" data-act="link">Copy link</button>' +
             '<button type="button" class="btn btn-sm btn-light" data-act="cards">Show in cards</button>';
         var cut = (e.content_truncated || e.raw_truncated)
-            ? '<div class="iris-tls-cut">Shortened to ' + (V.text_cap || 4000) + ' characters. <button type="button" class="iris-tls-link" data-act="full">Show all</button></div>' : '';
+            ? '<div class="iris-tls-cut">Shortened to ' + vnum(V.text_cap, 4000) + ' characters. <button type="button" class="iris-tls-link" data-act="full">Show all</button></div>' : '';
         return '<div class="iris-tls-detail" role="row" data-ev-detail="' + e.event_id + '"><div class="iris-tls-dgrid">' +
             kv('When', when) +
             kv('Event', '#' + e.event_id + (e.parent_id ? ' <span class="iris-tls-dim">child of #' + e.parent_id + '</span>' : '') +
@@ -422,14 +425,14 @@
         if (!S.searched || S.error) { box.innerHTML = ''; return; }
         var total = S.total === null ? '?' : S.total;
         box.innerHTML = '<span>' + S.events.length + ' of ' + total + '</span>' +
-            (S.next ? '<button type="button" class="btn btn-sm btn-light" data-act="more">Load ' + (V.page_size || 200) + ' more</button>' : '');
+            (S.next ? '<button type="button" class="btn btn-sm btn-light" data-act="more">Load ' + vnum(V.page_size, 200) + ' more</button>' : '');
     }
 
     function targetsHtml(mode) {
         var list = Bar ? Bar.timelines() : [];
         var html = mode === 'move' ? '<button type="button" role="menuitem" data-act="bulkdo" data-mode="move" data-tl="main">MAIN only <span class="iris-tls-dim">(off the named timelines)</span></button>' : '';
         list.forEach(function (t) {
-            html += '<button type="button" role="menuitem" data-act="bulkdo" data-mode="' + mode + '" data-tl="' + t.id + '">' +
+            html += '<button type="button" role="menuitem" data-act="bulkdo" data-mode="' + mode + '" data-tl="' + C.whole(t.id, 0) + '">' +
                 '<span class="iris-tls-tldot" style="background:' + C.safeColor(t.color) + '"></span>' + C.esc(t.name) + '</button>';
         });
         if (!list.length && mode !== 'move') { html += '<div class="iris-tls-dim iris-tls-menunote">No named timeline yet</div>'; }
