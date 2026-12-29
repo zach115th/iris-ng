@@ -1,124 +1,107 @@
-/* IRIS-NG 2026-12-28: the timeline page's widths when space runs short (window.IrisTimelineLayout).
+/* IRIS-NG 2026-12-29: the timeline page's widths (window.IrisTimelineLayout).
  *
- * The timeline analysis panel sits between the cards and the right edge; the working timeline, when open, takes
- * 520 px of that edge. On a narrow window the panel was left a sliver, or nothing, and the cards could run under it.
- * Whenever it would be narrower than IrisTimelineSearchCore.LAYOUT.AI_MIN, or the cards (in the Search view, the
- * table) would run under it, the body gets iris-tl-squeeze and the content gives way: the panel's left edge moves left
- * until it has AI_MIN (no further than needed), the content keeping CARD_FLOOR (TABLE_FLOOR) and ending before it.
- * When, with the Timelines bar open, the content at its floor still leaves the panel short, the open bar folds to its
- * rail, once while that lasts, until the page would have room with the bar open again (both judged on the page as it
- * would be with the bar open, so a fold that makes room never lifts itself; the kept open / closed choice untouched;
- * a bar opened by hand stays open). Wide windows keep the side-by-side layout as it was. The panel itself - its
- * content, its right edge, its height - is unchanged.
+ * Left to right: the rail with the Timelines and Analysis tabs (timeline_bar.js), the Timelines bar when open, the
+ * timeline analysis panel when open, then the cards (in the Search view, the table), up to the working timeline when it
+ * is open, else the page's floating buttons. IrisTimelineSearchCore.drawers() does the arithmetic: the panel's left
+ * edge and width, how far the content moves right, its width. With both drawers closed the content stays where the
+ * page puts it, a card up to 960 px wide; beside the analysis panel a card is up to 640. When space runs short the
+ * content gives way down to its floor, then the panel down to 360; when even then the content keeps less than its floor
+ * with the Timelines bar open, the open bar folds to its tab, once while that lasts, until the page would have room
+ * with the bar open again (judged on the page as it would be with the bar open, so a fold that makes room never lifts
+ * itself; the kept open / closed choice untouched; a bar opened by hand stays open). The analysis panel never folds by
+ * itself.
  *
- * Sets --iris-tl-ai-left (the panel's left edge) and --iris-tl-card-max (the cards' widest) on <html>; the rules are
- * in css/timeline_search.css. Measured live: the window, the sidebar, the working timeline, the view, the bar.
+ * Sets --iris-tl-ai-left / --iris-tl-ai-w (the panel), --iris-tl-shift and --iris-tl-card-w / --iris-tl-table-w (the
+ * content) on <html>, and iris-tl-laid on the body once the content was measured; the rules are in
+ * css/timeline_search.css, the panel's own in case_timeline.html. Measured live: the window, the sidebar, the working
+ * timeline, the view, the drawers.
  */
 (function () {
     'use strict';
     var C = window.IrisTimelineSearchCore;
     var L = {};
-    var SQUEEZE = 'iris-tl-squeeze';
-    var WATCHED = ['iris-wt-open', 'iris-tlview-search', 'iris-tlbar-open'];
-    var BAR_OPEN = 'iris-tlbar-open';
-    var state = { squeezed: false, foldTried: false, barOpen: false, key: null, pending: false, last: null, open: null };
+    var LAID = 'iris-tl-laid', BAR_OPEN = 'iris-tlbar-open', AI_OPEN = 'iris-tlai-open', SEARCH = 'iris-tlview-search';
+    var WT_OPEN = 'iris-wt-open';
+    var WATCHED = [WT_OPEN, SEARCH, BAR_OPEN, AI_OPEN];
+    var state = { foldTried: false, barOpen: null, key: null, pending: false, last: null, open: null, shift: null };
 
     function $id(id) { return document.getElementById(id); }
 
-    function shown(el) { return !!el && window.getComputedStyle(el).display !== 'none'; }
+    function shown(el) { return !!el && !el.hidden && window.getComputedStyle(el).display !== 'none'; }
 
-    /* The content's own edges: the Search table, or the cards (they start 60 px into their list - the rail and its
-       dot; their right edge is the first card's, none while no card is drawn). */
-    function content(search) {
-        var lay = C.LAYOUT;
+    /* The content's own left edge with nothing moved: the table's, or the first card's (60 px into the list - the line
+       and its dot), less the shift this module applied. null while it is not drawn (the cards before they load). */
+    function natural(search) {
+        var applied = document.body.classList.contains(LAID) && state.shift !== null ? state.shift : 0;
         if (search) {
             var box = $id('iris-tls');
-            if (!shown(box)) { return null; }
-            var b = box.getBoundingClientRect();
-            return { left: b.left, right: b.right, floor: lay.TABLE_FLOOR, gap: lay.TABLE_GAP };
+            return shown(box) ? box.getBoundingClientRect().left - applied : null;
         }
         var main = $id('card_main_load');
-        if (!shown(main)) { return null; }     /* the cards not drawn yet: measured once they show */
+        if (!shown(main)) { return null; }
         var list = $id('timeline_list') || main;
-        var card = null;
-        Array.prototype.some.call(list.querySelectorAll('.timeline-panel[id^="event_"]'), function (el) {
-            if (el.getBoundingClientRect().width > 0) { card = el; return true; }
-            return false;
-        });
-        return { left: list.getBoundingClientRect().left + 60, right: card ? card.getBoundingClientRect().right : null,
-                 floor: lay.CARD_FLOOR, gap: lay.CARD_GAP };
+        return list.getBoundingClientRect().left + 60 - applied;
     }
 
-    /* Everything measured without the squeeze, in one go: the content's edges, the analysis panel's left edge as the
-       page places it and its right edge with the left one let go (a fixed box whose left edge passed its right edge
-       is drawn 0 wide at its left). asOpen: as the page would be with the Timelines bar open - the bar itself is
-       fixed, so only its class on the body moves the content. Every change is put back before anything paints. */
-    function natural(ai, search, asOpen) {
-        var body = document.body, had = body.classList.contains(SQUEEZE);
-        var lend = !!asOpen && !body.classList.contains(BAR_OPEN);
-        if (had) { body.classList.remove(SQUEEZE); }
-        if (lend) { body.classList.add(BAR_OPEN); }
-        var c = content(search), out = null;
-        if (c) {
-            var left = ai.getBoundingClientRect().left;
-            var keep = ai.style.left;
-            ai.style.left = '0px';
-            var right = ai.getBoundingClientRect().right;
-            ai.style.left = keep;
-            out = { aiLeft: left, aiRight: right, content: c };
+    /* barOpen: the page as it is, or as it would be with the Timelines bar open - numbers only, nothing on the page
+       changes. The working timeline's left edge is read without its slide-in transform (offsetLeft). */
+    function measure(barOpen) {
+        var lay = C.LAYOUT, cls = document.body.classList, search = cls.contains(SEARCH);
+        var mp = document.querySelector('.main-panel');
+        var right = (mp ? mp.getBoundingClientRect().right : window.innerWidth) - lay.EDGE;
+        var wt = $id('iris-wt-panel');
+        if (cls.contains(WT_OPEN) && shown(wt)) {
+            right = Math.min(right, wt.offsetLeft - (search ? lay.TABLE_GAP : lay.CARD_GAP));
         }
-        if (lend) { body.classList.remove(BAR_OPEN); }
-        if (had) { body.classList.add(SQUEEZE); }
-        return out;
+        var tlbar = $id('iris-tlbar');
+        var railLeft = tlbar ? tlbar.getBoundingClientRect().left : (mp ? mp.getBoundingClientRect().left : 250) + 6;
+        return C.drawers({ start: railLeft + lay.RAIL_W + lay.RAIL_GAP, bar: barOpen, ai: cls.contains(AI_OPEN),
+                           vw: window.innerWidth, right: right, natural: natural(search), view: search ? 'search' : 'cards' });
     }
 
-    function measure(asOpen) {
-        var ai = $id('iris-ai-tl-panel');
-        if (!C || !shown(ai)) { return { squeeze: false }; }
-        var n = natural(ai, document.body.classList.contains('iris-tlview-search'), asOpen);
-        if (!n) { return { squeeze: false }; }
-        var c = n.content;
-        var r = C.squeeze({ aiLeft: n.aiLeft, aiRight: n.aiRight, contentLeft: c.left, contentRight: c.right,
-                            min: C.LAYOUT.AI_MIN, floor: c.floor, gap: c.gap });
-        r.measured = { aiLeft: n.aiLeft, aiRight: n.aiRight, contentLeft: c.left, contentRight: c.right };
-        return r;
+    function setVar(name, value) {
+        var s = document.documentElement.style;
+        if (s.getPropertyValue(name) !== value) { s.setProperty(name, value); }
     }
 
     function apply() {
         state.pending = false;
-        var html = document.documentElement.style, body = document.body;
-        var bar = window.IrisTimelineBar;
+        if (!C || typeof C.drawers !== 'function' || !document.body) { return; }
+        var body = document.body, bar = window.IrisTimelineBar;
         var canFold = !!bar && typeof bar.foldForSpace === 'function' && typeof bar.isFoldedForSpace === 'function';
         var barOpen = body.classList.contains(BAR_OPEN);
+        /* the bar as the page loaded it is no hand-open: the first pass can come before init() (a frame drawn while
+           the page still parses, asked for by the Search view) */
+        if (state.barOpen === null) { state.barOpen = barOpen; }
         /* opened since the last pass and not by a lifted fold (that pass recorded it open): by hand - it stays open */
         if (barOpen && !state.barOpen) { state.foldTried = true; }
-        var r = measure(false);
+        var r = measure(barOpen);
+        if (!r) { return; }
         var open = barOpen ? r : measure(true);   /* the page as it would be with the bar open */
-        if (r.squeeze) {
-            html.setProperty('--iris-tl-ai-left', r.aiLeft + 'px');
-            html.setProperty('--iris-tl-card-max', r.contentMax + 'px');
-            body.classList.add(SQUEEZE);
-        } else {
-            body.classList.remove(SQUEEZE);
-            html.removeProperty('--iris-tl-ai-left');
-            html.removeProperty('--iris-tl-card-max');
+        setVar('--iris-tl-ai-left', r.aiLeft + 'px');
+        if (r.aiWidth) { setVar('--iris-tl-ai-w', r.aiWidth + 'px'); }
+        if (r.shift !== null) {
+            setVar('--iris-tl-shift', r.shift + 'px');
+            setVar(body.classList.contains(SEARCH) ? '--iris-tl-table-w' : '--iris-tl-card-w', r.width + 'px');
+            state.shift = r.shift;
+            body.classList.add(LAID);
         }
-        var shortOpen = !!(open.squeeze && open.short);
-        if (!shortOpen) {
-            /* room with the bar open: lift the fold (the bar opens again) */
-            state.foldTried = false;
-            if (canFold && bar.isFoldedForSpace()) { bar.foldForSpace(false); }
-        } else if (barOpen && !state.foldTried && canFold) {
-            /* the content at its floor and the panel still short: fold the open bar, once while it lasts */
-            state.foldTried = true;
-            bar.foldForSpace(true);
+        /* folding is decided only once the content was measured */
+        if (open && open.shift !== null) {
+            if (!open.short) {
+                /* room with the bar open: lift the fold (the bar opens again) */
+                state.foldTried = false;
+                if (canFold && bar.isFoldedForSpace()) { bar.foldForSpace(false); }
+            } else if (barOpen && !state.foldTried && canFold) {
+                /* the content under its floor with the panel at its minimum: fold the open bar, once while it lasts */
+                state.foldTried = true;
+                bar.foldForSpace(true);
+            }
         }
         /* a fold or a lift changes the bar's class on the body: the observer measures again */
         state.barOpen = body.classList.contains(BAR_OPEN);
-        state.squeezed = r.squeeze;
         state.last = r;
-        state.open = { squeeze: !!open.squeeze, short: !!open.short };
-        /* the Search table follows by itself: it watches the panel's width (timeline_search.js size()) */
+        state.open = open ? { short: !!open.short, measured: open.shift !== null } : null;
     }
 
     function schedule() {
@@ -133,14 +116,15 @@
     }
 
     L.apply = apply;
+    L.schedule = schedule;
     L.state = function () {
-        return { squeezed: state.squeezed, foldTried: state.foldTried, last: state.last, open: state.open };
+        return { foldTried: state.foldTried, last: state.last, open: state.open, shift: state.shift };
     };
 
     function init() {
         if (!C || !document.body) { return; }
         state.key = classKey();
-        state.barOpen = document.body.classList.contains(BAR_OPEN);   /* the bar's kept state, set as it loaded */
+        if (state.barOpen === null) { state.barOpen = document.body.classList.contains(BAR_OPEN); }   /* the bar's kept state, set as it loaded */
         if (window.MutationObserver) {
             new window.MutationObserver(function () {
                 var k = classKey();
@@ -148,6 +132,8 @@
             }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
             var main = $id('card_main_load');   /* the cards are shown once the timeline has loaded */
             if (main) { new window.MutationObserver(schedule).observe(main, { attributes: true, attributeFilter: ['style', 'class'] }); }
+            var tls = $id('iris-tls');
+            if (tls) { new window.MutationObserver(schedule).observe(tls, { attributes: true, attributeFilter: ['hidden'] }); }
         }
         window.addEventListener('resize', schedule);
         document.addEventListener('iris:tl-layout', schedule);

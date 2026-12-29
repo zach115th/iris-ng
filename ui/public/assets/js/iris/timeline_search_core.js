@@ -255,30 +255,55 @@
         return order.slice(Math.min(a, b), Math.max(a, b) + 1);
     };
 
-    /* The page's widths when space runs short (timeline_layout.js): the analysis panel keeps AI_MIN, the cards
-       give way down to CARD_FLOOR (CARD_GAP before the panel), the Search table down to TABLE_FLOOR (TABLE_GAP,
-       as timeline_search.js's own sizing keeps). */
-    C.LAYOUT = { AI_MIN: 360, CARD_FLOOR: 300, CARD_GAP: 24, TABLE_FLOOR: 360, TABLE_GAP: 14 };
+    /* The timeline page's widths (timeline_layout.js), left to right: the rail with the Timelines and Analysis tabs
+       (always shown, RAIL_W and RAIL_GAP after it), the Timelines bar when open (BAR_W, BAR_GAP after it), the timeline
+       analysis panel when open (AI_VW of the window, between AI_MIN and AI_MAX), then the cards - CARD_LEAD after the
+       last open drawer (a card is 60 px into its list, so the list - its day pills, its line - starts 8 px after the
+       drawer), at most CARD_MAX_AI wide beside the analysis panel and CARD_MAX without it - or the Search
+       table (TABLE_LEAD after it, filling the rest), up to the working timeline when open (CARD_GAP / TABLE_GAP before
+       it), else EDGE from the page's right edge (its floating buttons). When space runs short the content gives way
+       first, down to its floor (CARD_FLOOR, TABLE_FLOOR), then the analysis panel, down to AI_MIN. */
+    C.LAYOUT = { RAIL_W: 20, RAIL_GAP: 6, BAR_W: 214, BAR_GAP: 8, AI_MIN: 360, AI_MAX: 640, AI_VW: 0.34,
+                 CARD_LEAD: 68, CARD_FLOOR: 300, CARD_MAX: 960, CARD_MAX_AI: 640, CARD_MIN: 200, CARD_GAP: 24,
+                 TABLE_LEAD: 16, TABLE_FLOOR: 360, TABLE_GAP: 14, EDGE: 72 };
 
-    /* m = {aiLeft, aiRight, contentLeft, contentRight, min, floor, gap}, viewport pixels: the analysis panel's own
-       edges (its right edge as the page sets it, even where its left edge has passed it - the working timeline open
-       on a narrow window) and the cards' (or the table's) own edges (contentRight may be absent: no card drawn).
-       Squeezed = the panel narrower than `min`, or the content running under it (past its left edge; ending close to
-       it is the page's own layout - with the bar open the cards end a few pixels before it):
-       the panel's left edge moves left until it is `min` wide, never so far that the content keeps less than `floor`
-       (plus `gap`), never right of where it was; the content ends `gap` before it (contentMax, its widest).
-       short = even so the panel is under `min`, or the content under `floor`: the page folds the Timelines bar. */
-    C.squeeze = function (m) {
+    /* m = {start, bar, ai, vw, right, natural, view}, viewport pixels: start = the first drawer's left edge (the
+       rail's right edge plus RAIL_GAP), bar / ai = the Timelines bar / the analysis panel open (true only), vw = the
+       window's width, right = where the content must end, natural = the content's own left edge with nothing moved (the
+       first card's, or the table's; absent while it is not drawn), view = 'search' for the table, else the cards.
+       Returns null when start, vw or right is no number, else {aiLeft, aiWidth, shift, width, room, short}: the
+       analysis panel's left edge and width (0 when closed); how far the content moves right so that it starts its
+       lead after the last open drawer (0 with neither open: where the page puts it); its width; the room it had; and
+       short = the content under its floor even with the panel at AI_MIN (the page folds the Timelines bar). Without
+       `natural` only the panel is placed: shift, width and room are null, short false. */
+    C.drawers = function (m) {
+        var L = C.LAYOUT;
         var num = function (v) { return typeof v === 'number' && isFinite(v); };
-        if (!m || !num(m.aiLeft) || !num(m.aiRight) || !num(m.contentLeft) || !num(m.min) || !num(m.floor) || !num(m.gap)) {
-            return { squeeze: false };
+        if (!m || !num(m.start) || !num(m.vw) || !num(m.right)) { return null; }
+        var search = m.view === 'search', bar = m.bar === true, ai = m.ai === true;
+        var aiLeft = Math.round(m.start + (bar ? L.BAR_W + L.BAR_GAP : 0));
+        var aiWidth = ai ? Math.min(L.AI_MAX, Math.max(L.AI_MIN, Math.round(m.vw * L.AI_VW))) : 0;
+        var out = { aiLeft: aiLeft, aiWidth: aiWidth, shift: null, width: null, room: null, short: false };
+        if (!num(m.natural)) { return out; }
+        var lead = search ? L.TABLE_LEAD : L.CARD_LEAD, floor = search ? L.TABLE_FLOOR : L.CARD_FLOOR;
+        var place = function () {
+            var edge = ai ? aiLeft + aiWidth : (bar ? m.start + L.BAR_W : null);
+            var shift = edge === null ? 0 : Math.max(0, Math.round(edge + lead - m.natural));
+            return { shift: shift, room: m.right - (m.natural + shift) };
+        };
+        var p = place();
+        if (ai && p.room < floor) {
+            /* the content at its floor: the panel gives way, never under AI_MIN */
+            aiWidth = Math.max(L.AI_MIN, aiWidth - Math.ceil(floor - p.room));
+            p = place();
         }
-        var under = num(m.contentRight) && m.contentRight > m.aiLeft + 0.5;
-        if (m.aiRight - m.aiLeft >= m.min && !under) { return { squeeze: false }; }
-        var left = Math.min(Math.max(m.aiRight - m.min, m.contentLeft + m.floor + m.gap), m.aiLeft);
-        var room = left - m.gap - m.contentLeft;
-        return { squeeze: true, aiLeft: Math.round(left), contentMax: Math.max(0, Math.round(room)),
-                 short: m.aiRight - left < m.min - 0.5 || room < m.floor - 0.5 };
+        out.aiWidth = aiWidth;
+        out.shift = p.shift;
+        out.room = Math.round(p.room);
+        out.short = p.room < floor - 0.5;
+        out.width = search ? Math.max(L.TABLE_FLOOR, out.room)
+                           : Math.max(L.CARD_MIN, Math.min(ai ? L.CARD_MAX_AI : L.CARD_MAX, out.room));
+        return out;
     };
 
     root.IrisTimelineSearchCore = C;

@@ -55,7 +55,7 @@
     },
     "timeline.timelines": {
       "title": "Timelines bar",
-      "text": "The bar on the timeline's left edge; the Timelines rail opens it and this browser remembers whether it was open. MAIN is the master timeline: every event of the case. A named timeline is a set of the case's events you choose; an event can be on several, or on none. Click one to show only its events, Ctrl-click or tick several to show the events on any of them, and click MAIN to show everything again: Cards and Search both follow. With full access, + adds a timeline and its menu renames, recolours, moves or deletes it (its events stay in the case). Working opens the working timeline.",
+      "text": "The bar on the timeline's left edge; the Timelines tab on the rail opens it and this browser remembers whether it was open. MAIN is the master timeline: every event of the case. A named timeline is a set of the case's events you choose; an event can be on several, or on none. Click one to show only its events, Ctrl-click or tick several to show the events on any of them, and click MAIN to show everything again: Cards and Search both follow. With full access, + adds a timeline and its menu renames, recolours, moves or deletes it (its events stay in the case). Working opens the working timeline.",
       "items": [
         {
           "name": "Drag events onto a timeline",
@@ -530,9 +530,20 @@
     "tlai.panel": {
       "title": "Timeline analysis (AI)",
       "text": "A running AI reading of the master timeline: what it tells us, what is still uncertain, where to dig next. It sees only the timeline: the first 150 events in date order that are not false positives (title, date, tags, description, source, flag), how many events you excluded, and the case name and description. Unflagged events count as reviewed fact, flagged ones as provisional.\n\nOn opening the page it shows the last saved analysis; it checks again once an event is added, edited, duplicated, flagged, deleted, imported or promoted, and Re-run forces a new one.",
+      "items": [
+        {
+          "name": "The Analysis tab",
+          "text": "The panel is a drawer: the Analysis tab on the rail at the timeline's left edge, under Timelines, opens it beside the Timelines bar, and the cards move right. It starts closed; this browser then remembers whether it was open."
+        },
+        {
+          "name": "While it is closed",
+          "text": "It keeps checking. The tab spins while the analysis runs, shows a dot when a new analysis you have not opened in this browser has arrived, and a red dot when the last run failed."
+        }
+      ],
       "aka": [
         "timeline analysis",
         "ai panel",
+        "analysis tab",
         "narrative",
         "re-run"
       ],

@@ -1,8 +1,9 @@
 /* IRIS-NG 2026-12-28: the timeline page's Timelines bar and Search view (timeline_bar.js, timeline_search.js).
  *
- * The Cards view is drawn by case_timeline.html's own rules and is not changed here, except while the bar is open:
- * then the cards move right by the bar's width and get narrower by the same amount, so their right edge - and the
- * AI timeline analysis panel beside it - stay where they were.
+ * The Cards view is drawn by case_timeline.html's own rules, except where the page's layout (timeline_layout.js, since
+ * 2026-12-29) places the content: beside the drawers on the left - the Timelines bar and the timeline analysis panel -
+ * the cards (or the Search table) move right, and a card is as wide as the room allows, up to 960 px (640 beside the
+ * analysis panel).
  */
 
 /* ------------------------------------------------------------------ the view switch (nav row) */
@@ -86,19 +87,30 @@ body.iris-tlview-search .iris-tl-cardsonly { display: none !important; }
   top: var(--iris-tl-ai-top, 185px);
   bottom: 80px;                  /* the AI chat bar's reserve, as the analysis panel keeps */
   z-index: 905;                  /* below the analysis panel (910), the working timeline (920) and the nav (930) */
+  display: flex;                 /* the rail, then the bar's panel beside it (6px: C.LAYOUT.RAIL_GAP) */
+  align-items: flex-start;
+  gap: 6px;
   pointer-events: none;
   font-size: 12.5px;
   color: #cbd5e1;
 }
 #iris-tlbar > * { pointer-events: auto; }
 
-.iris-tlbar-rail:not([hidden]) {
+/* the rail: the Timelines and Analysis tabs, always shown (20px wide: C.LAYOUT.RAIL_W) */
+.iris-tlbar-rails {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+  width: 20px;
+  max-height: 100%;
+}
+.iris-tlbar-rail {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   width: 20px;
-  max-height: 100%;
   padding: 8px 0;
   border-radius: 6px;
   border: 1px solid rgba(139, 92, 246, 0.25);
@@ -108,6 +120,24 @@ body.iris-tlview-search .iris-tl-cardsonly { display: none !important; }
 }
 .iris-tlbar-rail:hover { color: #fff; border-color: rgba(139, 92, 246, 0.6); }
 .iris-tlbar-rail:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
+.iris-tlbar-rail[aria-expanded="true"] { color: #fff; border-color: rgba(139, 92, 246, 0.7); background: rgba(139, 92, 246, 0.18); }
+.iris-tlbar-rail[aria-expanded="true"] > svg { transform: rotate(180deg); }
+/* the Analysis tab's mark: a spinner while the analysis runs, a dot for a new one, a red dot when the last run failed */
+.iris-tlbar-aimark[hidden] { display: none; }
+.iris-tlbar-aimark:not([hidden]) { display: block; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
+.iris-tlbar-aimark.is-new { background: #a78bfa; box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.25); }
+.iris-tlbar-aimark.is-failed { background: #f87171; box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.22); }
+.iris-tlbar-aimark.is-busy {
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgba(167, 139, 250, 0.3);
+  border-top-color: #a78bfa;
+  animation: iris-tlbar-spin 0.8s linear infinite;
+}
+@keyframes iris-tlbar-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .iris-tlbar-aimark.is-busy { animation: none; border-color: #a78bfa; border-style: dotted; }
+}
 .iris-tlbar-rail-label {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
@@ -320,29 +350,27 @@ body.iris-tlview-search .iris-tl-cardsonly { display: none !important; }
 .iris-tlbar-fmore { border: 0; background: transparent; color: #a78bfa; font-size: 11.5px; padding: 3px 20px 6px; cursor: pointer; }
 .iris-tlbar-fmore:hover { text-decoration: underline; }
 
-/* ------------------------------------------------------------------ the cards while the bar is open */
+/* ------------------------------------------------------------------ the content beside the drawers (timeline_layout.js) */
 
-body.iris-tlbar-open #card_main_load,
-body.iris-tlbar-open #loading_msg {
-  margin-left: 200px !important;
-  width: calc(100% - 200px) !important;
+/* Once measured: the cards' column moves right past the open drawers (by --iris-tl-shift, 0 with both closed) and
+   keeps its right edge; a card is as wide as the layout says (the room, up to 960px - 640px beside the analysis panel -
+   never under 200px). */
+body.iris-tl-laid #card_main_load,
+body.iris-tl-laid #loading_msg {
+  margin-left: var(--iris-tl-shift, 0px) !important;
+  width: calc(100% - var(--iris-tl-shift, 0px)) !important;
 }
-/* 200px narrower, so the right edge stays: the original width is min(50% of the old column, 640px), and the column
-   itself is 200px narrower now, hence 50% + 100px of it */
-body.iris-tlbar-open #card_main_load .timeline-panel,
-body.iris-tlbar-open #card_main_load .timeline-panel-t {
-  width: max(240px, calc(min(50% + 100px, 640px) - 200px)) !important;
+body.iris-tl-laid #card_main_load .timeline-panel,
+body.iris-tl-laid #card_main_load .timeline-panel-t {
+  width: var(--iris-tl-card-w, 640px) !important;
+  max-width: none !important;
 }
-
-/* ------------------------------------------------------------------ space runs short (timeline_layout.js) */
-
-/* The analysis panel would be narrower than its minimum (the working timeline open on a narrow window), or the cards
-   would run under it: its left edge moves left so it keeps that width, and the cards give way - their widest is what
-   is left before it. Its right edge, height and content stay the page's own. The Search table follows the panel's
-   width by itself. */
-body.iris-tl-squeeze #iris-ai-tl-panel { left: var(--iris-tl-ai-left) !important; }
-body.iris-tl-squeeze #card_main_load .timeline-panel,
-body.iris-tl-squeeze #card_main_load .timeline-panel-t { max-width: var(--iris-tl-card-max, 640px) !important; }
+/* a child event's card ends where its parent's does: the theme moves a child's row 2.5% of the list right and makes
+   it 95% wide (iris-theme.css), so 2.5 / 95 = 2.6316% of the row takes that back - it never runs into the working
+   timeline */
+body.iris-tl-laid #card_main_load ul.timeline:not(.timeline-inverted) > li.timeline-child > .timeline-panel {
+  width: calc(var(--iris-tl-card-w, 640px) - 2.6316%) !important;
+}
 
 /* ------------------------------------------------------------------ the Search view */
 
@@ -356,7 +384,9 @@ body.iris-tlview-search #side_timeline { display: none !important; }
   color: #cbd5e1;
   font-size: 12.5px;
 }
-body.iris-tlbar-open #iris-tls { margin-left: 208px; }
+/* beside the drawers, as wide as the layout says (the room before the working timeline or the page's buttons) */
+body.iris-tl-laid #iris-tls { margin-left: var(--iris-tl-shift, 0px); }
+body.iris-tl-laid #iris-tls:not([hidden]) { width: var(--iris-tl-table-w, auto); }
 
 .iris-tls-help:not([hidden]) {
   display: block;

@@ -754,20 +754,10 @@
             '<ul class="iris-tls-helplist">' + rows + '</ul>';
     }
 
+    /* the table's left edge and width are the page layout's (timeline_layout.js, beside the drawers): measure again */
     function size() {
-        var box = el.root;
-        if (!box || box.hidden) { return; }
-        var left = box.getBoundingClientRect().left, right;
-        var ai = $id('iris-ai-tl-panel');
-        var aiRect = ai ? ai.getBoundingClientRect() : null;
-        if (aiRect && aiRect.width > 0 && window.getComputedStyle(ai).display !== 'none') {
-            right = aiRect.left - C.LAYOUT.TABLE_GAP;
-        } else {
-            var panel = document.querySelector('.main-panel');
-            right = (panel ? panel.getBoundingClientRect().right : window.innerWidth) - 72;
-        }
-        var w = Math.max(C.LAYOUT.TABLE_FLOOR, Math.round(right - left)) + 'px';
-        if (box.style.width !== w) { box.style.width = w; }
+        var lay = window.IrisTimelineLayout;
+        if (lay && typeof lay.schedule === 'function') { lay.schedule(); }
     }
 
     function setView(view) {
@@ -898,14 +888,6 @@
         document.addEventListener('iris:tl-assigned', function () { T.refresh(); });
         document.addEventListener('iris:timeline-changed', function () { T.refresh(); });
         document.addEventListener('iris:tl-list', function () { if (S.view === 'search' && S.searched) { renderTable(); renderBulk(); } });
-        document.addEventListener('iris:tl-layout', size);
-        window.addEventListener('resize', size);
-        if (window.ResizeObserver) {
-            var ro = new window.ResizeObserver(size);
-            var ai = $id('iris-ai-tl-panel'), mp = document.querySelector('.main-panel');
-            if (ai) { ro.observe(ai); }
-            if (mp) { ro.observe(mp); }
-        }
         if (url.view === 'search') { setView('search'); }
     }
 

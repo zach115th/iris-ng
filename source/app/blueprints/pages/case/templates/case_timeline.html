@@ -649,33 +649,28 @@
   .iris-wt-explanation.is-error { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.06); }
 
   /* ===================================================================
-     iris-next: timeline AI analysis panel — middle/right slot.
-     Sits between the master timeline cards and the working timeline.
-     Always visible; auto-loads cached analysis on page open.
+     iris-next: timeline AI analysis panel. Since IRIS-NG 2026-12-29 a
+     drawer on the left (the maintainer's choice): the Analysis tab on the
+     rail under Timelines opens it (timeline_bar.js; closed the first time,
+     then as this browser left it), beside the Timelines bar when that is
+     open, and the cards move right past it. timeline_layout.js measures its
+     left edge and width into --iris-tl-ai-left / --iris-tl-ai-w. It loads
+     the cached analysis on page open and keeps refreshing while closed.
      =================================================================== */
   #iris-ai-tl-panel {
     position: fixed;
-    /* Top-aligned with the master timeline's first date-pill / first card
-       so the panel reads as a peer of the timeline content rather than
-       a floating header. */
     /* MEASURED at runtime into --iris-tl-ai-top: this panel aligns with the
        first date pill, i.e. below the STICKY filter bar, whose position
        moved when the case shell header was added above it. 185px is the
        pre-shell fallback, not the mechanism. */
     top: var(--iris-tl-ai-top, 185px);
-    /* Fixed-size container — a discrete window. Internal scroll handles
-       overflow rather than the whole panel growing tall. The 80px bottom
-       reserve is for the AI chat bar (bottom:18px, ~60px tall). */
-    height: min(820px, calc(100vh - var(--iris-tl-ai-top, 185px) - 80px));
-    /* Position 30px past the master-timeline cards' right edge, regardless
-       of viewport width:
-         cards' right edge = 50% + 202px (when uncapped) OR 955px (capped at
-         the 640px max card width on viewports >= ~1505px).
-       Using min(50%+232px, 985px) tracks both regimes — small viewports
-       follow the 50%+ formula; wide viewports use the fixed 985px cap.
-       Mirror gap on the right side (see body.iris-wt-open below). */
-    left: min(calc(50% + 220px), 985px);
-    right: 56px;
+    /* As tall as the Timelines bar beside it: internal scroll handles
+       overflow. The 80px bottom reserve is for the AI chat bar (bottom:18px,
+       ~60px tall). */
+    bottom: 80px;
+    /* the rail's right edge and its gap (20 + 6px) until measured */
+    left: var(--iris-tl-ai-left, calc(var(--iris-tlbar-left, 256px) + 26px));
+    width: var(--iris-tl-ai-w, 360px);
     /* Bordered "code box" container — discrete dark surface with rounded
        corners + thin violet-tinted border, visually anchored to the page
        like a fenced block of analysis text. */
@@ -684,33 +679,14 @@
     border-radius: 10px;
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
     z-index: 910;            /* below the WT panel (920) but above page */
-    display: flex;
+    display: none;           /* closed until its tab opens it */
     flex-direction: column;
     pointer-events: auto;
     overflow: hidden;        /* round corners clip the inner scroll area */
   }
-  /* When the working timeline is open, the AI panel's right edge pulls
-     in to leave room for the WT panel — left edge stays inherited from
-     the default rule above (no need to override; same cards' right edge
-     applies whether WT is open or closed). Right border lands 8px before
-     the WT first card border, matching the small visible spacing. */
-  body.iris-wt-open #iris-ai-tl-panel {
-    right: calc(56px + min(38vw, 520px) - 8px);
-  }
-  /* Sidebar-collapsed regime. Atlantis JS adds .sidebar_minimize to the
-     .wrapper element (NOT body — easy to get wrong) when the sidebar
-     shrinks 250px → 75px. Cards' true right edge in viewport coords =
-     sidebar(75) + margin-left(60) + min((vp-75)*0.5, 640); the 60px is
-     the rail offset on .timeline-panel — easy to forget. On a 1920px
-     viewport that's 775px. Cap at 810 / 50%+133 offset gives a
-     consistent 35px gap from cards' right edge across all viewport
-     widths — matching the same 35px gap the default rule produces in
-     sidebar-expanded mode (cards@950 + 35 = AI@985 cap). This is the
-     ONLY override needed for sidebar-collapsed; WT-open's right-edge
-     change applies orthogonally. */
-  .wrapper.sidebar_minimize #iris-ai-tl-panel {
-    left: min(calc(50% + 133px), 810px);
-  }
+  body.iris-tlai-open #iris-ai-tl-panel { display: flex; }
+  #iris-ai-tl-panel:focus { outline: none; }
+  #iris-ai-tl-panel:focus-visible { outline: 2px solid #a78bfa; outline-offset: 1px; }
   #iris-ai-tl-header {
     padding: 12px 16px 10px 16px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
@@ -761,6 +737,20 @@
   }
   #iris-ai-tl-header .iris-ai-tl-actions button:hover { filter: brightness(1.15); }
   #iris-ai-tl-header .iris-ai-tl-actions button:disabled { opacity: 0.55; cursor: progress; }
+  /* the drawer's close button: an icon, as the Timelines bar's */
+  #iris-ai-tl-header .iris-ai-tl-actions button.iris-ai-tl-close {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #94a3b8;
+  }
+  #iris-ai-tl-header .iris-ai-tl-actions button.iris-ai-tl-close:hover { background: rgba(255, 255, 255, 0.06); color: #fff; filter: none; }
   #iris-ai-tl-body {
     flex: 1;
     overflow-y: auto;
@@ -1148,8 +1138,9 @@ event_date,event_tz,event_title,event_category,event_content,event_raw,event_sou
     <div id="iris-wt-more" style="display: none;" aria-live="polite"></div>
 </div>
 
-{# iris-next: timeline AI analysis panel — auto-loads cached, refresh on demand. #}
-<div id="iris-ai-tl-panel" data-cid="">
+{# iris-next: timeline AI analysis panel — auto-loads cached, refresh on demand; a drawer on the left since
+   2026-12-29 (the Analysis tab, timeline_bar.js). #}
+<div id="iris-ai-tl-panel" data-cid="" role="region" aria-label="Timeline analysis" tabindex="-1">
     <div id="iris-ai-tl-header">
         <span class="iris-ai-tl-eyebrow"><i class="fas fa-sparkles"></i></span>
         <span class="iris-ai-tl-title">Timeline analysis{{ help_tip('tlai.panel') }}</span>
@@ -1157,6 +1148,10 @@ event_date,event_tz,event_title,event_category,event_content,event_raw,event_sou
         <span class="iris-ai-tl-actions">
             <button type="button" id="iris-ai-tl-refresh" title="Re-analyze the timeline" onclick="irisTimelineAi.run(true);">
                 <i class="fas fa-redo-alt me-1" style="font-size: 9px;"></i>Re-run
+            </button>
+            {# iris-ng (2026-12-29): the drawer's close button (timeline_bar.js); the Analysis tab opens it again #}
+            <button type="button" id="iris-ai-tl-close" class="iris-ai-tl-close" title="Hide the timeline analysis" aria-label="Hide the timeline analysis">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
             </button>
         </span>
     </div>
@@ -2246,6 +2241,14 @@ window.irisTimelineAi = (function () {
         return Math.floor(ageS / 86400) + 'd ago';
     }
 
+    /* iris-ng (2026-12-29): each state drawn is announced (iris:tlai-state) for the drawer's Analysis tab
+       (timeline_bar.js: a spinner, a dot for a new analysis, a red dot for a failed run) and kept for state() */
+    var lastState = null;
+    function announce(state, at) {
+        lastState = { state: state, at: typeof at === 'string' ? at : null };
+        document.dispatchEvent(new CustomEvent('iris:tlai-state', { detail: { state: lastState.state, at: lastState.at } }));
+    }
+
     function renderArtifact(art) {
         var bodyEl = document.getElementById('iris-ai-tl-body');
         var metaEl = document.getElementById('iris-ai-tl-meta');
@@ -2260,6 +2263,7 @@ window.irisTimelineAi = (function () {
             if (art.generated_at)  bits.push(fmtAge(art.generated_at));
             metaEl.textContent = bits.length ? '· ' + bits.join(' · ') : '';
         }
+        announce('ready', art.generated_at);
     }
     function renderEmpty(text) {
         var bodyEl = document.getElementById('iris-ai-tl-body');
@@ -2269,6 +2273,7 @@ window.irisTimelineAi = (function () {
         bodyEl.classList.add('is-empty');
         bodyEl.textContent = text;
         if (metaEl) metaEl.textContent = '';
+        announce('empty', null);
     }
     function renderLoading(text) {
         var bodyEl = document.getElementById('iris-ai-tl-body');
@@ -2276,6 +2281,7 @@ window.irisTimelineAi = (function () {
         bodyEl.classList.remove('is-empty', 'is-error');
         bodyEl.classList.add('is-loading');
         bodyEl.textContent = text || 'Asking the model…';
+        announce('loading', null);
     }
     function renderError(text) {
         var bodyEl = document.getElementById('iris-ai-tl-body');
@@ -2283,6 +2289,7 @@ window.irisTimelineAi = (function () {
         bodyEl.classList.remove('is-empty', 'is-loading');
         bodyEl.classList.add('is-error');
         bodyEl.textContent = text;
+        announce('error', null);
     }
 
     /* GET cached on page load. 404 → "no analysis yet, click Re-run". */
@@ -2356,7 +2363,7 @@ window.irisTimelineAi = (function () {
          * (tl_data_changed(), since IRIS-NG-v2.44.3), and a promote from the working timeline's. */
     });
 
-    return { loadCached: loadCached, run: run, refresh: refresh };
+    return { loadCached: loadCached, run: run, refresh: refresh, state: function () { return lastState; } };
 })();
 </script>
 

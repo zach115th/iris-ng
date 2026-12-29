@@ -1,14 +1,18 @@
 /* IRIS-NG 2026-12-28: the timeline page's Timelines bar (window.IrisTimelineBar).
  *
- * A rail on the left edge of the timeline that opens into a panel:
+ * A rail on the left edge of the timeline with two tabs. Timelines opens the bar's panel:
  *   MAIN (Master)   every event of the case - picking it shows them all
  *   named timelines each a set of the case's events; tick one or more to show only their events
  *   Working         opens the working timeline's panel
  *   Fields          (Search view only) each field's values with their counts; a click adds the value to the search
+ * Analysis (2026-12-29) opens the timeline analysis panel (#iris-ai-tl-panel, the page's own) beside it. The analysis
+ * keeps refreshing while closed: its tab spins while it runs, shows a dot for a new analysis not yet opened in this
+ * browser (the newest one opened is kept per case) and a red dot when the last run failed (the page's
+ * irisTimelineAi announces each state with an iris:tlai-state event).
  *
  * Full access adds, renames, recolours, reorders and deletes timelines, and drops events from the Search view on one
- * (a drop moves them; with Alt it adds them). The open / closed state is kept in this browser.
- * Reads #iris-tl-data (the page's first state); talks to /api/v2/cases/<id>/timelines.
+ * (a drop moves them; with Alt it adds them). Each drawer's open / closed state is kept in this browser (the analysis
+ * closed until opened once). Reads #iris-tl-data (the page's first state); talks to /api/v2/cases/<id>/timelines.
  */
 (function () {
     'use strict';
@@ -16,9 +20,12 @@
     var B = {};
     var OPEN_KEY = 'irisTlBarOpen';
     var FIELDS_KEY = 'irisTlFieldsOpen';
+    var AI_KEY = 'irisTlAiOpen';
+    var SEEN_KEY = 'irisTlAiSeen:';
     var S = {
         ready: false, data: null, selected: [], view: 'cards', open: false, fields: null, query: '',
-        fieldClauses: [], fieldsMore: {}, menuFor: null, renaming: null, adding: false, busy: false
+        fieldClauses: [], fieldsMore: {}, menuFor: null, renaming: null, adding: false, busy: false,
+        aiOpen: false, ai: null, aiNew: false, aiFailed: false
     };
     var root = null;
 
@@ -80,6 +87,7 @@
         S.selected = knownIds(url.tl);
         S.view = url.view;
         try { S.open = window.localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { S.open = false; }
+        try { S.aiOpen = window.localStorage.getItem(AI_KEY) === '1'; } catch (e) { S.aiOpen = false; }
         root = document.getElementById('iris-tlbar');
         if (root) {
             render();
@@ -87,6 +95,9 @@
         }
         applyOpen();
         place();
+        /* the analysis may have announced a state before this bar existed */
+        var tlai = window.irisTimelineAi;
+        if (tlai && typeof tlai.state === 'function') { aiState(tlai.state()); }
         return true;
     }
 
@@ -100,16 +111,27 @@
         if (rootStyle.getPropertyValue('--iris-tlbar-left') !== value) { rootStyle.setProperty('--iris-tlbar-left', value); }
     }
 
+    function tab(which) { return root ? root.querySelector('.iris-tlbar-rail[data-rail="' + which + '"]') : null; }
+
     function applyOpen() {
-        /* folded for space (timeline_layout.js, while the analysis panel is squeezed) wins over the kept choice */
+        /* folded for space (timeline_layout.js, while the content would keep less than its floor) wins over the kept
+           choice; without the rail (no #iris-tlbar) the analysis panel cannot be opened, so it shows */
         var open = !!S.open && !S.spaceFold;
+        var aiOpen = !!S.aiOpen || !root;
         document.body.classList.toggle('iris-tlbar-open', open);
+        document.body.classList.toggle('iris-tlai-open', aiOpen);
         if (root) {
-            var rail = root.querySelector('.iris-tlbar-rail');
+            var rail = tab('timelines');
             var panel = root.querySelector('.iris-tlbar-panel');
-            if (rail) { rail.setAttribute('aria-expanded', open ? 'true' : 'false'); rail.hidden = open; }
+            if (rail) {
+                rail.setAttribute('aria-expanded', open ? 'true' : 'false');
+                rail.title = open ? 'Hide the timelines' : 'Show the timelines';
+            }
             if (panel) { panel.hidden = !open; }
+            var airail = tab('analysis');
+            if (airail) { airail.setAttribute('aria-expanded', aiOpen ? 'true' : 'false'); }
         }
+        aiMark();
         if (typeof window.irisTimelineSyncFixedTops === 'function') { window.irisTimelineSyncFixedTops(); }
         document.dispatchEvent(new CustomEvent('iris:tl-layout'));
     }
@@ -124,11 +146,82 @@
             var first = root.querySelector('.iris-tlbar-row');
             if (first) { first.focus(); }
         } else if (root) {
-            var rail = root.querySelector('.iris-tlbar-rail');
+            var rail = tab('timelines');
             if (rail) { rail.focus(); }
         }
     };
     B.isOpen = function () { return !!S.open; };
+
+    /* ------------------------------------------------------------------ the analysis drawer */
+
+    /* The newest analysis opened in this browser is kept per case, by its generated_at (a string the server wrote,
+       only ever compared); a ready one with another stamp, shown while the drawer is closed, is new. */
+    function seenKey() {
+        var id = C.whole(caseId(), 0);
+        return id > 0 ? SEEN_KEY + id : null;
+    }
+    function seenAt() {
+        var k = seenKey();
+        if (!k) { return ''; }
+        try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; }
+    }
+    function markSeen(at) {
+        var k = seenKey();
+        if (!k || !at) { return; }
+        try { window.localStorage.setItem(k, at); } catch (e) { /* private mode */ }
+    }
+
+    /* d = {state: 'loading' | 'ready' | 'empty' | 'error', at}: the analysis panel's state as irisTimelineAi drew it */
+    function aiState(d) {
+        if (!d || ['loading', 'ready', 'empty', 'error'].indexOf(d.state) < 0) { return; }
+        var at = typeof d.at === 'string' && d.at ? d.at.slice(0, 64) : null;
+        S.ai = { state: d.state, at: at };
+        if (d.state === 'ready') {
+            if (S.aiOpen) { markSeen(at); S.aiNew = false; } else { S.aiNew = !!at && at !== seenAt(); }
+            S.aiFailed = false;
+        } else if (d.state === 'error') {
+            S.aiFailed = !S.aiOpen;
+        } else if (d.state === 'empty') {
+            S.aiNew = false;
+            S.aiFailed = false;
+        }
+        aiMark();
+    }
+    B.aiState = function () {
+        return { open: !!S.aiOpen, state: S.ai ? S.ai.state : null, isNew: !!S.aiNew, failed: !!S.aiFailed };
+    };
+
+    /* the Analysis tab's mark: a spinner while the analysis runs, else a dot for a failed or a new one; its words for
+       a screen reader in the tab, after its label */
+    function aiMark() {
+        var airail = tab('analysis');
+        if (!airail) { return; }
+        var kind = S.ai && S.ai.state === 'loading' ? 'busy' : (S.aiFailed ? 'failed' : (S.aiNew ? 'new' : ''));
+        var words = kind === 'busy' ? 'analysing' : kind === 'failed' ? 'the last analysis failed' : kind === 'new' ? 'a new analysis' : '';
+        var mark = airail.querySelector('.iris-tlbar-aimark');
+        if (mark) {
+            mark.className = 'iris-tlbar-aimark' + (kind ? ' is-' + kind : '');
+            mark.hidden = !kind;
+        }
+        var say = airail.querySelector('.iris-tlbar-aisay');
+        if (say) { say.textContent = words ? ', ' + words : ''; }
+        airail.title = (S.aiOpen || !root ? 'Hide the timeline analysis' : 'Show the timeline analysis') + (words ? ' (' + words + ')' : '');
+    }
+
+    B.setAiOpen = function (open) {
+        S.aiOpen = !!open;
+        try { window.localStorage.setItem(AI_KEY, S.aiOpen ? '1' : '0'); } catch (e) { /* private mode */ }
+        if (S.aiOpen) {
+            /* opened: whatever it shows has been seen */
+            if (S.ai && S.ai.state === 'ready') { markSeen(S.ai.at); }
+            S.aiNew = false;
+            S.aiFailed = false;
+        }
+        applyOpen();
+        var to = S.aiOpen ? document.getElementById('iris-ai-tl-panel') : tab('analysis');
+        if (to && typeof to.focus === 'function') { to.focus({ preventScroll: true }); }
+    };
+    B.isAiOpen = function () { return !!S.aiOpen; };
     /* Folded while space is short (timeline_layout.js): the kept open / closed choice is left as it is, and the bar
        opens again once the fold is lifted; opening it by hand in between is honoured (setOpen clears the fold). */
     B.foldForSpace = function (fold) {
@@ -208,10 +301,16 @@
         if (!root) { return; }
         var n = S.selected.length;
         root.innerHTML =
-            '<button type="button" class="iris-tlbar-rail" data-act="open" aria-expanded="false" aria-controls="iris-tlbar-panel"' +
-            ' title="Show the timelines">' + CHEV_R + '<span class="iris-tlbar-rail-label">Timelines</span>' +
+            '<div class="iris-tlbar-rails">' +
+            '<button type="button" class="iris-tlbar-rail" data-act="rail" data-rail="timelines" aria-expanded="false"' +
+            ' aria-controls="iris-tlbar-panel" title="Show the timelines">' + CHEV_R + '<span class="iris-tlbar-rail-label">Timelines</span>' +
             (n ? '<span class="iris-tlbar-rail-n" title="' + n + ' timeline' + (n === 1 ? '' : 's') + ' ticked">' + n + '</span>' : '') +
             '</button>' +
+            '<button type="button" class="iris-tlbar-rail" data-act="rail" data-rail="analysis" aria-expanded="false"' +
+            ' aria-controls="iris-ai-tl-panel" title="Show the timeline analysis">' + CHEV_R +
+            '<span class="iris-tlbar-rail-label">Analysis</span><span class="iris-tlbar-aimark" aria-hidden="true" hidden></span>' +
+            '<span class="visually-hidden iris-tlbar-aisay"></span></button>' +
+            '</div>' +
             '<div class="iris-tlbar-panel" id="iris-tlbar-panel" hidden>' +
             '<div class="iris-tlbar-head"><span class="iris-tlbar-title">Timelines</span>' + help('timeline.timelines') +
             '<span class="iris-tlbar-grow"></span>' +
@@ -286,7 +385,7 @@
         var list = root.querySelector('.iris-tlbar-list');
         if (!list) { render(); return; }
         list.innerHTML = listHtml();
-        var rail = root.querySelector('.iris-tlbar-rail');
+        var rail = tab('timelines');
         if (rail) {
             var old = rail.querySelector('.iris-tlbar-rail-n');
             if (old) { old.remove(); }
@@ -518,7 +617,11 @@
         }
         var act = el.getAttribute('data-act');
         if (S.menuFor !== null && !el.closest('.iris-tlbar-menu') && act !== 'menu') { closeMenu(); }
-        if (act === 'open') { B.setOpen(true); return; }
+        if (act === 'rail') {
+            /* a tab opens its drawer, or closes it when open (a bar folded for space opens: by hand) */
+            if (el.getAttribute('data-rail') === 'analysis') { B.setAiOpen(!S.aiOpen); } else { B.setOpen(!(S.open && !S.spaceFold)); }
+            return;
+        }
         if (act === 'close') { B.setOpen(false); return; }
         if (act === 'add') { S.adding = true; S.renaming = null; renderList(); return; }
         if (act === 'working') {
@@ -650,6 +753,9 @@
             if (panel) { new window.ResizeObserver(place).observe(panel); }
         }
         document.addEventListener('iris:timeline-changed', function () { B.reload(); });
+        document.addEventListener('iris:tlai-state', function (e) { aiState(e.detail); });
+        var aiClose = document.getElementById('iris-ai-tl-close');
+        if (aiClose) { aiClose.addEventListener('click', function () { B.setAiOpen(false); }); }
         var wt = document.getElementById('iris-wt-toggle-count');
         if (wt && window.MutationObserver) {
             new window.MutationObserver(function () {
