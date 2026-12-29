@@ -11,6 +11,44 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.54.2] — 2026-12-29
+
+The timeline analysis on the case Timeline page opens as a drawer beside the Timelines bar, and the cards get the room
+it leaves. **No migration** - the database head stays at `c9d4e2b7f1a6`. Only the app image changes (four browser
+scripts, a stylesheet, the Timeline page's template and one help text file); the nginx and database images, the
+chart's templates and the guest-portal tunnel agent do not.
+
+### Changed
+- **The timeline analysis is a drawer.** It sat on the right of the cards and kept its place whatever else was open,
+  so the cards, the Search table and the working timeline shared what was left. A rail on the left now holds two
+  tabs, *Timelines* and *Analysis*. The analysis opens on the left, after the Timelines bar when that is open, and the
+  cards move right. It starts closed and each browser remembers the choice; the panel has a close button. Opening it
+  moves the keyboard focus into the panel, closing it puts the focus back on the tab.
+- **While closed it keeps running.** The analysis refreshes as before. The *Analysis* tab shows a spinner while a run
+  is going, a dot for a new analysis not yet opened (remembered per case) and a red dot when the last run failed; the
+  tab's title says the same in words, for screen readers too. Opening the panel clears the marks.
+- **More room for the cards.** The panel takes about a third of the screen, 360 to 640 px. A card is up to 640 px wide
+  beside it and up to 960 px while it is closed; a child card ends where its parent does. The Search view's table
+  fills the room after the drawers.
+- **On a narrow page** the cards (down to 300 px) or the Search table (down to 360 px) give way first, then the panel
+  down to 360 px, then the Timelines bar folds - only while the page would still be short with it open; a bar opened by
+  hand stays open. The panel never closes by itself.
+- What the panel shows, its *Re-run* and its refresh are unchanged. The help texts for the panel and the Timelines bar
+  name the new tabs.
+
+### Compatibility
+- **Database:** no migration. **API:** unchanged.
+- The analysis panel starts closed after the update; an analyst opens it once from the *Analysis* tab and the browser
+  keeps it open. The browser stores two new keys, `irisTlAiOpen` and `irisTlAiSeen:<case id>`.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.54.2`, the 2.54.2 images, or chart 1.54.2. No migration from 2.54.0 or 2.54.1.
+  An install on 2.53.x or earlier also takes 2.54.0's migration `c9d4e2b7f1a6` (and, on 2.50.x or earlier, 2.51.0's
+  `e4c7b1d9f3a8` and the earlier ones its entry names): `update.sh` dumps the database first; with the images or the
+  chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.54.1] — 2026-12-29
 
 Code scanning fixes in the case Timeline page's Search view and Timelines bar, added in 2.54.0; the page looks and
