@@ -11,6 +11,70 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.54.0] — 2026-12-29
+
+Named timelines, a Search view and a Timelines bar on the case Timeline page; the card view stays as it is. **One
+migration**, `c9d4e2b7f1a6` (additive: two tables). Only the app image changes (Python code, the Timeline page's
+template, four new scripts and a stylesheet, the timeline's script and one help text file); the nginx and database
+images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Added
+- **Named timelines.** A case's master timeline, shown as *MAIN*, holds every event, as before. Beside it a case can
+  have up to 50 named timelines, each a set of the case's events - an event in as many as you put it in: a thread of
+  the investigation, one host's story, what goes into a report. Names are up to 64 characters and unique within the
+  case whatever their letter case; `main`, `master` and `working` are reserved. With full access to the case you
+  create, rename, recolour, reorder and delete them (deleting one never deletes an event), and add events to one, move
+  them onto one or remove them from one, up to 5,000 events at a time. *Move* takes the events off the timelines you
+  are looking at (off every named timeline when none is ticked) and puts them on the one you chose; moving them onto
+  MAIN only takes them off. MAIN loses no event.
+- **The Timelines bar.** A rail on the left of the timeline opens into a panel listing MAIN, the named timelines with
+  their event counts, and *Working*, which opens the working timeline's panel. Ticking one or more named timelines
+  shows only their events, in the cards and in the Search view. In the Search view the bar also holds *Fields*: each
+  field's values among the events found (up to 50 each) with their counts, a click adding the value to the search.
+  Your browser remembers whether the bar was open.
+- **The Search view**, a second way to look at the case's events beside the cards (*Cards* / *Search*):
+  - a search box read on the server, in the Alerts page's language: `field:value`, quoted phrases, `AND`, `OR`, `NOT`,
+    parentheses, a `-` in front of a term to leave it out, ranges and comparisons, `*` wildcards, and bare text over
+    the title, content, raw data, source and tags. The fields are `title`, `content`, `raw`, `source`, `tag`,
+    `category`, `asset`, `ioc`, `verdict`, `is` (`flagged`, `unflagged`, `child`, `parent`, `summary`, `graph`),
+    `timeline`, `user` (`user:me` for you), `date`, `added` and the ids. A mistake is shown where it is in the search;
+    a search is up to 2,000 characters.
+  - a time range (presets from the last hour to the last year, or from / to in UTC), a histogram of the events over
+    time (drag across bars, or double-click one, to narrow the range to them), and a table of the events found, oldest
+    or newest first, 200 at a time, each row unfolding into the event's content and raw data;
+  - with full access, pick rows and add them to a named timeline, move them onto one or remove them from one, or drag
+    them onto a timeline in the bar (a drop moves them; with Alt held it adds them);
+  - the address keeps the view, the search, the ticked timelines, the order and the range, and *Copy link* copies it.
+- Help texts for the Timelines bar, the Search view and its Fields list.
+
+### Changed
+- **The running timeline analysis panel keeps its room on narrow screens.** Where the page would leave the panel less
+  than 360 px, or the cards would run under it (as they could at about 1,500 px wide), the cards - or the Search
+  view's table - narrow instead, down to 300 px (360 px for the table), and the panel's left edge moves only as far as
+  needed; its right edge, height and content are unchanged. While the page would still be short with the Timelines
+  bar open, the bar folds to its rail, once; open it by hand and it stays open. Wide screens are unchanged.
+- **Duplicates keep their timelines:** when *Find duplicates* removes an event, the event it repeats takes its named
+  timelines, and *Duplicate* puts the copy on the original's.
+- **A case export** (`.iris-case`) carries the named timelines, and an import recreates them.
+
+### Compatibility
+- **Database:** one migration, `c9d4e2b7f1a6`, additive - `case_timeline` and `case_timeline_event`, removed with
+  their case or event. No existing row changes. 2.53.x does not start on the migrated database: going back needs the
+  dump taken before.
+- **API:** new routes - `GET` and `POST /api/v2/cases/<id>/timelines`, `PUT` and `DELETE
+  /api/v2/cases/<id>/timelines/<timeline id>`, `POST /api/v2/cases/<id>/timelines/assign` and `GET
+  /api/v2/cases/<id>/timeline/search` (reading needs read access to the case, changing full access).
+  `/case/timeline/advanced-filter` takes an optional `timeline_id` list (an event in any of them; anything but whole
+  numbers answers 400), and a case export adds `named_timelines`. Every other call answers as before.
+- `scripts/import_vanilla_db.sh` lists the two new tables.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.54.0`, the 2.54.0 images, or chart 1.54.0. **One migration** at the first start:
+  `update.sh` dumps the database first; with the images or the chart, take a dump yourself. An install on 2.50.x or
+  earlier also takes 2.51.0's migration `e4c7b1d9f3a8` and the earlier ones its entry names.
+
+---
+
 ## [IRIS-NG-v2.53.2] — 2026-12-24
 
 A security hardening release. **No migration** - the database head stays at `e4c7b1d9f3a8`. Only the app image
