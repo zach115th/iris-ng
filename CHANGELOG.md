@@ -11,6 +11,38 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.54.1] — 2026-12-29
+
+Code scanning fixes in the case Timeline page's Search view and Timelines bar, added in 2.54.0; the page looks and
+behaves as before. **No migration** - the database head stays at `c9d4e2b7f1a6`. Only the app image changes (three
+browser scripts); the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Security
+- **The Timeline page's first state reaches the page only as whole numbers** (code scanning alerts #65 and #66, "DOM
+  text reinterpreted as HTML"). The page carries its first state - the Search view's limits and the case's named
+  timelines - as JSON inside the page, and the Search view and the Timelines bar read it back from there. A few of its
+  values were written into the page as they stood: the number in *Shortened to N characters*, the one in *Load N more*
+  (also the page size asked of the server), the longest name the name fields take, and a timeline's id in the bar's
+  rows and in the *Move to* / *Add to* / *Remove from* menus. The server writes those values from its own settings and
+  the timelines' ids, so nothing could be injected that way. Each is now read back as a whole number, else its default
+  (4000 characters, 200 rows, 64 characters; an id that is not a whole number becomes 0, which names no timeline), and
+  a timeline's colour, already limited to six hex digits, is rebuilt digit by digit.
+- **The Search view's bulk menus take their name from a fixed list** (code scanning alert #67, "DOM text reinterpreted
+  as HTML"). A click on *Move to*, *Add to*, *Remove from* or *Verdict* read the button's menu name back from the page
+  and wrote it into the menu's buttons. The page only ever writes those four names, so nothing reached the menu that
+  way; a click now takes one of the four, and any other name opens no menu and leaves an open one as it is.
+
+### Compatibility
+- **Database:** no migration. **API:** unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.54.1`, the 2.54.1 images, or chart 1.54.1. No migration from 2.54.0. An install
+  on 2.53.x or earlier also takes 2.54.0's migration `c9d4e2b7f1a6` (and, on 2.50.x or earlier, 2.51.0's
+  `e4c7b1d9f3a8` and the earlier ones its entry names): `update.sh` dumps the database first; with the images or the
+  chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.54.0] — 2026-12-29
 
 Named timelines, a Search view and a Timelines bar on the case Timeline page; the card view stays as it is. **One
