@@ -11,6 +11,36 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.54.3] — 2026-12-30
+
+A dependency release for the UI's linter. **No migration** - the database head stays at `c9d4e2b7f1a6`. Only the app
+image is rebuilt: no Python requirement changes, and the UI's built files are the same as 2.54.2's. The nginx and
+database images, the chart's templates and the guest-portal tunnel agent do not change.
+
+### Changed
+- **minimatch 11.0.10 → 11.0.31** (Dependabot #239), with **@isaacs/nonrecursive-glob-match 1.1.0 → 1.1.14** and
+  **brace-expansion 5.1.0 → 5.1.6**, the versions 11.0.31 asks for. ESLint uses minimatch to match the files it lints
+  against the patterns of its configuration. 11.0.31 is past every published advisory 11.0.10 was affected by: a
+  pattern of many unclosed `[` compiled in time quadratic in its length (GHSA-j45f-28x4-x885; 3.6 s for a 60,000
+  character pattern on 11.0.10, 10 ms on 11.0.31), long patterns that merged slowly (GHSA-p9q2-3w37-w9wr), the shared
+  pattern cache retaining memory or answering for different options (GHSA-69rp-mmxg-f33g, GHSA-x3pc-7mcg-p4r2,
+  GHSA-49wm-jrhm-7jr8, GHSA-2mvf-44v5-7m6v); 1.1.14 is past both advisories of its matching engine, where nested
+  `!(...)` patterns could take seconds (GHSA-5r2g-5pfx-4x5m, GHSA-5prq-qm3m-j776). A pattern past the engine's work
+  limit is now refused instead of being matched slowly. ESLint compiles only the project's own patterns against the
+  project's own files, so none of these was reachable here; the lint findings are the same.
+- All three are development dependencies (npm); building the UI does not run the linter.
+
+### Compatibility
+- Nothing to change. The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.54.3`, the 2.54.3 images, or chart 1.54.3. No migration from 2.54.x. An install
+  on 2.53.x or earlier also takes 2.54.0's migration `c9d4e2b7f1a6` (and, on 2.50.x or earlier, 2.51.0's
+  `e4c7b1d9f3a8` and the earlier ones its entry names): `update.sh` dumps the database first; with the images or the
+  chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.54.2] — 2026-12-29
 
 The timeline analysis on the case Timeline page opens as a drawer beside the Timelines bar, and the cards get the room
