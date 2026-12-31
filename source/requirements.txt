@@ -13,7 +13,7 @@ Flask-Caching==2.5.1
 marshmallow==4.4.0
 marshmallow-sqlalchemy==1.6.0
 gunicorn==27.0.1
-psycopg[binary]==3.3.10
+psycopg[binary]==3.3.11
 packaging==26.4
 requests==2.34.2
 # Pinned here so it is tracked (requests and email-validator depend on it)
@@ -31,7 +31,7 @@ Flask-SocketIO==5.7.3
 # Flask-SocketIO's engine.io layer (through python-socketio), pinned so an image built from source and a release image
 # carry the same version. 4.16.0 reads X-Forwarded-* only when asked: IRIS applies the proxy's X-Forwarded-Proto
 # through ProxyFix outside the socket.io middleware (app/__init__.py)
-python-engineio==4.16.0
+python-engineio==4.16.1
 alembic==1.20.1
 setuptools>=84.2.1
 python-dateutil==2.9.0.post0
@@ -54,7 +54,7 @@ qrcode[pil]==8.3.1
 dictdiffer==0.10.0
 # OpenID Connect sign-in (since IRIS-NG-v2.27.0; oic 1.7.0 before it); joserfc is Authlib's JOSE library,
 # pinned here so it is tracked
-Authlib==1.9.12
+Authlib==1.10.0
 joserfc==1.8.0
 # The newest release; there is no 3.0.0 final yet
 graphene-sqlalchemy==3.0.0rc2
