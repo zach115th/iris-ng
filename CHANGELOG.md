@@ -11,6 +11,67 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.54.4] — 2027-01-01
+
+A dependency release: three Python packages, among them Authlib 1.10.0 for OpenID Connect sign-in, and the browser
+libraries. **No migration** - the database head stays at `c9d4e2b7f1a6`. The app image changes (Python packages and
+the browser libraries); the nginx and database images, the chart's templates and the guest-portal tunnel agent do not.
+
+### Changed
+- **Authlib 1.9.12 → 1.10.0** (Dependabot #242), the OpenID Connect client behind *Sign in with SSO*. It fixes
+  GHSA-7wgf-r6fq-5h3c, a slow RSA key import in `authlib.jose`, which IRIS's sign-in does not use (the client reads
+  the provider's keys through joserfc). For the sign-in it changes:
+  - the discovery document's issuer is also checked by Authlib. It accepts exactly what IRIS's own check accepts; a
+    mismatch is now logged as `discovery failed: MismatchingIssuerError: ...` naming the issuer the document gave
+    (IRIS's own line had named `None`);
+  - an ID token refused for its signature, audience, issuer, nonce, expiry or `alg: none` is logged as
+    `InvalidIDTokenError` with the same reason as before;
+  - the ID token's signing algorithms are those the provider lists in `id_token_signing_alg_values_supported` (RS256
+    when it lists none), never `none`;
+  - the client ID and secret sent with `client_secret_basic` (IRIS's default) are form-encoded first, as RFC 6749
+    section 2.3.1 asks: see Compatibility;
+  - a sign-in started before the update and finished after it is refused once; signing in again works.
+
+  New and existing users, sign-out, the provider's errors, a wrong audience, issuer, signature, nonce or expiry,
+  `alg: none`, inactive users, a provider without an end-session endpoint, discovery unavailable at start and the
+  local fallback switched off give the same results as with 1.9.12.
+- **python-engineio 4.16.0 → 4.16.1** (#242), the live updates' transport (still pinned). It drops JSONP polling: a
+  polling request carrying `j=N` got its data back wrapped in a script, and now gets plain polling. IRIS's pages never
+  ask for JSONP. The address check is unchanged: behind a proxy, a foreign `Origin` and the plain-http spelling of the
+  page's own address are refused, with or without `X-Forwarded-Host`.
+- **psycopg 3.3.10 → 3.3.11** (#242), the PostgreSQL driver: a thread-safe cache of value converters, errors in
+  pipeline mode read to the end, malformed binary data refused as a data error, fixes to the prepared-statement cache
+  (IRIS prepares no statements). Values read and written, their types and the raw-SQL queries are the same.
+- **The browser libraries** (Dependabot #241): chart.js 4.6.3 → 4.6.4 (the charts), html2canvas-pro 2.6.8 → 2.7.0
+  (the PNG exports), jquery-validation 1.22.1 → 1.23.0 (the asset, IOC and task dialogs' checks), marked 18.4.2 →
+  18.4.4 (the pages' Markdown), sweetalert2 11.26.28 → 11.26.40 (the dialogs), vis-network 10.3.1 → 10.3.18 (the
+  alert graph) and vis-timeline 8.6.3 → 8.8.5 (the visual timelines). They look and work as before: jquery-validation
+  1.23.0 changes how fields sharing one name and limits given as empty values are checked, and IRIS's dialogs have
+  neither.
+- **The UI's build** (#241): vite 8.4.4 → 8.4.6 with rolldown 1.6.0, @sveltejs/vite-plugin-svelte 7.3.3 → 7.4.0,
+  globals 17.15.0 → 17.15.1. The sign-in page's two compiled scripts are rebuilt (one under a new name); every other
+  built file is as the libraries above leave it.
+
+### Compatibility
+- **OpenID Connect client credentials.** Authlib 1.10.0 form-encodes the client ID and secret before sending them as
+  HTTP Basic credentials to the token endpoint. A client ID and secret made only of letters, digits and `- . _ ~` are
+  sent as before; any other character (`+`, `/`, `=`, `:` among them) is sent percent-encoded, and the provider must
+  decode it, as the standard asks. If sign-in fails at the token step after the update with such a secret, check the
+  provider's handling, or issue a secret without those characters.
+- **Database:** no migration. **API:** unchanged.
+- Packages IRIS does not pin are resolved when an image is built. Built from this release's source on 2027-01-01, the
+  image also gets simple-websocket 1.2.2 → 1.3.2 (under python-engineio: type hints, and an empty `Origin` header
+  treated as a missing one, as python-engineio already did) and wcwidth 0.9.6 → 0.9.7 (under prompt_toolkit; terminal
+  text widths).
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.54.4`, the 2.54.4 images, or chart 1.54.4. With OpenID Connect sign-in, read the
+  client-credentials note above first. No migration from 2.54.x. An install on 2.53.x or earlier also takes 2.54.0's
+  migration `c9d4e2b7f1a6` (and, on 2.50.x or earlier, 2.51.0's `e4c7b1d9f3a8` and the earlier ones its entry names):
+  `update.sh` dumps the database first; with the images or the chart, take a dump yourself.
+
+---
+
 ## [IRIS-NG-v2.54.3] — 2026-12-30
 
 A dependency release for the UI's linter. **No migration** - the database head stays at `c9d4e2b7f1a6`. Only the app
