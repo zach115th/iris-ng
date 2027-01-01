@@ -11,6 +11,36 @@ notes: <https://github.com/dfir-iris/iris-web/releases>.
 
 ---
 
+## [IRIS-NG-v2.54.5] — 2027-01-01
+
+A dependency release for the UI's build. **No migration** - the database head stays at `c9d4e2b7f1a6`. Only the app
+image is rebuilt: no Python requirement changes, and the UI's built files are the same as 2.54.4's. The nginx and
+database images, the chart's templates and the guest-portal tunnel agent do not change.
+
+### Changed
+- **ws 8.23.0 → 8.23.4** with **engine.io-client 6.6.8 → 6.6.9** (Dependabot alert #183). The UI's socket.io-client
+  pulls ws in through engine.io-client, whose Node build uses it; engine.io-client 6.6.9 accepts ws 8.23, so the npm
+  `overrides` entry that held ws at 8.23.0 since 2.37.1 is gone. 8.23.4 is past the four advisories 8.23.0 was
+  affected by, each a WebSocket peer against the other end of the connection: a frame arriving in many tiny chunks
+  (one byte per TLS record) held the event loop for seconds (GHSA-25qv-j4h4-x525), a compressed frame went on
+  inflating after the size limit was passed (GHSA-8862-65x6-997w), each small fragment of an unfinished message kept
+  its whole read buffer alive (GHSA-rx28-c24h-x234), and frames timed against a compressed one threw an uncaught
+  error (GHSA-w7p6-25gg-jppr). engine.io-client 6.6.9 also changes its Node-side cookie, upgrade and close handling.
+- Nothing IRIS ships contains either package and nothing in IRIS runs them: the UI loads socket.io-client's prebuilt
+  browser bundle (`js/core/socket.io.js`, unchanged), which uses the browser's own WebSocket.
+
+### Compatibility
+- Nothing to change. The API is unchanged.
+
+### Upgrading
+- `scripts/update.sh --ref IRIS-NG-v2.54.5`, the 2.54.5 images, or chart 1.54.5. No migration from 2.54.x. An install
+  on 2.53.x or earlier also takes 2.54.0's migration `c9d4e2b7f1a6` (and, on 2.50.x or earlier, 2.51.0's
+  `e4c7b1d9f3a8` and the earlier ones its entry names): `update.sh` dumps the database first; with the images or the
+  chart, take a dump yourself. With OpenID Connect sign-in, an install on 2.54.3 or earlier reads 2.54.4's
+  client-credentials note first.
+
+---
+
 ## [IRIS-NG-v2.54.4] — 2027-01-01
 
 A dependency release: three Python packages, among them Authlib 1.10.0 for OpenID Connect sign-in, and the browser
