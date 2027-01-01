@@ -50,7 +50,6 @@
     "xss": "^1.0.17"
   },
   "overrides": {
-    "@orchidjs/sifter": "1.1.0",
-    "ws": "8.23.0"
+    "@orchidjs/sifter": "1.1.0"
   }
 }
